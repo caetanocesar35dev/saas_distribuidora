@@ -13,7 +13,7 @@
  */
 import { formatCnpj } from "@/lib/format";
 
-export const TERMS_VERSION = "2026-11-02";
+export const TERMS_VERSION = "2026-11-27";
 export const TERMS_UPDATED_AT = "02/11/2026";
 
 export interface LegalOperator {
@@ -67,9 +67,9 @@ export function termsSections(op = legalOperator()): LegalSection[] {
       paragraphs: [
         "A conta começa com 14 dias de teste grátis, sem cartão. Depois, o uso depende do pagamento da assinatura do plano escolhido.",
         "Se o teste acabar ou a mensalidade ficar em atraso por mais de 5 dias, o sistema não é bloqueado: passa a funcionar somente para consulta. Continua sendo possível ver todos os dados, fechar o caixa já aberto e pagar a assinatura. O acesso completo volta assim que o pagamento for confirmado.",
-        "Os valores e limites de cada plano (quantidade de empresas e de lojas) são os informados no momento da contratação.",
-        "Programa de indicação: quem se cadastra com um código de indicação ganha desconto nas primeiras mensalidades depois do teste, e quem indicou só recebe a recompensa (desconto ou comissão) quando o indicado paga a primeira mensalidade. O código só pode ser informado no cadastro. Podemos cancelar indicações feitas com contas duplicadas ou de forma fraudulenta, junto com os descontos ainda não usados.",
-        "Cada assinatura é de um mesmo titular ou grupo econômico. Os planos que permitem mais de uma empresa servem para quem tem várias empresas ou lojas; não é permitido dividir uma assinatura entre negócios de titulares diferentes, sem relação societária entre si. Constatado o compartilhamento, podemos exigir que cada negócio tenha a própria assinatura ou cancelar a conta, avisando o responsável pela assinatura.",
+        "Os valores e limites de cada plano (quantidade de lojas e de funcionários) são os informados no momento da contratação.",
+        "Programa de indicação: quem se cadastra com um código de indicação ganha desconto nas primeiras mensalidades depois do teste, e quem indicou só recebe a recompensa (desconto ou comissão) quando o indicado paga pela primeira vez (a primeira mensalidade ou a compra do sistema). O código só pode ser informado no cadastro. Podemos cancelar indicações feitas com contas duplicadas ou de forma fraudulenta, junto com os descontos ainda não usados.",
+        "Cada assinatura é de uma só empresa (um CNPJ), com as lojas dela; outra empresa precisa da própria assinatura. Não é permitido dividir uma assinatura entre negócios de titulares diferentes, sem relação societária entre si. Constatado o compartilhamento, podemos exigir que cada negócio tenha a própria assinatura ou cancelar a conta, avisando o responsável pela assinatura.",
       ],
     },
     {

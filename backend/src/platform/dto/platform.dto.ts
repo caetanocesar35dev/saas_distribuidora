@@ -36,19 +36,46 @@ export class CreatePlanDto {
   @Max(100_000_000)
   priceInCents: number;
 
-  /** null = ilimitado. */
+  /** Lojas da organização. null = ilimitado. */
   @IsOptional()
   @ValidateIf((_, v) => v !== null)
   @IsInt()
   @Min(1)
-  maxCompanies?: number | null;
+  @Max(100_000)
+  maxStores?: number | null;
 
-  /** null = ilimitado. */
+  /** Funcionários (sem o responsável pela assinatura). null = ilimitado. */
   @IsOptional()
   @ValidateIf((_, v) => v !== null)
   @IsInt()
   @Min(1)
-  maxStoresPerCompany?: number | null;
+  @Max(1_000_000)
+  maxEmployees?: number | null;
+
+  /** Preço para comprar o plano de uma vez, para sempre. null = não é vendido assim. */
+  @IsOptional()
+  @ValidateIf((_, v) => v !== null)
+  @IsInt()
+  @Min(1)
+  @Max(1_000_000_000)
+  purchasePriceInCents?: number | null;
+
+  /**
+   * Comissão fixa do representante quando o indicado paga a 1ª mensalidade deste plano (0 = não
+   * paga). Sem o campo na criação, fica 0. Editada em Plataforma › Comissões.
+   */
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(100_000_000)
+  subscriptionCommissionInCents?: number;
+
+  /** Comissão fixa do representante quando o indicado compra este plano (0 = não paga). */
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(100_000_000)
+  purchaseCommissionInCents?: number;
 }
 
 export class UpdatePlanDto extends PartialType(CreatePlanDto) {}

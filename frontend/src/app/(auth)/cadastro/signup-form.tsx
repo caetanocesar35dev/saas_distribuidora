@@ -28,6 +28,7 @@ import {
   onlyDigits,
   PERSON_NAME_MESSAGE,
 } from "@/lib/format";
+import { planLimits } from "@/lib/plans";
 import { normalizeReferralCode } from "@/lib/referral";
 import { resolveHome } from "@/lib/session/last-selection";
 import { sessionKeys } from "@/lib/session/queries";
@@ -82,16 +83,6 @@ const schema = z
     message: "As senhas não são iguais.",
   });
 type Values = z.infer<typeof schema>;
-
-function planSummary(plan: Plan) {
-  const companies =
-    plan.maxCompanies === null ? "empresas ilimitadas" : `${plan.maxCompanies} empresa(s)`;
-  const stores =
-    plan.maxStoresPerCompany === null
-      ? "lojas ilimitadas"
-      : `até ${plan.maxStoresPerCompany} loja(s) por empresa`;
-  return `${companies}, ${stores}`;
-}
 
 export function SignupForm() {
   const router = useRouter();
@@ -330,7 +321,7 @@ export function SignupForm() {
                               : `${formatCents(plan.priceInCents)}/mês`}
                           </span>
                         </span>
-                        <span className="text-xs text-muted-foreground">{planSummary(plan)}</span>
+                        <span className="text-xs text-muted-foreground">{planLimits(plan)}</span>
                       </span>
                     </label>
                   );

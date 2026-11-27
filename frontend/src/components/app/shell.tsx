@@ -7,6 +7,7 @@ import {
   ChevronsUpDownIcon,
   CircleHelpIcon,
   ClipboardListIcon,
+  CoinsIcon,
   ContainerIcon,
   CreditCardIcon,
   GiftIcon,
@@ -16,9 +17,9 @@ import {
   MegaphoneIcon,
   MenuIcon,
   PackageIcon,
-  PlusIcon,
   ReceiptIcon,
   SettingsIcon,
+  ShoppingBagIcon,
   ShoppingCartIcon,
   StoreIcon,
   UsersIcon,
@@ -296,9 +297,7 @@ export function CompanyShell({ children }: { children: React.ReactNode }) {
       : []),
     { href: `${base}/assinatura`, label: "Assinatura", icon: CreditCardIcon },
   ];
-  if (company.isBillingOwner) {
-    admin.push({ href: `${base}/nova-empresa`, label: "Nova empresa", icon: PlusIcon });
-  }
+  // Sem "Nova empresa": uma só empresa (CNPJ) por assinatura (decidido pelo usuário, 2026-11-27).
 
   const groups: NavGroup[] = [
     { title: "Administração", items: admin },
@@ -333,8 +332,10 @@ export function PlatformShell({ children }: { children: React.ReactNode }) {
       items: [
         { href: "/plataforma/organizacoes", label: "Organizações", icon: BuildingIcon },
         { href: "/plataforma/planos", label: "Planos", icon: BadgeDollarSignIcon },
+        { href: "/plataforma/compras", label: "Compras", icon: ShoppingBagIcon },
         { href: "/plataforma/indicacoes", label: "Indicações", icon: GiftIcon },
         { href: "/plataforma/representantes", label: "Representantes", icon: HandshakeIcon },
+        { href: "/plataforma/comissoes", label: "Comissões", icon: CoinsIcon },
         { href: "/plataforma/usuarios", label: "Usuários", icon: UsersIcon },
         { href: "/plataforma/notificacoes", label: "Notificações", icon: MegaphoneIcon },
       ],

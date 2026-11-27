@@ -9,6 +9,7 @@ import { isValidCnpj, normalizeCnpj } from '../common/utils/document';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateStoreDto, UpdateStoreDto } from './dto/account.dto';
 import { grantStoreToGeneralManagers } from './general-manager';
+import { assertStoreSlot, lockOrganizationLimits } from './plan-limits';
 
 /** O CNPJ da loja é opcional; quando vem, é conferido e gravado sem máscara, em maiúsculas. */
 function withValidCnpj<T extends { cnpj?: string }>(dto: T): T {
@@ -60,33 +61,21 @@ export class StoresService {
   }
 
   /**
-   * Cria a loja respeitando o limite do plano e dá OWNER nela a todos os donos da empresa
+   * Cria a loja respeitando o limite de lojas do plano (da organização) e dá OWNER nela a todos os donos da empresa
    * (quem já é OWNER em alguma loja) e MANAGER aos gerentes gerais.
    */
   async create(companyId: string, input: CreateStoreDto) {
     const dto = withValidCnpj(input);
     const company = await this.prisma.company.findFirst({
       where: { id: companyId },
-      select: {
-        organization: {
-          select: { plan: { select: { maxStoresPerCompany: true } } },
-        },
-      },
+      select: { organizationId: true },
     });
     if (!company) throw new NotFoundException('Empresa não encontrada.');
 
     return this.prisma.$transaction(async (tx) => {
+      await lockOrganizationLimits(tx, company.organizationId);
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'company-stores:' + companyId}))`;
-
-      const max = company.organization.plan.maxStoresPerCompany;
-      if (
-        max !== null &&
-        (await tx.store.count({ where: { companyId } })) >= max
-      ) {
-        throw new ConflictException(
-          `O plano permite no máximo ${max} loja(s) por empresa.`,
-        );
-      }
+      await assertStoreSlot(tx, company.organizationId);
 
       const store = await tx.store.create({ data: { ...dto, companyId } });
 
@@ -171,11 +160,7 @@ export class StoresService {
       ),
       this.prisma.company.findFirst({
         where: { id: companyId },
-        select: {
-          organization: {
-            select: { plan: { select: { maxStoresPerCompany: true } } },
-          },
-        },
+        select: { organizationId: true },
       }),
     ]);
     if (!store || !company) throw new NotFoundException('Loja não encontrada.');
@@ -184,17 +169,9 @@ export class StoresService {
 
     await this.audit.withDeleted(() =>
       this.prisma.$transaction(async (tx) => {
+        await lockOrganizationLimits(tx, company.organizationId);
         await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'company-stores:' + companyId}))`;
-
-        const max = company.organization.plan.maxStoresPerCompany;
-        const active = await tx.store.count({
-          where: { companyId, deletedAt: null },
-        });
-        if (max !== null && active >= max) {
-          throw new ConflictException(
-            `O plano permite no máximo ${max} loja(s) por empresa. Exclua outra loja ou mude de plano para reativar esta.`,
-          );
-        }
+        await assertStoreSlot(tx, company.organizationId, 'reativar esta');
 
         await tx.store.update({ where: { id }, data: { deletedAt: null } });
 

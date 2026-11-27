@@ -4,16 +4,16 @@ import { randomInt } from 'node:crypto';
  * Regras do programa de indicação (decisão do usuário, 2026-10-30):
  *  - quem se cadastra com um código ganha REFERRAL_DISCOUNT_PERCENT de desconto por
  *    REFERRAL_DISCOUNT_MONTHS meses depois do trial;
- *  - o cliente que indicou ganha o mesmo desconto, mas só quando o indicado paga a 1ª mensalidade;
- *    os descontos se acumulam (um período depois do outro) até REFERRAL_MAX_MONTHS meses a usar;
- *  - o representante (não usa o sistema) ganha uma comissão em dinheiro, uma vez, proporcional ao
- *    plano que o indicado assinou: `commissionPercent` % do preço mensal. Também só quando o
- *    indicado paga.
+ *  - o cliente que indicou ganha o mesmo desconto, mas só quando o indicado paga pela 1ª vez (a 1ª
+ *    mensalidade ou a compra do sistema); os descontos se acumulam (um período depois do outro) até
+ *    REFERRAL_MAX_MONTHS meses a usar;
+ *  - o representante (não usa o sistema) ganha uma comissão em dinheiro, uma vez, também só quando o
+ *    indicado paga: o valor fixo do plano (decidido pelo usuário, 2026-11-27), um para assinatura e
+ *    outro para compra (`commissionFor`), editados em Plataforma › Comissões.
  */
 export const REFERRAL_DISCOUNT_PERCENT = 20;
 export const REFERRAL_DISCOUNT_MONTHS = 2;
 export const REFERRAL_MAX_MONTHS = 12;
-export const DEFAULT_COMMISSION_PERCENT = 50;
 
 /** Letras e números sem os que se confundem (0/O, 1/I/L). */
 const ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
@@ -64,10 +64,15 @@ export function referrerMonthsToGrant(currentRemaining: number): number {
   );
 }
 
-/** Comissão do representante em centavos: % do preço mensal do plano assinado. */
-export function commissionInCents(
-  planPriceInCents: number,
-  commissionPercent: number,
+/** Comissão do representante em centavos: o valor fixo do plano, conforme o indicado assinou ou comprou. */
+export function commissionFor(
+  plan: {
+    subscriptionCommissionInCents: number;
+    purchaseCommissionInCents: number;
+  },
+  via: 'SUBSCRIPTION' | 'PURCHASE',
 ): number {
-  return Math.round((planPriceInCents * commissionPercent) / 100);
+  return via === 'PURCHASE'
+    ? plan.purchaseCommissionInCents
+    : plan.subscriptionCommissionInCents;
 }

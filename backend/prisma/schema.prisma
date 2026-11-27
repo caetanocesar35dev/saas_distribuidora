@@ -78,6 +78,12 @@ enum BottleMovementType {
   MANUAL_ADJUSTMENT // Ajuste manual de estoque
 }
 
+enum PlanPurchaseStatus {
+  PENDING // pedido feito, esperando o pagamento
+  PAID // a plataforma confirmou o pagamento: a organização tem o plano para sempre
+  CANCELED // cancelado pelo dono, pela plataforma ou por um pedido novo
+}
+
 enum SubscriptionStatus {
   TRIAL
   ACTIVE
@@ -145,6 +151,7 @@ model User {
   notificationReads    NotificationRead[]
   notificationVotes    NotificationPollVote[]
   refreshTokens        RefreshToken[]
+  planPurchases        PlanPurchase[]
 
   // Auditoria
   modifierId       String?
@@ -256,6 +263,7 @@ model Organization {
   referredBy    Referral?              @relation("ReferralReferred")
   referralsMade Referral[]             @relation("ReferralReferrer")
   discounts     SubscriptionDiscount[]
+  purchases     PlanPurchase[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -270,15 +278,28 @@ model Organization {
 }
 
 //tabela de planos
+/// Plano da assinatura (decidido pelo usuário, 2026-11-27): limita as lojas e os funcionários da
+/// organização, que tem uma só empresa. Funcionário = quem tem acesso a alguma loja ativa, menos o
+/// responsável pela assinatura (`src/account/plan-limits.ts`).
 model Plan {
-  id                  String @id @default(uuid())
-  name                String @unique
-  priceInCents        Int
-  maxCompanies        Int? // null = ilimitado
-  maxStoresPerCompany Int? // null = ilimitado
+  id           String @id @default(uuid())
+  name         String @unique
+  priceInCents Int
+  maxStores    Int? // null = ilimitado
+  maxEmployees Int? // null = ilimitado
+  /// Preço para comprar o plano de uma vez, sem mensalidade e para sempre (decidido pelo usuário,
+  /// 2026-11-27). null = o plano não é vendido assim.
+  purchasePriceInCents Int?
+  /// Comissão do representante por indicação, em valor fixo e igual para todos (decidido pelo
+  /// usuário, 2026-11-27): quando o indicado paga a 1ª mensalidade deste plano ou compra este plano.
+  /// 0 = não paga comissão. Editados em Plataforma › Comissões.
+  subscriptionCommissionInCents Int @default(0)
+  purchaseCommissionInCents     Int @default(0)
 
   organizations      Organization[]
   confirmedReferrals Referral[]
+  purchases          PlanPurchase[] @relation("PlanPurchasePlan")
+  purchasesFrom      PlanPurchase[] @relation("PlanPurchaseFromPlan")
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -1101,7 +1122,6 @@ model SalesRepresentative {
   email             String?
   pixKey            String
   code              String  @unique // único também em relação a Organization.referralCode
-  commissionPercent Float // % do preço mensal do plano que o indicado assinou
   notes             String?
 
   referrals Referral[]
@@ -1136,12 +1156,16 @@ model Referral {
   canceledAt  DateTime?
   note        String? // motivo do cancelamento ou observação da plataforma
 
-  // Plano do indicado na confirmação (base da comissão do representante).
+  // Plano do indicado na confirmação (o da compra, quando foi confirmada por uma compra).
   confirmedPlanId           String?
   confirmedPlan             Plan?   @relation(fields: [confirmedPlanId], references: [id], onDelete: Restrict)
-  confirmedPlanPriceInCents Int?
+  confirmedPlanPriceInCents Int? // mensalidade do plano na confirmação
+  // Compra do sistema que confirmou a indicação (null = confirmada pela 1ª mensalidade).
+  confirmedPurchaseId       String?
+  confirmedPurchase         PlanPurchase? @relation(fields: [confirmedPurchaseId], references: [id], onDelete: Restrict)
 
-  // Comissão do representante (null quando quem indicou é cliente).
+  // Comissão do representante (null quando quem indicou é cliente): o valor fixo do plano
+  // (Plan.subscriptionCommissionInCents ou purchaseCommissionInCents) na confirmação.
   commissionInCents Int?
   commissionPaidAt  DateTime? // quando a plataforma marcou "Pix enviado"
   commissionNote    String?
@@ -1187,6 +1211,41 @@ model SubscriptionDiscount {
   @@unique([referralId, reason])
   @@index([organizationId])
   @@map("tb_subscription_discounts")
+}
+
+/// Pedido de compra do plano (pagamento único, para sempre; decidido pelo usuário, 2026-11-27).
+/// O responsável pela assinatura pede; a plataforma confirma o pagamento (PAID) e a organização vira
+/// isenta vitalícia com o plano. `fromPlanId` = plano já comprado antes (subir de plano: o valor é a
+/// diferença pelos preços de hoje); null = primeira compra. O valor fica gravado no pedido.
+model PlanPurchase {
+  id             String             @id @default(uuid())
+  organizationId String
+  planId         String
+  fromPlanId     String?
+  amountInCents  Int
+  status         PlanPurchaseStatus @default(PENDING)
+  requestedById  String
+  paidAt         DateTime?
+  canceledAt     DateTime?
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  plan         Plan         @relation("PlanPurchasePlan", fields: [planId], references: [id], onDelete: Restrict)
+  fromPlan     Plan?        @relation("PlanPurchaseFromPlan", fields: [fromPlanId], references: [id], onDelete: Restrict)
+  requestedBy  User         @relation(fields: [requestedById], references: [id], onDelete: Restrict)
+
+  confirmedReferrals Referral[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Auditoria
+  modifierId       String?
+  modifiedEndpoint String?
+  deletedAt        DateTime?
+
+  @@index([organizationId])
+  @@index([status])
+  @@map("tb_plan_purchases")
 }
 
 // ============================================================
@@ -1292,9 +1351,13 @@ model PlanHistory {
   id                  String
   name                String
   priceInCents        Int
-  maxCompanies        Int?
-  maxStoresPerCompany Int?
-  createdAt           DateTime
+  maxStores            Int?
+  maxEmployees         Int?
+  purchasePriceInCents Int?
+  // nulos só nas linhas de antes da coluna existir
+  subscriptionCommissionInCents Int?
+  purchaseCommissionInCents     Int?
+  createdAt            DateTime
 
   modifierId       String?
   modifiedEndpoint String?
@@ -1866,7 +1929,6 @@ model SalesRepresentativeHistory {
   email             String?
   pixKey            String
   code              String
-  commissionPercent Float
   notes             String?
   createdAt         DateTime
 
@@ -1893,6 +1955,7 @@ model ReferralHistory {
   note                      String?
   confirmedPlanId           String?
   confirmedPlanPriceInCents Int?
+  confirmedPurchaseId       String?
   commissionInCents         Int?
   commissionPaidAt          DateTime?
   commissionNote            String?
@@ -1927,4 +1990,27 @@ model SubscriptionDiscountHistory {
 
   @@index([id, historyEnd], map: "ix_th_subscription_discount_history_vigente")
   @@map("th_subscription_discount_history")
+}
+
+model PlanPurchaseHistory {
+  historyId      String             @id @default(dbgenerated("(gen_random_uuid())::text"))
+  id             String
+  organizationId String
+  planId         String
+  fromPlanId     String?
+  amountInCents  Int
+  status         PlanPurchaseStatus
+  requestedById  String
+  paidAt         DateTime?
+  canceledAt     DateTime?
+  createdAt      DateTime
+
+  modifierId       String?
+  modifiedEndpoint String?
+  deletedAt        DateTime?
+  historyStart     DateTime
+  historyEnd       DateTime?
+
+  @@index([id, historyEnd], map: "ix_th_plan_purchase_history_vigente")
+  @@map("th_plan_purchase_history")
 }

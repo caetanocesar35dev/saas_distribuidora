@@ -27,6 +27,7 @@ import { MeModule } from './me/me.module';
 import { PlansController } from './plans/plans.controller';
 import { PlatformModule } from './platform/platform.module';
 import { PrismaModule } from './prisma/prisma.module';
+import { PurchasesModule } from './purchases/purchases.module';
 import { ReferralsModule } from './referrals/referrals.module';
 
 @Module({
@@ -56,6 +57,7 @@ import { ReferralsModule } from './referrals/referrals.module';
     AuditLogModule,
     PlatformModule,
     ReferralsModule,
+    PurchasesModule,
     JobsModule,
   ],
   controllers: [HealthController, PlansController],

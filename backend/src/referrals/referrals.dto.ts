@@ -7,14 +7,11 @@ import {
   IsEnum,
   IsIn,
   IsNotEmpty,
-  IsNumber,
   IsOptional,
   IsString,
   IsUUID,
   Matches,
-  Max,
   MaxLength,
-  Min,
   ValidateIf,
 } from 'class-validator';
 import { PaginationQueryDto } from '../common/dto/pagination.dto';
@@ -72,11 +69,7 @@ export class CreateRepresentativeDto {
   @Matches(REFERRAL_CODE_REGEX, { message: REFERRAL_CODE_MESSAGE })
   code?: string;
 
-  /** % do preço mensal do plano que o indicado assinar. */
-  @IsNumber({ maxDecimalPlaces: 2 })
-  @Min(0)
-  @Max(100)
-  commissionPercent: number;
+  // A comissão não é do representante: é um valor fixo por plano (Plataforma › Comissões).
 
   @IsOptional()
   @Transform(emptyToNull)

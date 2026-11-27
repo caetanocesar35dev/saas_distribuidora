@@ -127,14 +127,20 @@ os campos é a extensão do Prisma).
   de fiado**, até a assinatura ser paga.
 - Gateway: **Asaas** (cartão recorrente + Pix Automático). O número do cartão nunca
   passa pela nossa API nem pelo nosso frontend.
-- **Planos (decidido pelo usuário, 2026-10-30):** Trial R$ 0 (1 empresa, 2 lojas; só para o
-  período de teste), Essencial R$ 99 (1 loja), Básico R$ 179 (até 3 lojas), Profissional R$ 349
-  (3 empresas, até 10 lojas cada) e Rede R$ 599 (5 empresas, até 50 lojas cada; **nenhum plano
-  ilimitado**, decidido pelo usuário: arriscado demais). Ficam no seed (`syncPlans`, roda
-  sempre e atualiza pelo nome) e se editam em Plataforma › Planos. **Contra a divisão de conta
-  entre comerciantes (decidido pelo usuário):** preço ÷ empresas do plano nunca fica abaixo do
-  Essencial (R$ 99), e os Termos de Uso proíbem dividir a assinatura entre titulares diferentes.
-  Plano novo ou preço novo: confira essa conta.
+- **Planos limitados por lojas e funcionários (decidido pelo usuário, 2026-11-27; substitui o limite
+  por empresas):** `Plan.maxStores` e `Plan.maxEmployees`. Trial R$ 0 (3 lojas, 30 funcionários; só
+  para o período de teste), Essencial R$ 99 (1 loja, 7), Básico R$ 179 (2 lojas, 15), Avançado R$ 249
+  (3 lojas, 25), Profissional R$ 499 (10 lojas, 60) e Rede R$ 999 (30 lojas, 200; **nenhum plano
+  ilimitado**, decidido pelo usuário: arriscado demais). Ficam no seed (`syncPlans`, roda sempre e
+  atualiza pelo nome) e se editam em Plataforma › Planos.
+- **1 empresa (CNPJ) por assinatura** (decidido pelo usuário, 2026-11-27): não existe mais "Nova
+  empresa"; outro CNPJ precisa de outra conta. Isso também impede comerciantes diferentes de
+  dividirem uma assinatura (os Termos de Uso proíbem). As lojas são da mesma empresa.
+- **Quem conta como funcionário:** toda pessoa com acesso à empresa (atendente, gerente, gerente
+  geral e outros donos), **inclusive convidado que ainda não entrou**; o **responsável pela
+  assinatura não conta** e removido não conta. Convidar ou reativar alguém além do limite → 409;
+  criar ou reativar loja além do limite → 409. A conta é da organização inteira
+  (`src/account/plan-limits.ts`).
 - **O dono troca de plano sozinho** (`PATCH /organizations/:id/plan`, só o responsável pela
   assinatura; tela Assinatura › Planos): upgrade e downgrade valem **na hora**, o valor novo vale
   na próxima cobrança, e a situação da assinatura não muda. Downgrade que não cabe (mais empresas,
@@ -150,8 +156,22 @@ os campos é a extensão do Prisma).
   tela) e `exemptReason` (motivo, só a plataforma vê).
 - Passou de `exemptUntil`: **somente leitura** (motivo `EXEMPTION_EXPIRED`), como o teste vencido, até
   assinar ou a plataforma mudar a situação.
-- A isenta **não troca de plano sozinha** (só a plataforma) e **não confirma indicação** (a
-  recompensa é pela 1ª mensalidade paga).
+- A isenta **não troca de plano sozinha** (só a plataforma) e pôr em Isenta **não confirma
+  indicação** (a recompensa é pelo 1º pagamento; a compra do sistema confirma, ver abaixo).
+
+**Comprar o sistema em vez de assinar (decidido pelo usuário, 2026-11-27)**
+- Cada plano pode ter um **preço único** (`Plan.purchasePriceInCents`; null = não vendido): no seed,
+  **36 mensalidades**; edita em Plataforma › Planos. A compra vale **para sempre**.
+- Enquanto o Asaas não existe: o responsável pela assinatura pede a compra em Assinatura (pedido
+  `PlanPurchase` com o valor, situação `PENDING`) e paga pelo WhatsApp; a plataforma confirma em
+  Plataforma › Compras (`PAID`) e a conta vira **Isenta vitalícia** com o plano comprado. Um pedido
+  novo cancela o que estava esperando; o dono pode cancelar o dele.
+- **Subir de plano depois de comprar** paga só a **diferença pelos preços de hoje**: preço único do
+  plano novo − preço único do plano comprado (só para plano mais caro; não existe descer nem
+  reembolso). Isenta sem compra (parceira) não compra sozinha: fala com o suporte.
+- **Mensalidades já pagas não abatem do preço único** (decidido pelo usuário, 2026-11-27): quem
+  assinava e depois compra paga o preço cheio.
+- A página de apresentação mostra os preços únicos e a regra da diferença.
 
 **Indicação e descontos (decidido pelo usuário, 2026-10-30)**
 - Dois jeitos de indicar: o **cliente** (o responsável pela assinatura, pelo código da organização,
@@ -161,12 +181,18 @@ os campos é a extensão do Prisma).
   preenche) e é único entre clientes e representantes.
 - Quem se cadastra com qualquer código ganha **20% por 2 meses** depois do trial. O cliente que
   indicou ganha o mesmo, **acumulando até 12 meses**; o representante ganha uma comissão em
-  dinheiro, **proporcional ao plano** que o indicado assinou (`commissionPercent` % do preço mensal),
-  para incentivar planos maiores. Valores em `backend/src/referrals/referral-rules.ts`.
-- **A recompensa de quem indicou (desconto ou comissão) só vale quando o indicado paga a 1ª
-  mensalidade.** Enquanto o Asaas não existe, "pagou" = a plataforma pôr a assinatura em `ACTIVE`
-  (`confirmReferral` em `referral-rewards.ts`); na Fase 10, o webhook do pagamento chama o mesmo
-  e a cobrança aplica os descontos (`SubscriptionDiscount.monthsUsed`).
+  dinheiro de **valor fixo por plano** (decidido pelo usuário, 2026-11-27; substitui o percentual por
+  representante): `Plan.subscriptionCommissionInCents` quando o indicado assina e
+  `Plan.purchaseCommissionInCents` quando ele compra o sistema, iguais para todos os representantes
+  e editados em **Plataforma › Comissões** (começaram em meia mensalidade; R$ 0 = não paga). Os
+  valores do desconto ficam em `backend/src/referrals/referral-rules.ts`.
+- **A recompensa de quem indicou (desconto ou comissão) só vale quando o indicado paga pela 1ª
+  vez**: a 1ª mensalidade ou a **compra do sistema** (decidido pelo usuário, 2026-11-27). Enquanto o
+  Asaas não existe, "pagou" = a plataforma pôr a assinatura em `ACTIVE` ou confirmar a compra em
+  Plataforma › Compras (`confirmReferral` em `referral-rewards.ts`, com a compra em
+  `Referral.confirmedPurchaseId`); na Fase 10, o webhook do pagamento chama o mesmo e a cobrança
+  aplica os descontos (`SubscriptionDiscount.monthsUsed`). **Uma comissão só por indicação:** quem
+  assinou e depois compra, ou sobe de plano, não gera outra.
 - O desconto aparece num selo ao lado do sino (`DiscountBadge`), só para o responsável pela
   assinatura. A plataforma vê tudo em Plataforma › Indicações (painel, lista com filtros, "Pix
   enviado" e cancelar indicação fraudulenta).
@@ -376,7 +402,7 @@ os campos é a extensão do Prisma).
 - **CNPJ é alfanumérico** (12 primeiros caracteres letras ou dígitos, 2 verificadores numéricos):
   nunca tratar com `onlyDigits`; usar `normalizeCnpj`/`isValidCnpj` (backend em
   `src/common/utils/document.ts`, frontend em `src/lib/format.ts`). Grava sem máscara e em
-  maiúsculas. No cadastro, em "Nova empresa" e em Lojas (CNPJ opcional da loja), o **navegador**
+  maiúsculas. No cadastro e em Lojas (CNPJ opcional da loja), o **navegador**
   consulta `publica.cnpj.ws` (3 consultas/min por IP, por isso não passa pelo BFF) e preenche
   razão social e nome fantasia, ou o endereço e telefone da loja (`useCnpjAutofill`); a consulta é
   só sugestão (decidido pelo usuário).

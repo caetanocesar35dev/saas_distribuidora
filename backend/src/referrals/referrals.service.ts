@@ -10,6 +10,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { isReferralCodeTaken } from './referral-rewards';
 import {
   buildReferralCode,
+  normalizeReferralCode,
   REFERRAL_DISCOUNT_MONTHS,
   REFERRAL_DISCOUNT_PERCENT,
   REFERRAL_MAX_MONTHS,
@@ -28,7 +29,6 @@ const REPRESENTATIVE_SELECT = {
   email: true,
   pixKey: true,
   code: true,
-  commissionPercent: true,
   notes: true,
   createdAt: true,
   deletedAt: true,
@@ -47,6 +47,8 @@ const REFERRAL_SELECT = {
   commissionPaidAt: true,
   commissionNote: true,
   confirmedPlan: { select: { id: true, name: true } },
+  // a compra do sistema que confirmou (null = confirmada pela 1ª mensalidade)
+  confirmedPurchase: { select: { id: true, amountInCents: true } },
   referredOrganization: {
     select: {
       id: true,
@@ -205,8 +207,10 @@ export class ReferralsService {
   }
 
   async createRepresentative(dto: CreateRepresentativeDto) {
-    const code = dto.code ?? (await this.freeCode(dto.name));
-    if (dto.code) await this.assertCodeFree(dto.code);
+    // o DTO já padroniza; aqui de novo para quem chama o service direto
+    const given = dto.code ? normalizeReferralCode(dto.code) : undefined;
+    const code = given ?? (await this.freeCode(dto.name));
+    if (given) await this.assertCodeFree(given);
     try {
       return await this.prisma.salesRepresentative.create({
         data: {
@@ -215,7 +219,6 @@ export class ReferralsService {
           email: dto.email ?? null,
           pixKey: dto.pixKey,
           code,
-          commissionPercent: dto.commissionPercent,
           notes: dto.notes ?? null,
         },
         select: REPRESENTATIVE_SELECT,
@@ -227,11 +230,12 @@ export class ReferralsService {
   }
 
   /**
-   * Mudar a % só vale para as indicações confirmadas depois; mudar o código não mexe nas
-   * indicações já feitas (cada uma guarda o código usado).
+   * Mudar o código não mexe nas indicações já feitas (cada uma guarda o código usado). O valor da
+   * comissão é do plano (Plataforma › Comissões), igual para todos os representantes.
    */
   async updateRepresentative(id: string, dto: UpdateRepresentativeDto) {
     await this.getRepresentative(id);
+    if (dto.code) dto = { ...dto, code: normalizeReferralCode(dto.code) };
     if (dto.code) await this.assertCodeFree(dto.code, id);
     try {
       return await this.prisma.salesRepresentative.update({
@@ -316,6 +320,7 @@ export class ReferralsService {
             status: 'CONFIRMED',
             representativeId: { not: null },
             commissionPaidAt: null,
+            commissionInCents: { gt: 0 }, // R$ 0 (plano sem comissão) não tem o que pagar
           }
         : query.commission === 'PAID'
           ? { commissionPaidAt: { not: null } }
@@ -457,11 +462,10 @@ export class ReferralsService {
       },
       commissions: referralTotals(referrals),
       representatives: representatives
-        .map(({ id, name, code, commissionPercent, ...totals }) => ({
+        .map(({ id, name, code, ...totals }) => ({
           id,
           name,
           code,
-          commissionPercent,
           referrals: totals.referrals,
           confirmed: totals.confirmed,
           toPayInCents: totals.toPayInCents,
@@ -477,11 +481,16 @@ export class ReferralsService {
     };
   }
 
-  /** "Pix enviado": só indicação de representante, confirmada e ainda não paga. */
+  /** "Pix enviado": só indicação de representante, confirmada, com comissão e ainda não paga. */
   async markCommissionPaid(id: string, note?: string) {
     const referral = await this.prisma.referral.findFirst({
       where: { id },
-      select: { status: true, representativeId: true, commissionPaidAt: true },
+      select: {
+        status: true,
+        representativeId: true,
+        commissionInCents: true,
+        commissionPaidAt: true,
+      },
     });
     if (!referral) throw new NotFoundException('Indicação não encontrada.');
     if (!referral.representativeId)
@@ -490,7 +499,11 @@ export class ReferralsService {
       );
     if (referral.status !== 'CONFIRMED')
       throw new ConflictException(
-        'A comissão só vale quando o indicado paga a 1ª mensalidade.',
+        'A comissão só vale quando o indicado paga pela 1ª vez (mensalidade ou compra do sistema).',
+      );
+    if (!referral.commissionInCents)
+      throw new ConflictException(
+        'Esta indicação não tem comissão: o plano estava com comissão de R$ 0.',
       );
     if (referral.commissionPaidAt)
       throw new ConflictException('Esta comissão já foi paga.');

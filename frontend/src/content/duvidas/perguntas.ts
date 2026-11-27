@@ -88,12 +88,16 @@ export const perguntas: Article[] = [
       "Cliente: em Menu › Clientes e fiado, marque Mostrar só os excluídos. A lista mostra o telefone, o endereço e quando o cliente foi excluído; clique em Reativar para ele voltar, com as vendas e os pagamentos de antes.",
       'Tipo de vasilhame: crie um tipo com o mesmo nome em Menu › Vasilhames › Tipos de vasilhame e use "Reativar o tipo excluído".',
       "Loja (só o dono): em Menu › Painel da empresa › Lojas, marque Mostrar as lojas excluídas e clique em Reativar. A loja volta com as vendas, o estoque, os caixas e a equipe de antes; o limite de lojas do plano vale.",
-      "Pessoa da equipe (só o dono): em Menu › Painel da empresa › Equipe, marque Mostrar quem foi removido e clique em Reativar. A pessoa volta com as lojas e os papéis que tinha quando saiu.",
+      "Pessoa da equipe (só o dono): em Menu › Painel da empresa › Equipe, marque Mostrar quem foi removido e clique em Reativar. A pessoa volta com as lojas e os papéis que tinha quando saiu; o limite de funcionários do plano vale.",
     ],
     problems: [
       {
-        message: "O plano permite no máximo ... loja(s) por empresa. Exclua outra loja ou mude de plano para reativar esta.",
-        fix: "A empresa já está no limite de lojas do plano. Exclua outra loja ou fale com o suporte para mudar de plano.",
+        message: "O plano ... permite ... loja(s). Para reativar esta, exclua uma loja ou mude de plano.",
+        fix: "A empresa já está no limite de lojas do plano. Exclua outra loja ou mude de plano em Menu › Painel da empresa › Assinatura.",
+      },
+      {
+        message: "O plano ... permite ... funcionário(s) além do responsável pela assinatura, e a equipe já está completa.",
+        fix: "Para reativar uma pessoa, a equipe precisa ter vaga no plano. Remova quem não trabalha mais com você ou mude de plano.",
       },
       {
         message: "As lojas que esta pessoa acessava foram excluídas.",

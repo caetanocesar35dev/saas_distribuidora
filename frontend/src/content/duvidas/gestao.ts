@@ -84,6 +84,7 @@ export const gestao: Article[] = [
       "O gerente geral convida, muda o papel e remove atendentes e gerentes, mas não dá o papel de dono nem mexe em donos ou em outro gerente geral. Só o dono marca e desmarca o gerente geral.",
       "O papel do gerente geral nas lojas fica fixo em gerente. Para mudar, o dono clica em Tirar de gerente geral: a pessoa continua gerente nas lojas, e aí dá para ajustar loja por loja.",
       "A pessoa recebe um e-mail para criar a senha (vale 7 dias). Se já tem conta no sistema, só ganha o acesso.",
+      "O plano limita quantos funcionários a empresa tem. Conta toda pessoa da equipe (inclusive quem foi convidado e ainda não entrou), menos o responsável pela assinatura. Quem foi removido não conta. Dar outra loja ou mudar o papel de quem já está na equipe não conta de novo. Quanto do limite está em uso aparece em Menu › Painel da empresa › Assinatura.",
       "Para mudar o papel, use a lista ao lado da loja, na linha da pessoa. O papel pode ser diferente em cada loja.",
       "Para dar acesso a outra loja, clique no nome da loja em Dar acesso também a.",
       "Para retirar o acesso de uma loja, use a lixeira da linha. Para tirar da empresa toda, use Remover da empresa.",
@@ -114,8 +115,12 @@ export const gestao: Article[] = [
         message: "As lojas que esta pessoa acessava foram excluídas.",
         fix: "Não há acesso para devolver. Convide a pessoa de novo, escolhendo as lojas e os papéis.",
       },
+      {
+        message: "O plano ... permite ... funcionário(s) além do responsável pela assinatura, e a equipe já está completa.",
+        fix: "Remova da empresa quem não trabalha mais com você (convidados que nunca entraram também contam), ou peça ao responsável pela assinatura para mudar de plano em Menu › Painel da empresa › Assinatura. Vale também para reativar alguém removido.",
+      },
     ],
-    related: ["acesso-convite", "gestao-historico", "faq-excluir-engano"],
+    related: ["acesso-convite", "gestao-historico", "faq-excluir-engano", "assinatura-mudar-plano"],
     keywords: [
       "convidar",
       "equipe",
@@ -150,8 +155,8 @@ export const gestao: Article[] = [
     ],
     problems: [
       {
-        message: "O plano permite no máximo ... loja(s) por empresa.",
-        fix: "Você atingiu o limite do plano (vale também para reativar uma loja excluída). Exclua outra loja ou fale com o suporte para mudar de plano.",
+        message: "O plano ... permite ... loja(s). Para criar outra, exclua uma loja ou mude de plano.",
+        fix: "Você atingiu o limite de lojas do plano (vale também para reativar uma loja excluída). Exclua outra loja ou, sendo o responsável pela assinatura, mude de plano em Menu › Painel da empresa › Assinatura.",
       },
       {
         message: "CNPJ inválido.",
@@ -251,37 +256,37 @@ export const gestao: Article[] = [
   {
     id: "gestao-nova-empresa",
     category: "gestao",
-    title: "Cadastrar outra empresa na mesma conta",
-    purpose: "Ter mais de uma distribuidora (CNPJ) sob a mesma assinatura.",
-    where: "Menu › Painel da empresa › Nova empresa",
+    title: "Tenho outra empresa (outro CNPJ)",
+    purpose:
+      "Usar o sistema numa segunda distribuidora, com outro CNPJ. Cada assinatura é de uma só empresa, com as lojas dela.",
+    where: "Página de cadastro (outra conta) e, nela, Menu › Painel da empresa › Equipe",
     minRole: "OWNER",
     audience: ["OWNER"],
     steps: [
-      "Abra Menu › Painel da empresa › Nova empresa. O item só aparece para o responsável pela assinatura.",
-      "Digite o CNPJ (pode ter letras e números). Ao completar, o sistema busca os dados públicos e preenche a razão social e o nome fantasia; confira antes de continuar.",
-      "Se a busca não encontrar a empresa, preencha a razão social e o nome fantasia você mesmo.",
-      "Informe o nome da primeira loja e clique em Criar empresa. Você já entra na loja nova.",
+      "Lojas do mesmo CNPJ, ou filiais da mesma empresa, ficam na mesma assinatura: crie-as em Menu › Painel da empresa › Lojas (o limite de lojas depende do plano).",
+      "Uma empresa com outro CNPJ precisa da própria assinatura. Saia do sistema e faça um novo cadastro com o CNPJ dela. O e-mail precisa ser outro, porque cada e-mail cria uma conta só.",
+      "Para entrar nas duas com o seu login de sempre: na conta nova, abra Menu › Painel da empresa › Equipe e convide o seu e-mail de sempre como Dono. Depois, ao entrar, você escolhe a empresa na tela de seleção.",
+      "Cada assinatura tem o próprio plano e a própria cobrança.",
     ],
     problems: [
       {
-        message: "CNPJ inválido.",
-        fix: "Algum caractere foi digitado errado: os dois últimos são sempre números. Confira no cartão CNPJ da empresa.",
-      },
-      {
-        message: "Não foi possível consultar o CNPJ agora.",
-        fix: "A consulta pública aceita poucas buscas por minuto. Preencha os dados à mão ou espere um minuto.",
-      },
-      {
-        message: "O plano permite no máximo ... empresa(s).",
-        fix: "Você chegou ao limite de empresas do plano. Fale com o suporte para mudar de plano.",
+        message: "Este e-mail já está cadastrado.",
+        fix: "Faça o cadastro da outra empresa com outro e-mail e convide o seu e-mail de sempre como Dono nela (passo 3).",
       },
       {
         message: "Este CNPJ já está cadastrado.",
-        fix: "Esse CNPJ já existe no sistema. Confira se digitou certo.",
+        fix: "Essa empresa já tem conta no sistema. Peça a quem a cadastrou para convidar você na Equipe.",
       },
     ],
-    related: ["acesso-criar-conta"],
-    keywords: ["segunda empresa", "novo cnpj", "cnpj alfanumérico"],
+    related: ["acesso-criar-conta", "gestao-lojas", "gestao-equipe", "assinatura-mudar-plano"],
+    keywords: [
+      "segunda empresa",
+      "outra empresa",
+      "novo cnpj",
+      "outro cnpj",
+      "nova empresa",
+      "filial",
+    ],
   },
   {
     id: "gestao-notificacoes",

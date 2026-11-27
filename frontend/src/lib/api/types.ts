@@ -147,8 +147,49 @@ export interface Plan {
   id: string;
   name: string;
   priceInCents: number;
-  maxCompanies: number | null;
-  maxStoresPerCompany: number | null;
+  /** Lojas da assinatura (uma só empresa). null = ilimitado. */
+  maxStores: number | null;
+  /** Funcionários, sem contar o responsável pela assinatura. null = ilimitado. */
+  maxEmployees: number | null;
+  /** Preço para comprar de uma vez, para sempre, sem mensalidade. null = não é vendido assim. */
+  purchasePriceInCents: number | null;
+}
+
+// ---- Compra do plano (pagamento único) -------------------------------------------------------
+
+export type PlanPurchaseStatus = "PENDING" | "PAID" | "CANCELED";
+
+export interface PlanPurchase {
+  id: string;
+  organizationId: string;
+  plan: { id: string; name: string };
+  /** Plano que já tinha sido comprado (subir de plano pagando a diferença); null = 1ª compra. */
+  fromPlan: { id: string; name: string } | null;
+  amountInCents: number;
+  status: PlanPurchaseStatus;
+  requestedBy: { id: string; name: string; email: string };
+  paidAt: string | null;
+  canceledAt: string | null;
+  createdAt: string;
+}
+
+/** `GET /organizations/:id/purchase` (só o responsável pela assinatura). */
+export interface OrganizationPurchase {
+  /** null = não comprou. */
+  purchasedPlan: Pick<Plan, "id" | "name" | "purchasePriceInCents"> | null;
+  /** Isenta sem compra (parceira): só o suporte muda o plano. */
+  exemptWithoutPurchase: boolean;
+  pending: PlanPurchase | null;
+  paid: PlanPurchase[];
+}
+
+/** `GET /platform/purchases`. */
+export interface PlatformPurchase extends PlanPurchase {
+  organization: { id: string; name: string };
+}
+
+export interface PlatformPurchasesQuery extends PageQuery {
+  status?: PlanPurchaseStatus;
 }
 
 // ---- Empresa, lojas e equipe -----------------------------------------------------------------
@@ -235,6 +276,11 @@ export interface InviteMemberResponse {
   passwordSetupSent: boolean;
 }
 
+export interface PlanUsage {
+  stores: number;
+  employees: number;
+}
+
 export interface OrganizationSummary {
   id: string;
   name: string;
@@ -243,19 +289,16 @@ export interface OrganizationSummary {
   pastDueSince: string | null;
   /** Conta isenta: até quando (null = vitalícia). */
   exemptUntil: string | null;
-  plan: {
-    id: string;
-    name: string;
-    maxCompanies: number | null;
-    maxStoresPerCompany: number | null;
-  };
-  /** `storeCount` = lojas ativas da empresa (para saber se cabe num plano menor). */
+  plan: Pick<Plan, "id" | "name" | "maxStores" | "maxEmployees">;
+  /** `storeCount` = lojas ativas da empresa. */
   companies: {
     id: string;
     razaoSocial: string;
     nomeFantasia: string | null;
     storeCount: number;
   }[];
+  /** O que a organização usa do plano (funcionários sem o responsável pela assinatura). */
+  usage: PlanUsage;
   isBillingOwner: boolean;
 }
 
@@ -263,13 +306,6 @@ export interface OrganizationSummary {
 export interface ChangePlanResponse {
   message: string;
   plan: Plan;
-}
-
-export interface CreateCompanyBody {
-  cnpj: string;
-  razaoSocial: string;
-  nomeFantasia?: string;
-  storeName: string;
 }
 
 // ---- Catálogo --------------------------------------------------------------------------------
@@ -940,6 +976,10 @@ export interface MarkAllReadResult {
 // ---- Plataforma (SUPERADMIN / SUPPORT) -------------------------------------------------------
 
 export interface PlatformPlan extends Plan {
+  /** Comissão fixa do representante quando o indicado assina este plano (0 = não paga). Só a plataforma vê. */
+  subscriptionCommissionInCents: number;
+  /** Comissão fixa do representante quando o indicado compra este plano (0 = não paga). */
+  purchaseCommissionInCents: number;
   createdAt: string;
   organizations?: number;
   /** Só nos planos excluídos (`GET /platform/plans/deleted`). */
@@ -949,9 +989,18 @@ export interface PlatformPlan extends Plan {
 export interface PlanBody {
   name: string;
   priceInCents: number;
-  maxCompanies?: number | null;
-  maxStoresPerCompany?: number | null;
+  maxStores?: number | null;
+  maxEmployees?: number | null;
+  purchasePriceInCents?: number | null;
+  subscriptionCommissionInCents?: number;
+  purchaseCommissionInCents?: number;
 }
+
+/** Plataforma › Comissões: só os dois valores do plano (`PATCH /platform/plans/:id`). */
+export type PlanCommissionBody = Pick<
+  PlanBody,
+  "subscriptionCommissionInCents" | "purchaseCommissionInCents"
+>;
 
 export interface PlatformOrganizationRow {
   id: string;
@@ -1104,7 +1153,6 @@ export interface SalesRepresentative {
   email: string | null;
   pixKey: string;
   code: string;
-  commissionPercent: number;
   notes: string | null;
   createdAt: string;
   deletedAt: string | null;
@@ -1120,7 +1168,6 @@ export interface RepresentativeBody {
   email?: string | null;
   pixKey: string;
   code?: string;
-  commissionPercent: number;
   notes?: string | null;
 }
 
@@ -1137,6 +1184,8 @@ export interface PlatformReferral {
   commissionPaidAt: string | null;
   commissionNote: string | null;
   confirmedPlan: { id: string; name: string } | null;
+  /** A compra do sistema que confirmou (null = confirmada pela 1ª mensalidade, ou ainda não). */
+  confirmedPurchase: { id: string; amountInCents: number } | null;
   referredOrganization: {
     id: string;
     name: string;
@@ -1168,7 +1217,6 @@ export interface ReferralSummary {
     id: string;
     name: string;
     code: string;
-    commissionPercent: number;
     referrals: number;
     confirmed: number;
     toPayInCents: number;

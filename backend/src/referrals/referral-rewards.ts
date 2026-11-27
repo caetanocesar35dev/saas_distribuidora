@@ -1,7 +1,8 @@
 import { BadRequestException } from '@nestjs/common';
+import { MailService } from '../mail/mail.service';
 import { PrismaTx } from '../prisma/prisma.extension';
 import {
-  commissionInCents,
+  commissionFor,
   isValidReferralCode,
   normalizeReferralCode,
   REFERRAL_DISCOUNT_MONTHS,
@@ -85,33 +86,47 @@ export async function registerSignupReferral(
   return referral;
 }
 
+const COMMISSION_PLAN_SELECT = {
+  id: true,
+  priceInCents: true,
+  subscriptionCommissionInCents: true,
+  purchaseCommissionInCents: true,
+} as const;
+
 /**
- * O indicado pagou a 1ª mensalidade: a indicação pendente vira confirmada e libera a recompensa de
- * quem indicou. Cliente: desconto, até o limite acumulado. Representante: comissão de
- * `commissionPercent` % do preço do plano atual do indicado, a pagar por Pix.
- * Sem indicação pendente, não faz nada (chamar de novo é seguro).
+ * O indicado pagou pela 1ª vez (a 1ª mensalidade ou a compra do sistema): a indicação pendente vira
+ * confirmada e libera a recompensa de quem indicou. Cliente: desconto, até o limite acumulado.
+ * Representante: a comissão fixa do plano (de assinatura, ou de compra quando vem `purchase`), a
+ * pagar por Pix. Uma só por indicação: sem indicação pendente, não faz nada (chamar de novo é seguro).
  *
- * Hoje é chamado quando a plataforma muda a assinatura para ACTIVE; na Fase 10, pelo webhook do
- * pagamento confirmado.
+ * Hoje é chamado quando a plataforma muda a assinatura para ACTIVE ou confirma uma compra; na Fase
+ * 10, pelo webhook do pagamento confirmado.
  */
 export async function confirmReferral(
   tx: PrismaTx,
   referredOrganizationId: string,
+  purchase?: { id: string; planId: string },
 ) {
   const referral = await tx.referral.findFirst({
     where: { referredOrganizationId, status: 'PENDING' },
     select: {
       id: true,
       referrerOrganizationId: true,
-      representative: { select: { commissionPercent: true } },
+      representativeId: true,
       referredOrganization: {
-        select: { plan: { select: { id: true, priceInCents: true } } },
+        select: { plan: { select: COMMISSION_PLAN_SELECT } },
       },
     },
   });
   if (!referral) return null;
 
-  const plan = referral.referredOrganization.plan;
+  // Na compra, a base é o plano comprado (pode não ser o plano atual da organização ainda).
+  const plan = purchase
+    ? await tx.plan.findUniqueOrThrow({
+        where: { id: purchase.planId },
+        select: COMMISSION_PLAN_SELECT,
+      })
+    : referral.referredOrganization.plan;
   let note: string | undefined;
   let grantedMonths = 0;
 
@@ -147,11 +162,12 @@ export async function confirmReferral(
       confirmedAt: new Date(),
       confirmedPlanId: plan.id,
       confirmedPlanPriceInCents: plan.priceInCents,
-      ...(referral.representative
+      confirmedPurchaseId: purchase?.id ?? null,
+      ...(referral.representativeId
         ? {
-            commissionInCents: commissionInCents(
-              plan.priceInCents,
-              referral.representative.commissionPercent,
+            commissionInCents: commissionFor(
+              plan,
+              purchase ? 'PURCHASE' : 'SUBSCRIPTION',
             ),
           }
         : {}),
@@ -160,4 +176,35 @@ export async function confirmReferral(
   });
   // Meses dados ao cliente que indicou (0 = representante ou limite atingido): base do e-mail.
   return { referral: confirmed, grantedMonths };
+}
+
+/**
+ * Depois da transação de `confirmReferral`: e-mail para o responsável pela assinatura de quem
+ * indicou, quando ganhou meses de desconto (representante não tem e-mail aqui).
+ */
+export async function notifyReferrer(
+  db: PrismaTx,
+  mail: MailService,
+  referralId: string,
+  grantedMonths: number,
+) {
+  if (grantedMonths <= 0) return;
+  const referral = await db.referral.findFirst({
+    where: { id: referralId },
+    select: {
+      referredOrganization: { select: { name: true } },
+      referrerOrganization: {
+        select: { owner: { select: { name: true, email: true } } },
+      },
+    },
+  });
+  const owner = referral?.referrerOrganization?.owner;
+  if (!referral || !owner) return;
+  await mail.sendReferralReward(
+    owner.email,
+    owner.name,
+    referral.referredOrganization.name,
+    grantedMonths,
+    REFERRAL_DISCOUNT_PERCENT,
+  );
 }

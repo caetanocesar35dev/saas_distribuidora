@@ -51,6 +51,17 @@ Em desenvolvimento, os links de e-mail (redefinir senha, convite) aparecem no lo
   lojas, o Essencial fica apagado com o motivo. Fazer upgrade para o Básico: vale na hora e o
   cartão fica marcado "Seu plano". Voltar para um plano menor que caiba também funciona. Como
   gerente, os planos aparecem sem os botões.
+- [ ] Planos por lojas e funcionários (2026-11-27): em Assinatura aparecem Essencial (1 loja · até 7
+  funcionários), Básico (até 2 lojas · 15), Avançado (até 3 lojas · 25), Profissional (até 10 · 60)
+  e Rede (até 30 · 200), e a linha "Em uso" mostra, por exemplo, "2 de 3 lojas · 3 de 30
+  funcionários" (o dono não conta). Com 2 lojas, o Essencial fica apagado com "Permite 1 loja(s) e
+  você tem 2.". O menu do Painel da empresa não tem mais "Nova empresa".
+- [ ] Limite de funcionários: pela plataforma, pôr a organização de teste num plano com poucos
+  funcionários (ou editar o plano para 3). Em Equipe, convidar até encher; o próximo convite mostra
+  "a equipe já está completa". Dar outra loja a quem já está na equipe continua funcionando.
+  Remover alguém, convidar outra pessoa e tentar reativar o removido: mostra o mesmo aviso.
+- [ ] Limite de lojas: com o plano no limite, "Nova loja" e reativar uma loja excluída mostram "O
+  plano ... permite ... loja(s)".
 - [x] Remover alguém da empresa e, em Equipe, marcar "Mostrar quem foi removido": aparecem a data e
   as lojas e papéis que a pessoa tinha. Reativar devolve os mesmos acessos.
 
@@ -263,6 +274,31 @@ Em desenvolvimento, os links de e-mail (redefinir senha, convite) aparecem no lo
 - [ ] Na página de apresentação (`/`), abaixo dos planos: "Prefere não pagar mensalidade?" com o
   botão do WhatsApp (mensagem sobre o pagamento único); e a pergunta "Dá para não pagar
   mensalidade?" no fim.
+- [ ] Comprar o sistema (2026-11-27): na página de apresentação, cada plano mostra "ou R$ ... uma vez,
+  para sempre" (36 mensalidades: Essencial R$ 3.564, Básico R$ 6.444, Avançado R$ 8.964, Profissional
+  R$ 17.964, Rede R$ 35.964), e o quadro "Prefere não pagar mensalidade?" fala da compra e da
+  diferença para subir.
+- [ ] Como dono (responsável), em Assinatura › Comprar o sistema: o Essencial fica apagado com 2
+  lojas; "Quero comprar" no Básico e "Fazer o pedido": aparece "Pedido esperando pagamento" com o
+  valor e o WhatsApp (mensagem com o plano, o valor e a empresa). Pedir o Avançado cancela o do
+  Básico. "Cancelar pedido" tira o aviso. Como outro dono ou gerente, a parte de compra não aparece.
+- [ ] Como `admin@plataforma.com`, em Plataforma › Compras: o pedido aparece em "Esperando
+  pagamento"; "Pagamento recebido" deixa a organização Isenta (vitalícia) com o plano e o motivo
+  "Comprou o plano Básico (R$ 6.444,00 em ...)". Voltando como dono: Assinatura mostra "Sem
+  mensalidade: você comprou o plano Básico", sem os planos mensais, e a parte vira "Subir de plano
+  pagando a diferença": o Avançado mostra R$ 2.520,00 (8.964 − 6.444) e o Essencial fica apagado.
+  Confirmar o pedido do Avançado muda o plano. Em Plataforma › Planos, a coluna "Para comprar" e o
+  campo "Preço para comprar" no Editar.
+- [ ] Comissões (Plataforma › Comissões, como `admin@plataforma.com`): os planos pagos aparecem com
+  a mensalidade, o preço para comprar e os dois valores (começam em meia mensalidade: Básico R$ 89,50
+  nos dois), com "50% da mensalidade" e "1,4% da compra" embaixo; o Trial não aparece. Mudar um valor
+  acende o "Salvar"; salvar mostra "Comissões do Básico salvas.". Como suporte, os campos e o botão
+  ficam apagados. Em Representantes, o cadastro não pede mais a comissão (%).
+- [ ] Compra confirma a indicação: cadastrar uma conta com o código de um representante, pedir a
+  compra do Básico e confirmar em Compras. Em Indicações, a linha fica Confirmada com a comissão de
+  compra do Básico e "A pagar · compra do Básico"; pedir e confirmar a diferença para o Avançado não
+  muda a comissão. Pondo um plano com comissão R$ 0, a indicação confirma com "Sem comissão" e sem o
+  botão "Pix enviado".
 
 ## 10a. Indicação e descontos
 

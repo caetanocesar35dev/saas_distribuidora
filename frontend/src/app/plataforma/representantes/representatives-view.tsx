@@ -38,9 +38,6 @@ import type { SalesRepresentative } from "@/lib/api/types";
 import { formatDateTime, formatPhone, isValidPhone, maskPhone, onlyDigits } from "@/lib/format";
 import { normalizeReferralCode } from "@/lib/referral";
 
-/** Comissão padrão sugerida: % do preço mensal do plano que o indicado assinar. */
-const DEFAULT_COMMISSION = 50;
-
 function RepresentativeDialog({
   rep,
   onClose,
@@ -54,17 +51,9 @@ function RepresentativeDialog({
   const [email, setEmail] = useState(rep?.email ?? "");
   const [pixKey, setPixKey] = useState(rep?.pixKey ?? "");
   const [code, setCode] = useState(rep?.code ?? "");
-  const [percent, setPercent] = useState(String(rep?.commissionPercent ?? DEFAULT_COMMISSION));
   const [notes, setNotes] = useState(rep?.notes ?? "");
 
-  const percentValue = Number(percent.replace(",", "."));
-  const valid =
-    name.trim() !== "" &&
-    isValidPhone(phone) &&
-    pixKey.trim() !== "" &&
-    percent.trim() !== "" &&
-    percentValue >= 0 &&
-    percentValue <= 100;
+  const valid = name.trim() !== "" && isValidPhone(phone) && pixKey.trim() !== "";
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
@@ -73,7 +62,8 @@ function RepresentativeDialog({
           <DialogTitle>{rep ? "Editar representante" : "Novo representante"}</DialogTitle>
           <DialogDescription>
             Quem indica o sistema sem usá-lo. Ele não tem login: você paga a comissão por Pix
-            quando o indicado paga a primeira mensalidade.
+            quando o indicado paga pela primeira vez (a 1ª mensalidade ou a compra do sistema). O
+            valor da comissão é do plano, igual para todos, e fica em Comissões.
           </DialogDescription>
         </DialogHeader>
         <form
@@ -91,7 +81,6 @@ function RepresentativeDialog({
                   pixKey: pixKey.trim(),
                   // Sem código, o sistema cria um a partir do nome.
                   ...(code.trim() ? { code: normalizeReferralCode(code) } : {}),
-                  commissionPercent: percentValue,
                   notes: notes.trim() || null,
                 },
               },
@@ -143,38 +132,20 @@ function RepresentativeDialog({
               onChange={(e) => setPixKey(e.target.value)}
             />
           </FormField>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <FormField
-              label="Código de indicação"
-              htmlFor="rep-code"
-              hint={rep ? "Mudar não afeta quem já se cadastrou." : "Vazio = o sistema cria um."}
-            >
-              <Input
-                id="rep-code"
-                maxLength={20}
-                autoCapitalize="characters"
-                placeholder="Ex.: JOAO-REP"
-                value={code}
-                onChange={(e) => setCode(normalizeReferralCode(e.target.value))}
-              />
-            </FormField>
-            <FormField
-              label="Comissão (% do plano)"
-              htmlFor="rep-percent"
-              hint="Da 1ª mensalidade do plano que o indicado assinar."
-            >
-              <Input
-                id="rep-percent"
-                type="number"
-                inputMode="decimal"
-                min={0}
-                max={100}
-                step="0.5"
-                value={percent}
-                onChange={(e) => setPercent(e.target.value)}
-              />
-            </FormField>
-          </div>
+          <FormField
+            label="Código de indicação"
+            htmlFor="rep-code"
+            hint={rep ? "Mudar não afeta quem já se cadastrou." : "Vazio = o sistema cria um."}
+          >
+            <Input
+              id="rep-code"
+              maxLength={20}
+              autoCapitalize="characters"
+              placeholder="Ex.: JOAO-REP"
+              value={code}
+              onChange={(e) => setCode(normalizeReferralCode(e.target.value))}
+            />
+          </FormField>
           <FormField label="Observações (opcional)" htmlFor="rep-notes">
             <Textarea
               id="rep-notes"
@@ -303,7 +274,6 @@ export function RepresentativesView() {
                     <TableHead>Representante</TableHead>
                     <TableHead>Chave Pix</TableHead>
                     <TableHead>Código</TableHead>
-                    <TableHead className="text-right">Comissão</TableHead>
                     <TableHead className="text-right">Indicações</TableHead>
                     <TableHead className="text-right">A pagar</TableHead>
                     <TableHead className="text-right">Já pago</TableHead>
@@ -324,9 +294,6 @@ export function RepresentativesView() {
                         {rep.pixKey}
                       </TableCell>
                       <TableCell className="font-mono">{rep.code}</TableCell>
-                      <TableCell className="text-right tabular-nums">
-                        {rep.commissionPercent}%
-                      </TableCell>
                       <TableCell className="text-right tabular-nums">
                         <Link
                           href={`/plataforma/indicacoes?representante=${rep.id}`}
@@ -370,7 +337,11 @@ export function RepresentativesView() {
       </QueryBoundary>
       <p className="mt-2 text-xs text-muted-foreground">
         Indicações: confirmadas (o indicado já pagou) de cadastradas. A comissão de cada indicação
-        se marca como paga em Indicações.
+        se marca como paga em Indicações. Quanto cada plano paga de comissão fica em{" "}
+        <Link href="/plataforma/comissoes" className="text-primary hover:underline">
+          Comissões
+        </Link>
+        .
       </p>
       <DeletedRepresentatives />
 

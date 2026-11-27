@@ -42,30 +42,8 @@ export class ChangePlanDto {
 }
 
 // ---- Company -----------------------------------------------------------------------------
-
-export class CreateCompanyDto {
-  @IsString()
-  @Length(14, 18, { message: 'CNPJ inválido.' })
-  cnpj: string;
-
-  @Transform(trim)
-  @IsString()
-  @IsNotEmpty()
-  @MaxLength(200)
-  razaoSocial: string;
-
-  @IsOptional()
-  @Transform(trim)
-  @IsString()
-  @MaxLength(200)
-  nomeFantasia?: string;
-
-  @Transform(trim)
-  @IsString()
-  @IsNotEmpty({ message: 'O nome da primeira loja é obrigatório.' })
-  @MaxLength(120)
-  storeName: string;
-}
+// Uma só empresa por assinatura (decidido pelo usuário, 2026-11-27): ela nasce no cadastro e não
+// existe rota para criar outra.
 
 export class UpdateCompanyDto {
   @IsOptional()

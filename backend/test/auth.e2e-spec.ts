@@ -37,6 +37,9 @@ describe('Autenticação e conta (e2e)', () => {
       expect.objectContaining({ name: 'Trial', priceInCents: 0 }),
     );
     expect(res.body[0]).not.toHaveProperty('modifierId');
+    // a comissão do representante é só da plataforma
+    expect(res.body[0]).not.toHaveProperty('subscriptionCommissionInCents');
+    expect(res.body[0]).not.toHaveProperty('purchaseCommissionInCents');
   });
 
   it('rotas protegidas exigem token', async () => {

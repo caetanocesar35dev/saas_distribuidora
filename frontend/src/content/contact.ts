@@ -9,7 +9,7 @@ export const INSTAGRAM_HANDLE = "@minhadistribuidoraonline_";
 
 export const SALES_MESSAGE = "Olá! Quero saber mais sobre o Minha Distribuidora Online.";
 export const SUPPORT_MESSAGE = "Olá! Preciso de ajuda com o Minha Distribuidora Online.";
-/** Pagamento único, sem mensalidade (conta isenta; decidido pelo usuário, 2026-11-22). */
+/** Pagamento único, sem mensalidade (compra do plano; decidido pelo usuário, 2026-11-22 e 2026-11-27). */
 export const LIFETIME_MESSAGE =
   "Olá! Quero saber sobre o pagamento único do Minha Distribuidora Online, sem mensalidade.";
 

@@ -124,12 +124,12 @@ const FAQ = [
   {
     question: "Dá para não pagar mensalidade?",
     answer:
-      "Dá. Além dos planos mensais, você pode pagar um valor único e ficar isento da mensalidade. O valor e as condições são combinados pelo WhatsApp do suporte.",
+      "Dá. Cada plano também pode ser comprado de uma vez, e aí você usa para sempre, sem mensalidade (o preço aparece em cada plano, acima). Se depois precisar de mais lojas ou funcionários, paga só a diferença entre o preço do plano maior e o do seu. Você pede a compra dentro do sistema, em Assinatura, e combina o pagamento pelo WhatsApp do suporte.",
   },
   {
     question: "Posso mudar de plano ou cancelar depois?",
     answer:
-      "Sim. Você troca de plano sozinho, em Assinatura, desde que as suas lojas e empresas caibam no plano novo. E pode cancelar quando quiser.",
+      "Sim. Você troca de plano sozinho, em Assinatura, desde que as suas lojas e a sua equipe caibam no plano novo. E pode cancelar quando quiser.",
   },
 ];
 
@@ -197,7 +197,7 @@ function Plans({ plans }: { plans: Plan[] }) {
     );
   }
   return (
-    <ul className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+    <ul className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
       {plans.map((plan) => (
         <li key={plan.id} className="flex flex-col rounded-2xl border bg-card p-5">
           <h3 className="font-semibold">{plan.name}</h3>
@@ -207,6 +207,12 @@ function Plans({ plans }: { plans: Plan[] }) {
             </span>
             <span className="text-sm text-muted-foreground"> /mês</span>
           </p>
+          {plan.purchasePriceInCents ? (
+            <p className="mt-1 text-sm">
+              ou <span className="font-semibold tabular-nums">{formatCents(plan.purchasePriceInCents)}</span>{" "}
+              <span className="text-muted-foreground">uma vez, para sempre</span>
+            </p>
+          ) : null}
           <p className="mt-2 flex-1 text-sm text-muted-foreground">{planLimits(plan)}</p>
           <LinkButton href={SIGNUP} variant="outline" className="mt-5 w-full">
             Testar grátis
@@ -345,14 +351,16 @@ export function LandingPage({ plans }: { plans: Plan[] }) {
           <div className="mx-auto max-w-6xl px-4 sm:px-6">
             <h2 className="text-3xl font-semibold tracking-tight">Planos</h2>
             <p className="mt-3 text-muted-foreground">
-              Todos com os mesmos recursos. O que muda é o número de empresas e de lojas. Os 14 dias
+              Todos com os mesmos recursos. O que muda é o número de lojas e de funcionários. Os 14 dias
               grátis valem para qualquer um.
             </p>
             <Plans plans={plans} />
             <div className="mt-6 flex flex-col gap-3 rounded-xl border bg-card px-4 py-4 text-sm sm:flex-row sm:items-center sm:justify-between">
               <p>
-                <strong className="font-semibold">Prefere não pagar mensalidade?</strong> Pague um
-                valor único e fique isento da mensalidade. Fale com o suporte para saber o valor.
+                <strong className="font-semibold">Prefere não pagar mensalidade?</strong> Compre o
+                plano de uma vez e use para sempre. Se a distribuidora crescer, você paga só a
+                diferença para o plano maior. Dá para pedir a compra dentro do sistema, em
+                Assinatura, ou pelo WhatsApp.
               </p>
               <a
                 href={whatsappUrl(LIFETIME_MESSAGE)}

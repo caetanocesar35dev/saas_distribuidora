@@ -17,6 +17,7 @@ import { PrismaTx } from '../prisma/prisma.extension';
 import type { CompanyTenant } from '../common/decorators/access.decorators';
 import { InviteMemberDto } from './dto/account.dto';
 import { grantGeneralManagerAccess } from './general-manager';
+import { assertEmployeeSlot, lockOrganizationLimits } from './plan-limits';
 
 /**
  * Acessos revogados junto com o vínculo: a remoção grava os dois na mesma transação, mas as
@@ -135,7 +136,7 @@ export class MembershipsService {
 
     const company = await this.prisma.company.findFirst({
       where: { id: companyId },
-      select: { razaoSocial: true, nomeFantasia: true },
+      select: { razaoSocial: true, nomeFantasia: true, organizationId: true },
     });
     if (!company) throw new NotFoundException('Empresa não encontrada.');
 
@@ -178,6 +179,13 @@ export class MembershipsService {
       : await this.auth.unusablePasswordHash();
 
     const { membership, user } = await this.prisma.$transaction(async (tx) => {
+      // Limite de funcionários do plano: quem já está na equipe não conta de novo.
+      await lockOrganizationLimits(tx, company.organizationId);
+      await assertEmployeeSlot(
+        tx,
+        company.organizationId,
+        existing?.id ?? null,
+      );
       const user =
         existing ??
         (await tx.user.create({
@@ -264,7 +272,14 @@ export class MembershipsService {
     assertCanManage(actor, target);
     if (role === 'OWNER') assertCanGrantOwner(actor);
 
+    const { organizationId, userId } = await this.limitKeysOf(
+      companyId,
+      membershipId,
+    );
     await this.prisma.$transaction(async (tx) => {
+      // Quem ficou sem nenhuma loja (a dele foi excluída) volta a contar como funcionário.
+      await lockOrganizationLimits(tx, organizationId);
+      await assertEmployeeSlot(tx, organizationId, userId);
       await tx.membershipStore.upsert({
         where: { membershipId_storeId: { membershipId, storeId } },
         create: { membershipId, storeId, role },
@@ -392,16 +407,24 @@ export class MembershipsService {
     const membership = await this.audit.withDeleted(() =>
       this.prisma.membership.findFirst({
         where: { id: membershipId, companyId },
-        select: { deletedAt: true, isGeneralManager: true },
+        select: {
+          deletedAt: true,
+          isGeneralManager: true,
+          userId: true,
+          company: { select: { organizationId: true } },
+        },
       }),
     );
     if (!membership) throw new NotFoundException('Membro não encontrado.');
     const removedAt = membership.deletedAt;
     if (!removedAt)
       throw new ConflictException('A pessoa já faz parte da equipe.');
+    const organizationId = membership.company.organizationId;
 
     await this.audit.withDeleted(() =>
       this.prisma.$transaction(async (tx) => {
+        await lockOrganizationLimits(tx, organizationId);
+        await assertEmployeeSlot(tx, organizationId, membership.userId);
         const restored = await tx.membershipStore.updateMany({
           where: {
             membershipId,
@@ -493,6 +516,18 @@ export class MembershipsService {
   }
 
   /** Usuário responsável pela assinatura da organização da empresa. */
+  /** Organização da empresa e usuário do vínculo, para a conta do limite de funcionários. */
+  private async limitKeysOf(companyId: string, membershipId: string) {
+    const membership = await this.prisma.membership.findFirstOrThrow({
+      where: { id: membershipId, companyId },
+      select: { userId: true, company: { select: { organizationId: true } } },
+    });
+    return {
+      organizationId: membership.company.organizationId,
+      userId: membership.userId,
+    };
+  }
+
   private async billingOwnerIdOf(companyId: string) {
     const company = await this.prisma.company.findFirst({
       where: { id: companyId },

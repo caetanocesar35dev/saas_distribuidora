@@ -5,7 +5,6 @@ import { api, companyApi, publicApi } from "@/lib/api/client";
 import type {
   ChangePlanResponse,
   Company,
-  CreateCompanyBody,
   DeletedStore,
   InviteMemberBody,
   InviteMemberResponse,
@@ -238,22 +237,6 @@ export function useChangePlan(organizationId: string) {
   return useMutation({
     mutationFn: (planId: string) =>
       api.patch<ChangePlanResponse>(`/organizations/${organizationId}/plan`, { planId }),
-    onSuccess: async () => {
-      await client.invalidateQueries({ queryKey: adminKeys.organizations });
-      await refresh();
-    },
-  });
-}
-
-export function useCreateCompany(organizationId: string) {
-  const client = useQueryClient();
-  const refresh = useRefreshAccess();
-  return useMutation({
-    mutationFn: (body: CreateCompanyBody) =>
-      api.post<{ company: Company; store: Store }>(
-        `/organizations/${organizationId}/companies`,
-        body,
-      ),
     onSuccess: async () => {
       await client.invalidateQueries({ queryKey: adminKeys.organizations });
       await refresh();

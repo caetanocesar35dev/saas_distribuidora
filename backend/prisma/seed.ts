@@ -35,39 +35,49 @@ const EMAILS = {
 };
 
 /**
- * Planos (decisão do usuário, 2026-10-30). O Trial (R$ 0) é só o plano do período de teste: no
- * cadastro dá para escolhê-lo, mas o dono não volta para ele depois (plano gratuito não é
- * oferecido na troca). `null` = ilimitado.
+ * Planos por lojas e funcionários (decisão do usuário, 2026-11-27; a assinatura tem uma só empresa).
+ * Funcionário não conta o responsável pela assinatura. O Trial (R$ 0) é só o plano do período de
+ * teste: no cadastro dá para escolhê-lo, mas o dono não volta para ele depois (plano gratuito não é
+ * oferecido na troca). Sem "ilimitado" (decisão do usuário: arriscado demais); acima disso, ajuste
+ * à mão na plataforma.
  */
-const PLANS = [
-  { name: 'Trial', priceInCents: 0, maxCompanies: 1, maxStoresPerCompany: 2 },
-  {
-    name: 'Essencial',
-    priceInCents: 9900,
-    maxCompanies: 1,
-    maxStoresPerCompany: 1,
-  },
-  {
-    name: 'Básico',
-    priceInCents: 17900,
-    maxCompanies: 1,
-    maxStoresPerCompany: 3,
-  },
+const PAID_PLANS = [
+  { name: 'Essencial', priceInCents: 9900, maxStores: 1, maxEmployees: 7 },
+  { name: 'Básico', priceInCents: 17900, maxStores: 2, maxEmployees: 15 },
+  { name: 'Avançado', priceInCents: 24900, maxStores: 3, maxEmployees: 25 },
   {
     name: 'Profissional',
-    priceInCents: 34900,
-    maxCompanies: 3,
-    maxStoresPerCompany: 10,
+    priceInCents: 49900,
+    maxStores: 10,
+    maxEmployees: 60,
   },
-  // Sem "ilimitado" (decisão do usuário: arriscado demais); acima disso, ajuste à mão na plataforma.
-  // Preço ÷ empresas nunca abaixo do Essencial (R$ 99), senão vale a pena comerciantes diferentes
-  // dividirem uma conta (decisão do usuário): 599 ÷ 5 = 119,80.
+  { name: 'Rede', priceInCents: 99900, maxStores: 30, maxEmployees: 200 },
+];
+
+/**
+ * Comprar o plano de uma vez, sem mensalidade e para sempre (decisão do usuário, 2026-11-27): o
+ * preço único vale 36 mensalidades. O Trial não é vendido.
+ */
+const PURCHASE_MONTHS = 36;
+
+const PLANS = [
   {
-    name: 'Rede',
-    priceInCents: 59900,
-    maxCompanies: 5,
-    maxStoresPerCompany: 50,
+    name: 'Trial',
+    priceInCents: 0,
+    maxStores: 3,
+    maxEmployees: 30,
+    purchasePriceInCents: null as number | null,
+    subscriptionCommissionInCents: 0,
+    purchaseCommissionInCents: 0,
   },
+  ...PAID_PLANS.map((p) => ({
+    ...p,
+    purchasePriceInCents: p.priceInCents * PURCHASE_MONTHS,
+    // Comissão fixa do representante (decisão do usuário, 2026-11-27): começa em meia mensalidade.
+    // Só na criação: o valor editado em Plataforma › Comissões não volta ao rodar o seed.
+    subscriptionCommissionInCents: Math.round(p.priceInCents / 2),
+    purchaseCommissionInCents: Math.round(p.priceInCents / 2),
+  })),
 ];
 
 /**
@@ -92,8 +102,9 @@ async function syncPlans(prisma: PrismaService) {
       create: plan,
       update: {
         priceInCents: plan.priceInCents,
-        maxCompanies: plan.maxCompanies,
-        maxStoresPerCompany: plan.maxStoresPerCompany,
+        maxStores: plan.maxStores,
+        maxEmployees: plan.maxEmployees,
+        purchasePriceInCents: plan.purchasePriceInCents,
       },
     });
     if (plan.name === 'Trial') trial = saved;

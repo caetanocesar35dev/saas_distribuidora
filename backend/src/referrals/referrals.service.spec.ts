@@ -14,7 +14,7 @@ import { TokenService } from '../auth/token.service';
 import { PlatformService } from '../platform/platform.service';
 import {
   buildReferralCode,
-  commissionInCents,
+  commissionFor,
   isValidReferralCode,
   normalizeReferralCode,
   REFERRAL_MAX_MONTHS,
@@ -40,7 +40,7 @@ describe('regras de indicação', () => {
     expect(buildReferralCode('!!')).toMatch(/^INDICA-/);
   });
 
-  it('acumula meses até o limite e calcula a comissão pelo plano', () => {
+  it('acumula meses até o limite e usa a comissão fixa do plano', () => {
     expect(
       remainingMonths([
         { months: 2, monthsUsed: 1 },
@@ -50,8 +50,12 @@ describe('regras de indicação', () => {
     expect(referrerMonthsToGrant(0)).toBe(2);
     expect(referrerMonthsToGrant(REFERRAL_MAX_MONTHS - 1)).toBe(1);
     expect(referrerMonthsToGrant(REFERRAL_MAX_MONTHS)).toBe(0);
-    expect(commissionInCents(34900, 50)).toBe(17450);
-    expect(commissionInCents(9900, 33.33)).toBe(3300);
+    const plan = {
+      subscriptionCommissionInCents: 8950,
+      purchaseCommissionInCents: 30000,
+    };
+    expect(commissionFor(plan, 'SUBSCRIPTION')).toBe(8950);
+    expect(commissionFor(plan, 'PURCHASE')).toBe(30000);
   });
 });
 
@@ -121,13 +125,12 @@ describe('ReferralsService', () => {
   const codeOf = (organizationId: string) =>
     as(() => referrals.forOrganization(organizationId)).then((r) => r.code);
 
-  const newRep = (over: { code?: string; commissionPercent?: number } = {}) =>
+  const newRep = (over: { code?: string; notes?: string } = {}) =>
     as(() =>
       referrals.createRepresentative({
         name: 'João Representante',
         phone: '81988887777',
         pixKey: 'joao@pix.com',
-        commissionPercent: 50,
         ...over,
       }),
     );
@@ -290,11 +293,13 @@ describe('ReferralsService', () => {
       expect(last.note).toMatch(/limite/);
     });
 
-    it('representante: comissão proporcional ao plano do indicado na confirmação', async () => {
-      await newRep({ code: 'ANA-REP', commissionPercent: 50 });
+    it('representante: a comissão de assinatura fixa do plano do indicado na confirmação', async () => {
+      await newRep({ code: 'ANA-REP' });
       const pro = await ctx.factory.plan({
         name: 'Profissional',
         priceInCents: 34900,
+        subscriptionCommissionInCents: 15000,
+        purchaseCommissionInCents: 50000,
       });
       const referred = await signup({ referralCode: 'ANA-REP' });
       await pay(referred.id, pro.id);
@@ -306,9 +311,43 @@ describe('ReferralsService', () => {
         status: 'CONFIRMED',
         confirmedPlanId: pro.id,
         confirmedPlanPriceInCents: 34900,
-        commissionInCents: 17450,
+        confirmedPurchaseId: null,
+        commissionInCents: 15000,
         commissionPaidAt: null,
       });
+
+      // mudar o valor do plano depois não mexe na comissão já confirmada
+      await as(() =>
+        platform.updatePlan(pro.id, { subscriptionCommissionInCents: 1 }),
+      );
+      const again = await ctx.prisma.referral.findUniqueOrThrow({
+        where: { id: referral.id },
+      });
+      expect(again.commissionInCents).toBe(15000);
+    });
+
+    it('plano com comissão R$ 0: confirma, mas não entra em "a pagar" nem aceita "Pix enviado"', async () => {
+      await newRep({ code: 'ZERO-REP' });
+      const plan = await ctx.factory.plan({ priceInCents: 9900 });
+      const referred = await signup({ referralCode: 'ZERO-REP' });
+      await pay(referred.id, plan.id);
+
+      const referral = await ctx.prisma.referral.findFirstOrThrow({
+        where: { referredOrganizationId: referred.id },
+      });
+      expect(referral).toMatchObject({
+        status: 'CONFIRMED',
+        commissionInCents: 0,
+      });
+      const toPay = await referrals.listReferrals({
+        page: 1,
+        limit: 20,
+        commission: 'TO_PAY',
+      });
+      expect(toPay.data).toHaveLength(0);
+      await expect(
+        as(() => referrals.markCommissionPaid(referral.id)),
+      ).rejects.toThrow(/R\$ 0/);
     });
   });
 
@@ -331,10 +370,10 @@ describe('ReferralsService', () => {
         as(() =>
           referrals.updateRepresentative(generated.id, {
             code: generated.code,
-            commissionPercent: 30,
+            notes: 'Atende o interior',
           }),
         ),
-      ).resolves.toMatchObject({ commissionPercent: 30 });
+      ).resolves.toMatchObject({ notes: 'Atende o interior' });
     });
 
     it('exclui, lista os excluídos e reativa o representante', async () => {
@@ -353,14 +392,17 @@ describe('ReferralsService', () => {
 
     it('marca a comissão como paga só depois da confirmação, e uma vez só', async () => {
       const rep = await newRep({ code: 'CAIO-REP' });
-      const plan = await ctx.factory.plan({ priceInCents: 9900 });
+      const plan = await ctx.factory.plan({
+        priceInCents: 9900,
+        subscriptionCommissionInCents: 4950,
+      });
       const referred = await signup({ referralCode: 'CAIO-REP' });
       const { id } = await ctx.prisma.referral.findFirstOrThrow({
         where: { referredOrganizationId: referred.id },
       });
 
       await expect(as(() => referrals.markCommissionPaid(id))).rejects.toThrow(
-        /1ª mensalidade/,
+        /1ª vez/,
       );
       await pay(referred.id, plan.id);
 
@@ -427,8 +469,11 @@ describe('ReferralsService', () => {
     });
 
     it('lista com filtros e monta o painel', async () => {
-      const rep = await newRep({ code: 'LUIZ-REP', commissionPercent: 10 });
-      const plan = await ctx.factory.plan({ priceInCents: 17900 });
+      const rep = await newRep({ code: 'LUIZ-REP' });
+      const plan = await ctx.factory.plan({
+        priceInCents: 17900,
+        subscriptionCommissionInCents: 1790,
+      });
       const referrer = await signup();
       const viaCustomer = await signup({
         referralCode: await codeOf(referrer.id),

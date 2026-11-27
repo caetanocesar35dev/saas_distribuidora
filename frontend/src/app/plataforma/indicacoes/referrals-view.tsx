@@ -102,8 +102,13 @@ function SummaryPanels({ summary }: { summary: ReferralSummary }) {
       </div>
       <p className="-mt-5 text-xs text-muted-foreground">
         Regras: quem se cadastra com código ganha {rules.discountPercent}% por {rules.discountMonths}{" "}
-        meses; o cliente que indicou ganha o mesmo quando o indicado paga (acumula até{" "}
-        {rules.maxMonths} meses).
+        meses; o cliente que indicou ganha o mesmo quando o indicado paga pela 1ª vez, assinando ou
+        comprando o sistema (acumula até {rules.maxMonths} meses). O representante ganha a comissão
+        fixa do plano, de assinatura ou de compra, definida em{" "}
+        <Link href="/plataforma/comissoes" className="text-primary hover:underline">
+          Comissões
+        </Link>
+        .
       </p>
 
       <div className="grid gap-8 xl:grid-cols-2">
@@ -233,9 +238,11 @@ function ReferralActions({
   onPay: () => void;
   onCancel: () => void;
 }) {
+  // comissão de R$ 0 (plano sem comissão) não tem Pix a mandar
   const canPay =
     referral.representative !== null &&
     referral.status === "CONFIRMED" &&
+    (referral.commissionInCents ?? 0) > 0 &&
     referral.commissionPaidAt === null;
   const canCancel = referral.status !== "CANCELED" && referral.commissionPaidAt === null;
   return (
@@ -264,14 +271,19 @@ function CommissionCell({ referral }: { referral: PlatformReferral }) {
   if (!referral.representative) return <span className="text-muted-foreground">Desconto</span>;
   if (referral.commissionInCents === null)
     return <span className="text-muted-foreground">Após o pagamento</span>;
+  // de onde veio: a 1ª mensalidade ou a compra do sistema (valores em Comissões)
+  const via = referral.confirmedPurchase ? "compra" : "assinatura";
+  const plan = referral.confirmedPlan ? ` do ${referral.confirmedPlan.name}` : "";
   return (
     <div>
       <Money value={referral.commissionInCents / 100} className="font-medium" />
       <p className="text-xs text-muted-foreground">
-        {referral.commissionPaidAt
-          ? `Pago em ${formatDate(referral.commissionPaidAt)}`
-          : "A pagar"}
-        {referral.confirmedPlan ? ` · ${referral.confirmedPlan.name}` : ""}
+        {referral.commissionInCents === 0
+          ? "Sem comissão"
+          : referral.commissionPaidAt
+            ? `Pago em ${formatDate(referral.commissionPaidAt)}`
+            : "A pagar"}
+        {` · ${via}${plan}`}
       </p>
     </div>
   );

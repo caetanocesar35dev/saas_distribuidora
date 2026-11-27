@@ -202,7 +202,8 @@ próprio). Criada em 2026-10-21. O roteiro de testes manuais fica em [testes.md]
     **Feito (2026-10-30):** Assinatura › Planos (cartões com preço e limites; o que não cabe fica
     apagado com o motivo), rota `PATCH /organizations/:id/plan` (liberada em somente leitura) e o
     seed com os cinco planos (`npm run db:seed` atualiza um banco que já tem o seed; o antigo "Pro"
-    virou "Rede"). Sem mudança no banco.
+    virou "Rede"). Sem mudança no banco. **Revisto em 2026-11-27** (item 32): os limites passaram a
+    ser lojas e funcionários, com uma só empresa por assinatura, e os preços mudaram.
 
 18. [ ] **Pensar como seria a role de suporte**, para as pessoas que trabalham no suporte da
     empresa (pedido do usuário, 2026-10-21). Ponto de partida: já existe `platformRole =
@@ -223,7 +224,9 @@ próprio). Criada em 2026-10-21. O roteiro de testes manuais fica em [testes.md]
       pago à mão pela plataforma.
     - Desconto **percentual** (20% por 2 meses depois do trial), **acumula** (até 12 meses); quem
       é indicado por representante também ganha. A comissão do representante é **proporcional ao
-      plano** que o indicado assinar (para incentivar planos maiores).
+      plano** que o indicado assinar (para incentivar planos maiores). **Mudou em 2026-11-27**
+      (decidido pelo usuário): virou valor fixo por plano, um de assinatura e outro de compra, em
+      Plataforma › Comissões (ver item 31).
     - **Desconto de quem indicou e comissão só valem quando o indicado paga a 1ª mensalidade.**
     - Código único por pessoa, informado só no cadastro (o link `/cadastro?ref=` já preenche).
     **Feito (2026-10-30):** tela "Indique e ganhe" (menu do usuário), selo de desconto ao lado do
@@ -351,8 +354,31 @@ próprio). Criada em 2026-10-21. O roteiro de testes manuais fica em [testes.md]
     - Saldo somado da empresa (hoje é por loja) e um resumo por fornecedor (compras do mês).
     Qualquer um desses muda o schema: **pedir aprovação**.
 
-    31. [ ] "comprar"o sistema ao inves de assinatura mensal, e caso a pessoa ja tenha comprado o sistema ate um nivel especifico, cobrar somente a diferenca entre o proximo nivel que a pessoa quer
+    31. [x] "comprar"o sistema ao inves de assinatura mensal, e caso a pessoa ja tenha comprado o sistema ate um nivel especifico, cobrar somente a diferenca entre o proximo nivel que a pessoa quer
+        **Feito (2026-11-27), decidido pelo usuário:** preço único = **36 mensalidades**
+        (`Plan.purchasePriceInCents`, editável em Plataforma › Planos), compra **para sempre**. Enquanto
+        o Asaas não existe: pedido em Assinatura › Comprar o sistema (`PlanPurchase`, `PENDING`),
+        pagamento combinado pelo WhatsApp e confirmação em Plataforma › Compras (`PAID` → conta Isenta
+        vitalícia com o plano). Subir de plano paga a **diferença pelos preços de hoje**; não existe
+        descer nem reembolso. A página de apresentação mostra os preços únicos. Migration
+        `20261127100000_plan_purchases` (aprovada pelo usuário). **Na Fase 10 (Asaas):** cobrar o
+        pedido pelo gateway e confirmar pelo webhook, no lugar da confirmação manual. **Mensalidades já
+        pagas não abatem do preço único** (decidido pelo usuário, 2026-11-27: quem assinava e compra paga
+        o preço cheio). **A compra confirma a indicação** (decidido pelo usuário, 2026-11-27): o cliente
+        que indicou ganha o desconto de sempre e o representante, a comissão de compra do plano. A
+        comissão do representante virou **valor fixo por plano**, um para assinatura e outro para
+        compra (Plataforma › Comissões; o percentual por representante saiu), e é uma só por
+        indicação.
 
-    32. [ ] modificar para ser apenas uma empresa/franquia (mantendo os cnpj diferentes entre as lojas fisicas), os planos agora serao divididos por numero de lojas fisicas e numero de funcionarios.
+    32. [x] modificar para ser apenas uma empresa/franquia (mantendo os cnpj diferentes entre as lojas fisicas), os planos agora serao divididos por numero de lojas fisicas e numero de funcionarios.
+        **Feito (2026-11-27), decidido pelo usuário:** uma só empresa por assinatura ("Nova empresa"
+        saiu; cada loja continua podendo ter CNPJ próprio) e planos por lojas e funcionários
+        (`maxStores`, `maxEmployees`): Trial 3 lojas/30, Essencial R$ 99 1/7, Básico R$ 179 2/15,
+        **Avançado** R$ 249 3/25 (plano novo), Profissional R$ 499 10/60 e Rede R$ 999 30/200.
+        Funcionário = quem tem acesso a alguma loja, inclusive convidado que não entrou; o
+        responsável pela assinatura não conta. Convidar, reativar pessoa, criar e reativar loja além
+        do limite → 409; a troca de plano confere os dois. Assinatura mostra o uso ("2 de 3 lojas · 5
+        de 25 funcionários"). Migration `20261127000000_plan_store_employee_limits` (aprovada pelo
+        usuário) e Termos de Uso na versão 2026-11-27.
 
 
