@@ -562,10 +562,26 @@ automático e manual, e os saldos se atualizam.
    - Selo de desconto ao lado do sino (`DiscountBadge`), com os meses a usar.
    - Plataforma: Indicações (`/plataforma/indicacoes`: painel com totais, representantes, clientes
      que mais indicam, descontos a usar e a lista com filtros, "Pix enviado" e cancelar) e
-     Representantes (`/plataforma/representantes`: cadastro com contato, chave Pix, código e % de
-     comissão; excluídos e reativar). O detalhe da organização ganhou a seção Indicação.
+     Representantes (`/plataforma/representantes`: cadastro com contato, chave Pix e código;
+     excluídos e reativar). O detalhe da organização ganhou a seção Indicação. **2026-11-27:** a
+     comissão virou valor fixo por plano, em Comissões (`/plataforma/comissoes`).
+   - **Portal do representante (2026-11-27):** `/representante` (layout próprio,
+     `RepresentativeShell`), com o código e o link para divulgar, os totais, as distribuidoras que
+     usaram o código (situação e comissão) e a troca da chave Pix com a senha. Representantes ganhou
+     a coluna Portal (Convidar, Reenviar, Tirar acesso) e o aviso "Trocada pelo representante"
+     (`PixKeyInfo`, também no "Pix enviado"). O login manda quem é só representante direto ao portal
+     (`resolveHome`); o menu do usuário tem "Portal do representante". Lógica pura em
+     `src/lib/representative.ts` (teste em `representative.test.ts`); ponta a ponta em
+     `e2e/representante.spec.ts` (sessão do representante do seed). Artigo `representante-portal`.
    - Lógica pura em `src/lib/referral.ts` (teste em `referral.test.ts`); ponta a ponta em
      `e2e/indicacao.spec.ts`. Artigos `assinatura-indique-e-ganhe` e `plataforma-indicacoes`.
+   - **Despesas, funcionários e diárias (2026-12-02):** `/loja/[storeId]/despesas` (dono: resultado do
+     mês, contas, funcionários e diárias; gerente: só as diárias, e o item do menu vira "Diárias"); o
+     mesmo resultado no Início da loja (`MonthResult`) e no Painel da empresa, com a linha Custos da
+     empresa. Em Equipe, "Cadastrar funcionário sem acesso", "Dar acesso" e "Salário e custos"
+     (`EmployeeCostsDialog`, também aberto pelas Despesas). Hooks em `lib/api/hooks/expenses.ts`; lógica
+     pura em `lib/expenses.ts` e `lib/months.ts` (com testes); ponta a ponta em `e2e/despesas.spec.ts`.
+     Artigos `gestao-despesas`, `gestao-salarios` e `gestao-diarias`.
 
 ### 8b. Depende da cobrança com Asaas (Fase 10 do backend, AINDA NÃO FEITA)
 🛑 **Não implementar** até o backend ter os endpoints `/api/organizations/:organizationId/billing/*`.

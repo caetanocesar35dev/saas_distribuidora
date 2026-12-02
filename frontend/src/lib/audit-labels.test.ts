@@ -31,3 +31,17 @@ describe("histórico de alterações", () => {
     expect(formatAuditValue("openedAt", "2026-10-16T15:30:00.000Z")).toBe("16/10/2026, 12:30");
   });
 });
+
+describe("despesas e funcionários no histórico", () => {
+  it("dia e mês são datas sem hora: não mudam com o fuso", () => {
+    expect(formatAuditValue("day", "2026-12-01T00:00:00.000Z")).toBe("01/12/2026");
+    expect(formatAuditValue("month", "2026-12-01T00:00:00.000Z")).toBe("dezembro de 2026");
+    expect(formatAuditValue("payType", "DAILY")).toBe("Por diária");
+    expect(fieldLabel("jobTitle")).toBe("Função");
+  });
+
+  it("não mostra ids que não dizem nada", () => {
+    expect(isHiddenField("storeId")).toBe(true);
+    expect(isHiddenField("cashMovementId")).toBe(true);
+  });
+});

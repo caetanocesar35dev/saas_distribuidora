@@ -1,9 +1,8 @@
 "use client";
 
-import { CheckIcon, CopyIcon, GiftIcon, MessageCircleIcon } from "lucide-react";
-import { useState } from "react";
-import { toast } from "sonner";
+import { GiftIcon, MessageCircleIcon } from "lucide-react";
 import { EmptyState, PageHeader, QueryBoundary } from "@/components/app/common";
+import { CopyButton } from "@/components/app/copy-button";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -26,27 +25,6 @@ import {
   referralMessage,
   whatsappShareUrl,
 } from "@/lib/referral";
-
-function CopyButton({ text, label }: { text: string; label: string }) {
-  const [copied, setCopied] = useState(false);
-  return (
-    <Button
-      variant="outline"
-      onClick={async () => {
-        try {
-          await navigator.clipboard.writeText(text);
-          setCopied(true);
-          toast.success(`${label} copiado.`);
-          setTimeout(() => setCopied(false), 2000);
-        } catch {
-          toast.error("Não foi possível copiar. Selecione o texto e copie à mão.");
-        }
-      }}
-    >
-      {copied ? <CheckIcon /> : <CopyIcon />} Copiar {label.toLowerCase()}
-    </Button>
-  );
-}
 
 function ShareCard({ data }: { data: OrganizationReferral }) {
   // Só desenha depois que a consulta carrega (no navegador), mas o servidor também passa por aqui.

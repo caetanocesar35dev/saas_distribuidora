@@ -37,25 +37,34 @@ export class MeService {
     private readonly config: ConfigService<Env, true>,
   ) {}
 
+  /** Perfil da conta. `isRepresentative`: tem acesso ao portal do representante (`/representante`). */
   async profile(userId: string) {
-    const user = await this.prisma.user.findFirst({
-      where: { id: userId },
-      select: PROFILE_SELECT,
-    });
+    const [user, representative] = await Promise.all([
+      this.prisma.user.findFirst({
+        where: { id: userId },
+        select: PROFILE_SELECT,
+      }),
+      this.prisma.salesRepresentative.findFirst({
+        where: { userId },
+        select: { id: true },
+      }),
+    ]);
     if (!user) throw new NotFoundException('Usuário não encontrado.');
-    return user;
+    return { ...user, isRepresentative: representative !== null };
   }
 
-  updateProfile(userId: string, dto: UpdateProfileDto) {
-    return this.prisma.user.update({
+  async updateProfile(userId: string, dto: UpdateProfileDto) {
+    await this.prisma.user.update({
       where: { id: userId },
       data: {
         name: dto.name,
         // celular: ausente não mexe; vazio apaga
         ...(dto.phone === undefined ? {} : { phone: dto.phone || null }),
       },
-      select: PROFILE_SELECT,
+      select: { id: true },
     });
+    // devolve o perfil inteiro (o frontend troca o cache do /me por esta resposta)
+    return this.profile(userId);
   }
 
   /**

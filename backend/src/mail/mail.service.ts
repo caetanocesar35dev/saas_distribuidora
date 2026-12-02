@@ -6,7 +6,9 @@ import {
   inviteEmail,
   passwordChangedEmail,
   passwordResetEmail,
+  pixKeyChangedEmail,
   referralRewardEmail,
+  representativeInviteEmail,
   subscriptionReminderEmail,
   welcomeEmail,
 } from './templates';
@@ -138,6 +140,27 @@ export class MailService {
         percent,
         this.url('/indique'),
       ),
+    });
+  }
+
+  /** Portal do representante: link para criar a senha ou, se já usa o sistema, o login. */
+  sendRepresentativeInvite(
+    to: string,
+    name: string,
+    code: string,
+    url: string,
+    hasAccount = false,
+  ) {
+    return this.send({
+      to,
+      ...representativeInviteEmail(name, code, url, hasAccount),
+    });
+  }
+
+  sendPixKeyChanged(to: string, name: string, keyEnding: string) {
+    return this.send({
+      to,
+      ...pixKeyChangedEmail(name, keyEnding, this.url('/esqueci-a-senha')),
     });
   }
 

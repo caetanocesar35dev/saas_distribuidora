@@ -18,6 +18,7 @@ import {
 import { FormField } from "@/components/app/form";
 import { SelectField } from "@/components/app/inputs";
 import { Pagination } from "@/components/app/pagination";
+import { PixKeyInfo } from "@/components/app/pix-key-info";
 import { PlatformActionButton } from "@/components/app/platform-button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -307,6 +308,10 @@ function ReferralList() {
   const [reason, setReason] = useState("");
   const markPaid = useMarkCommissionPaid();
   const cancel = useCancelReferral();
+  // a chave Pix (e o aviso de troca recente) vem da lista de representantes já carregada
+  const payingRep = paying?.representative
+    ? representatives.data?.find((rep) => rep.id === paying.representative?.id)
+    : undefined;
 
   const list = usePlatformReferrals({
     page,
@@ -484,6 +489,16 @@ function ReferralList() {
           )
         }
       >
+        {payingRep && (
+          <div className="rounded-lg bg-muted px-3 py-2 text-sm">
+            <p className="text-xs text-muted-foreground">Chave Pix do representante</p>
+            <PixKeyInfo
+              pixKey={payingRep.pixKey}
+              changedAt={payingRep.pixKeyChangedAt}
+              className="font-medium"
+            />
+          </div>
+        )}
         <FormField label="Observação (opcional)" htmlFor="pay-note" hint="Ex.: id da transação Pix.">
           <Input
             id="pay-note"

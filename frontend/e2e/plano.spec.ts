@@ -27,21 +27,25 @@ test.describe("troca de plano pelo dono", () => {
 
     try {
       await page.goto(`/empresa/${company.companyId}/assinatura`);
-      await expect(page.getByRole("heading", { name: "Planos" })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "Planos", exact: true })).toBeVisible();
+      // só a lista da troca de plano (a de "Comprar o sistema" tem os mesmos nomes)
+      const plans = page
+        .locator("section")
+        .filter({ has: page.getByRole("heading", { name: "Planos", exact: true }) });
       // o plano gratuito (o do teste) não é oferecido na troca
-      await expect(page.getByRole("listitem").filter({ hasText: /^Trial/ })).toHaveCount(0);
+      await expect(plans.getByRole("listitem").filter({ hasText: /^Trial/ })).toHaveCount(0);
 
       // a empresa do seed tem 2 lojas: o Essencial (1 loja) não cabe
-      const essencial = page.getByRole("listitem").filter({ hasText: "Essencial" });
+      const essencial = plans.getByRole("listitem").filter({ hasText: "Essencial" });
       await expect(essencial.getByRole("button")).toBeDisabled();
       await expect(essencial.getByText("Permite 1 loja(s) e você tem 2.")).toBeVisible();
       await expect(essencial.getByText("1 loja · até 7 funcionários")).toBeVisible();
       // o plano novo entre o Básico e o Profissional
-      await expect(page.getByRole("listitem").filter({ hasText: "Avançado" })).toContainText(
+      await expect(plans.getByRole("listitem").filter({ hasText: "Avançado" })).toContainText(
         "até 3 lojas · até 25 funcionários",
       );
 
-      const card = page.getByRole("listitem").filter({ hasText: "Básico" });
+      const card = plans.getByRole("listitem").filter({ hasText: "Básico" });
       await card.getByRole("button").click();
       await page.getByRole("alertdialog").getByRole("button", { name: "Mudar de plano" }).click();
       await expect(page.getByText("Plano alterado para Básico.")).toBeVisible();

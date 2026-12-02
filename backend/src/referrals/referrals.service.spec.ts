@@ -546,4 +546,125 @@ describe('ReferralsService', () => {
       expect(detail.referralsMade).toBe(0);
     });
   });
+
+  describe('acesso ao portal do representante', () => {
+    const invite = (id: string, email: string) =>
+      as(() => referrals.invitePortal(id, email));
+
+    it('e-mail novo: cria a conta sem senha e manda o link para criar a senha', async () => {
+      const rep = await newRep({ code: 'JOAO-REP' });
+      expect(rep.portal).toBeNull();
+
+      const result = await invite(rep.id, 'joao@rep.com');
+      expect(result).toMatchObject({
+        email: 'joao@rep.com',
+        portal: { email: 'joao@rep.com', status: 'INVITED' },
+        passwordSetupSent: true,
+      });
+      expect(result).not.toHaveProperty('user');
+      const user = await ctx.prisma.user.findUniqueOrThrow({
+        where: { email: 'joao@rep.com' },
+      });
+      expect(user).toMatchObject({ name: 'João Representante' });
+
+      const [mail] = ctx.mail.sentTo('joao@rep.com');
+      expect(mail.subject).toContain('portal do representante');
+      expect(mail.text).toContain('JOAO-REP');
+      expect(ctx.mail.lastLinkTo('joao@rep.com')).toContain(
+        '/redefinir-senha?token=',
+      );
+
+      // convidar de novo o mesmo e-mail reenvia o link (ainda não entrou)
+      await invite(rep.id, 'joao@rep.com');
+      expect(ctx.mail.sentTo('joao@rep.com')).toHaveLength(2);
+    });
+
+    it('quem já usa o sistema usa a mesma conta e recebe o login', async () => {
+      const rep = await newRep();
+      const org = await signup(); // o cadastro já abre uma sessão (refresh token)
+      const owner = await ctx.prisma.user.findUniqueOrThrow({
+        where: { id: org.ownerUserId },
+      });
+      const result = await invite(rep.id, owner.email);
+      expect(result).toMatchObject({
+        portal: { email: owner.email, status: 'ACTIVE' },
+        passwordSetupSent: false,
+      });
+      expect(ctx.mail.lastLinkTo(owner.email)).toMatch(/\/login$/);
+      const linked = await ctx.prisma.salesRepresentative.findUniqueOrThrow({
+        where: { id: rep.id },
+      });
+      expect(linked.userId).toBe(owner.id);
+    });
+
+    it('recusa e-mail de outro representante, de conta removida ou desativada, e trocar sem tirar o acesso', async () => {
+      const a = await newRep({ code: 'REPA-REP' });
+      const b = await newRep({ code: 'REPB-REP' });
+      await invite(a.id, 'a@rep.com');
+      await expect(invite(b.id, 'a@rep.com')).rejects.toThrow(
+        'já é o acesso ao portal de outro representante',
+      );
+      await expect(invite(a.id, 'outro@rep.com')).rejects.toThrow(
+        'Tire o acesso antes',
+      );
+
+      const inactive = await ctx.factory.user({ isActive: false });
+      await expect(invite(b.id, inactive.email)).rejects.toThrow('desativada');
+      const removed = await ctx.factory.user();
+      await ctx.audit.runAsSystem('seed', () =>
+        ctx.prisma.user.update({
+          where: { id: removed.id },
+          data: { deletedAt: new Date() },
+        }),
+      );
+      await expect(invite(b.id, removed.email)).rejects.toBeInstanceOf(
+        ConflictException,
+      );
+
+      // com o portal, o e-mail é o login: o PATCH não troca
+      await expect(
+        as(() => referrals.updateRepresentative(a.id, { email: 'x@rep.com' })),
+      ).rejects.toThrow('tire o acesso ao portal');
+      await as(() =>
+        referrals.updateRepresentative(a.id, {
+          email: 'a@rep.com',
+          notes: 'ok',
+        }),
+      );
+    });
+
+    it('tirar o acesso desliga a conta do representante; a plataforma editar a chave apaga o aviso', async () => {
+      const rep = await newRep();
+      await invite(rep.id, 'r@rep.com');
+      await ctx.audit.runAsSystem('seed', () =>
+        ctx.prisma.salesRepresentative.update({
+          where: { id: rep.id },
+          data: { pixKeyChangedAt: new Date() },
+        }),
+      );
+
+      // editar outra coisa (com a mesma chave) mantém o aviso
+      const same = await as(() =>
+        referrals.updateRepresentative(rep.id, {
+          pixKey: 'joao@pix.com',
+          notes: 'conferido',
+        }),
+      );
+      expect(same.pixKeyChangedAt).not.toBeNull();
+      const edited = await as(() =>
+        referrals.updateRepresentative(rep.id, { pixKey: 'nova@pix.com' }),
+      );
+      expect(edited.pixKeyChangedAt).toBeNull();
+
+      const removed = await as(() => referrals.removePortal(rep.id));
+      expect(removed.portal).toBeNull();
+      // a conta continua existindo (pode ser usada em outro lugar)
+      expect(
+        await ctx.prisma.user.findUnique({ where: { email: 'r@rep.com' } }),
+      ).not.toBeNull();
+      await expect(
+        as(() => referrals.removePortal(rep.id)),
+      ).rejects.toBeInstanceOf(ConflictException);
+    });
+  });
 });

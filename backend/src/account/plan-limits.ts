@@ -7,7 +7,8 @@ import { PrismaTx } from '../prisma/prisma.extension';
  * ainda têm mais de uma empresa.
  *
  * Funcionário = quem tem acesso a pelo menos uma loja ativa (a mesma regra da tela Equipe),
- * inclusive o convidado que ainda não entrou; o responsável pela assinatura não conta e quem foi
+ * inclusive o convidado que ainda não entrou, e também quem trabalha sem acesso ao sistema (cadastro
+ * de funcionário; decidido pelo usuário, 2026-12-02). O responsável pela assinatura não conta e quem foi
  * removido também não.
  */
 
@@ -28,7 +29,7 @@ export function countStores(tx: PrismaTx, organizationId: string) {
   });
 }
 
-/** Ids dos funcionários que contam no limite (sem o responsável pela assinatura). */
+/** Ids dos usuários com acesso que contam no limite (sem o responsável pela assinatura). */
 async function employeeIds(
   tx: PrismaTx,
   organizationId: string,
@@ -50,8 +51,20 @@ async function employeeIds(
   return rows.map((r) => r.userId);
 }
 
+/** Funcionários sem acesso ao sistema (faxineira, entregador...). */
+function countWithoutAccess(tx: PrismaTx, organizationId: string) {
+  return tx.employee.count({
+    where: {
+      deletedAt: null,
+      membershipId: null,
+      company: { organizationId, deletedAt: null },
+    },
+  });
+}
+
 export async function countEmployees(tx: PrismaTx, organizationId: string) {
-  return (await employeeIds(tx, organizationId)).length;
+  const ids = await employeeIds(tx, organizationId);
+  return ids.length + (await countWithoutAccess(tx, organizationId));
 }
 
 /** Plano de uma organização, com os limites. */
@@ -84,19 +97,23 @@ export async function assertStoreSlot(
 
 /**
  * Cabe mais esta pessoa na equipe? Quem já conta (ou é o responsável pela assinatura) sempre passa:
- * mudar o papel ou dar mais uma loja a quem já está na equipe não aumenta a conta. Use dentro da
- * transação, depois de `lockOrganizationLimits`.
+ * mudar o papel ou dar mais uma loja a quem já está na equipe não aumenta a conta. `userId` null = um
+ * funcionário sem acesso. `replacing` = a pessoa já conta como funcionário sem acesso e vai ganhar
+ * acesso (a vaga é a mesma). Use dentro da transação, depois de `lockOrganizationLimits`.
  */
 export async function assertEmployeeSlot(
   tx: PrismaTx,
   organizationId: string,
   userId: string | null,
+  replacing = false,
 ) {
   const plan = await planOf(tx, organizationId);
-  if (plan.maxEmployees === null || userId === plan.ownerUserId) return;
+  if (plan.maxEmployees === null || userId === plan.ownerUserId || replacing)
+    return;
   const ids = await employeeIds(tx, organizationId);
   if (userId && ids.includes(userId)) return;
-  if (ids.length >= plan.maxEmployees) {
+  const total = ids.length + (await countWithoutAccess(tx, organizationId));
+  if (total >= plan.maxEmployees) {
     throw new ConflictException(
       `O plano ${plan.name} permite ${plan.maxEmployees} funcionário(s) além do responsável pela assinatura, e a equipe já está completa. Remova alguém ou mude de plano.`,
     );

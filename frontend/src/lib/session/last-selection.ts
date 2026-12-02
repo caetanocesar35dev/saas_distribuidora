@@ -54,12 +54,18 @@ export function getValidLastSelection(
 }
 
 /** Para onde mandar o usuário logo após entrar. */
-export function resolveHome(memberships: Membership[], platformRole?: string | null): string {
+export function resolveHome(
+  memberships: Membership[],
+  platformRole?: string | null,
+  isRepresentative = false,
+): string {
   const stores = memberships.flatMap((m) =>
     m.stores.map((s) => ({ companyId: m.companyId, storeId: s.storeId })),
   );
   // Equipe da plataforma sem nenhuma loja entra direto na área da plataforma.
   if (stores.length === 0 && platformRole) return "/plataforma/organizacoes";
+  // Representante sem loja entra direto no portal (com loja, o portal fica no menu do usuário).
+  if (stores.length === 0 && isRepresentative) return "/representante";
   if (stores.length === 1) return `/loja/${stores[0].storeId}`;
   const last = getValidLastSelection(memberships);
   if (last) return `/loja/${last.storeId}`;

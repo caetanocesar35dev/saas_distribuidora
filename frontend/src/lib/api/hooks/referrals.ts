@@ -6,10 +6,13 @@ import type {
   MessageResponse,
   OrganizationReferral,
   Paginated,
+  PixKeyBody,
   PlatformReferral,
   ReferralStatus,
   ReferralSummary,
   RepresentativeBody,
+  RepresentativeInviteResult,
+  RepresentativePortal,
   SalesRepresentative,
 } from "@/lib/api/types";
 
@@ -67,6 +70,49 @@ export function useRestoreRepresentative() {
     mutationFn: (id: string) =>
       api.post<SalesRepresentative>(`/platform/representatives/${id}/restore`),
     onSuccess: () => client.invalidateQueries({ queryKey: referralKeys.platform }),
+  });
+}
+
+/** Libera (ou reenvia) o acesso ao portal do representante para o e-mail informado. */
+export function useInviteRepresentative() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, email }: { id: string; email: string }) =>
+      api.post<RepresentativeInviteResult>(`/platform/representatives/${id}/portal`, { email }),
+    onSuccess: () => client.invalidateQueries({ queryKey: referralKeys.platform }),
+  });
+}
+
+export function useRemoveRepresentativePortal() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) =>
+      api.delete<SalesRepresentative>(`/platform/representatives/${id}/portal`),
+    onSuccess: () => client.invalidateQueries({ queryKey: referralKeys.platform }),
+  });
+}
+
+// ---- Portal do representante -------------------------------------------------------------------
+
+export const representativeKeys = { portal: ["representative"] as const };
+
+/** Código, chave Pix, totais e indicações do representante logado. */
+export function useRepresentativePortal() {
+  return useQuery({
+    queryKey: representativeKeys.portal,
+    queryFn: () => api.get<RepresentativePortal>("/representative"),
+    refetchOnWindowFocus: true,
+  });
+}
+
+/** Troca da chave Pix pelo próprio representante (pede a senha). */
+export function useUpdatePixKey() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (body: PixKeyBody) => api.put<RepresentativePortal>("/representative/pix-key", body),
+    // a senha errada vira aviso no próprio formulário
+    meta: { silent: true },
+    onSuccess: (data) => client.setQueryData(representativeKeys.portal, data),
   });
 }
 

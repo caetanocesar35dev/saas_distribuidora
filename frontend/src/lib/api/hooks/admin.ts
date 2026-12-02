@@ -128,7 +128,11 @@ export function useInviteMember(companyId: string) {
   return useMutation({
     mutationFn: (body: InviteMemberBody) =>
       companyApi(companyId).post<InviteMemberResponse>("/members", body),
-    onSuccess: () => client.invalidateQueries({ queryKey: adminKeys.members(companyId) }),
+    onSuccess: async () => {
+      await client.invalidateQueries({ queryKey: adminKeys.members(companyId) });
+      // Quem estava na equipe sem acesso e ganhou acesso sai daquela lista.
+      await client.invalidateQueries({ queryKey: ["expenses"] });
+    },
   });
 }
 

@@ -88,6 +88,7 @@ export const perguntas: Article[] = [
       "Cliente: em Menu › Clientes e fiado, marque Mostrar só os excluídos. A lista mostra o telefone, o endereço e quando o cliente foi excluído; clique em Reativar para ele voltar, com as vendas e os pagamentos de antes.",
       'Tipo de vasilhame: crie um tipo com o mesmo nome em Menu › Vasilhames › Tipos de vasilhame e use "Reativar o tipo excluído".',
       "Loja (só o dono): em Menu › Painel da empresa › Lojas, marque Mostrar as lojas excluídas e clique em Reativar. A loja volta com as vendas, o estoque, os caixas e a equipe de antes; o limite de lojas do plano vale.",
+      "Funcionário sem acesso ao sistema: em Equipe, marque Mostrar os removidos sem acesso. Despesa: em Menu › Despesas, marque Mostrar as excluídas. Diária: em Menu › Diárias, marque Mostrar as canceladas.",
       "Pessoa da equipe (só o dono): em Menu › Painel da empresa › Equipe, marque Mostrar quem foi removido e clique em Reativar. A pessoa volta com as lojas e os papéis que tinha quando saiu; o limite de funcionários do plano vale.",
     ],
     problems: [

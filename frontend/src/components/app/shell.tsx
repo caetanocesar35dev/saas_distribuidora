@@ -2,6 +2,7 @@
 
 import {
   BadgeDollarSignIcon,
+  BanknoteIcon,
   BoxesIcon,
   BuildingIcon,
   ChevronsUpDownIcon,
@@ -242,6 +243,16 @@ export function StoreShell({ children }: { children: React.ReactNode }) {
       ? [{ href: `${base}/lancar-venda-antiga`, label: "Lançar venda antiga", icon: HistoryIcon }]
       : []),
     { href: `${base}/clientes`, label: "Clientes e fiado", icon: UsersIcon },
+    // O dono vê as despesas e o lucro final; o gerente, só as diárias (decisão do usuário, 2026-12-02).
+    ...(manager
+      ? [
+          {
+            href: `${base}/despesas`,
+            label: store.isCompanyOwner ? "Despesas" : "Diárias",
+            icon: BanknoteIcon,
+          },
+        ]
+      : []),
   ];
   const stock: NavItem[] = [
     { href: `${base}/estoque`, label: "Estoque", icon: BoxesIcon },

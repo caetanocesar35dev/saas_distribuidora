@@ -26,6 +26,7 @@ export const PRIVATE_PATHS = [
   "/loja/",
   "/empresa/",
   "/plataforma",
+  "/representante",
   "/selecionar",
   "/conta",
   "/indique",

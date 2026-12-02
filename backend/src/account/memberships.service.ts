@@ -10,7 +10,12 @@ import { Role } from '@prisma/client';
 import { AuditContext } from '../audit/audit-context';
 import { AuthService } from '../auth/auth.service';
 import { TokenService } from '../auth/token.service';
+import { monthInTz } from '../common/utils/month';
 import { Env } from '../config/env';
+import {
+  resumeMemberCosts,
+  syncEmployeePlacements,
+} from '../expenses/employee-costs';
 import { MailService } from '../mail/mail.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { PrismaTx } from '../prisma/prisma.extension';
@@ -89,6 +94,7 @@ export class MembershipsService {
         id: true,
         isGeneralManager: true,
         user: { select: { id: true, name: true, email: true, isActive: true } },
+        employee: { select: { id: true, jobTitle: true, payType: true } },
         stores: {
           where: { deletedAt: null, store: { deletedAt: null } },
           select: {
@@ -107,6 +113,8 @@ export class MembershipsService {
         /** Responsável pela assinatura: só ele mesmo altera os próprios acessos. */
         isBillingOwner: m.user.id === billingOwnerId,
         user: m.user,
+        /** Cadastro de funcionário (função e forma de pagamento); null = nada anotado ainda. */
+        employee: m.employee,
         stores: m.stores
           .map((s) => ({
             storeId: s.storeId,
@@ -145,6 +153,9 @@ export class MembershipsService {
     });
     if (validStores !== storeIds.length)
       throw new BadRequestException('Alguma loja não pertence à empresa.');
+    // Dar acesso a quem já trabalha sem acesso: o cadastro (salário, diárias) continua o mesmo.
+    if (dto.employeeId)
+      await this.assertEmployeeWithoutAccess(companyId, dto.employeeId);
 
     const existing = await this.audit.withDeleted(() =>
       this.prisma.user.findUnique({ where: { email: dto.email } }),
@@ -185,7 +196,16 @@ export class MembershipsService {
         tx,
         company.organizationId,
         existing?.id ?? null,
+        !!dto.employeeId,
       );
+      const previous = existing
+        ? await this.audit.withDeleted(() =>
+            tx.membership.findFirst({
+              where: { userId: existing.id, companyId },
+              select: { deletedAt: true },
+            }),
+          )
+        : null;
       const user =
         existing ??
         (await tx.user.create({
@@ -219,6 +239,17 @@ export class MembershipsService {
           update: { role: s.role, deletedAt: null },
         });
       }
+      const month = this.currentMonth();
+      if (previous?.deletedAt)
+        await resumeMemberCosts(
+          tx,
+          membership.id,
+          this.monthOf(previous.deletedAt),
+          month,
+        );
+      if (dto.employeeId)
+        await this.linkEmployee(tx, dto.employeeId, membership.id);
+      await syncEmployeePlacements(tx, companyId, month);
       return { membership, user };
     });
 
@@ -286,6 +317,7 @@ export class MembershipsService {
         update: { role, deletedAt: null },
       });
       await this.assertCompanyKeepsOwner(tx, companyId);
+      await syncEmployeePlacements(tx, companyId, this.currentMonth());
     });
     return { message: 'Papel atualizado.' };
   }
@@ -323,6 +355,7 @@ export class MembershipsService {
         });
       }
       await this.assertCompanyKeepsOwner(tx, companyId);
+      await syncEmployeePlacements(tx, companyId, this.currentMonth());
     });
     return { message: 'Acesso revogado.' };
   }
@@ -448,6 +481,14 @@ export class MembershipsService {
         // Gerente geral volta gerente em todas as lojas, inclusive as criadas enquanto esteve fora.
         if (membership.isGeneralManager)
           await grantGeneralManagerAccess(tx, companyId, membershipId);
+        const month = this.currentMonth();
+        await resumeMemberCosts(
+          tx,
+          membershipId,
+          this.monthOf(removedAt),
+          month,
+        );
+        await syncEmployeePlacements(tx, companyId, month);
       }),
     );
     return { message: 'Pessoa reativada na equipe.' };
@@ -488,6 +529,7 @@ export class MembershipsService {
       });
       if (isGeneralManager)
         await grantGeneralManagerAccess(tx, companyId, membershipId);
+      await syncEmployeePlacements(tx, companyId, this.currentMonth());
     });
     return {
       message: isGeneralManager
@@ -515,7 +557,49 @@ export class MembershipsService {
     };
   }
 
-  /** Usuário responsável pela assinatura da organização da empresa. */
+  private async assertEmployeeWithoutAccess(
+    companyId: string,
+    employeeId: string,
+  ) {
+    const employee = await this.prisma.employee.findFirst({
+      where: { id: employeeId, companyId },
+      select: { membershipId: true },
+    });
+    if (!employee) throw new NotFoundException('Funcionário não encontrado.');
+    if (employee.membershipId)
+      throw new ConflictException('Este funcionário já tem acesso ao sistema.');
+  }
+
+  /** Liga o cadastro de quem trabalhava sem acesso ao vínculo novo: as lojas passam a ser as dele. */
+  private async linkEmployee(
+    tx: PrismaTx,
+    employeeId: string,
+    membershipId: string,
+  ) {
+    const other = await tx.employee.findFirst({
+      where: { membershipId },
+      select: { id: true },
+    });
+    if (other)
+      throw new ConflictException(
+        'A pessoa deste e-mail já tem um cadastro de funcionário na empresa.',
+      );
+    const linked = await tx.employee.updateMany({
+      where: { id: employeeId, membershipId: null },
+      data: { membershipId, storeId: null },
+    });
+    if (linked.count === 0)
+      throw new ConflictException('Este funcionário já tem acesso ao sistema.');
+  }
+
+  private monthOf(date: Date) {
+    return monthInTz(date, this.config.get('APP_TIMEZONE', { infer: true }));
+  }
+
+  private currentMonth() {
+    return this.monthOf(new Date());
+  }
+
   /** Organização da empresa e usuário do vínculo, para a conta do limite de funcionários. */
   private async limitKeysOf(companyId: string, membershipId: string) {
     const membership = await this.prisma.membership.findFirstOrThrow({
@@ -528,6 +612,7 @@ export class MembershipsService {
     };
   }
 
+  /** Usuário responsável pela assinatura da organização da empresa. */
   private async billingOwnerIdOf(companyId: string) {
     const company = await this.prisma.company.findFirst({
       where: { id: companyId },

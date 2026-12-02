@@ -4,8 +4,12 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { AuditContext } from '../audit/audit-context';
 import { isValidCnpj, normalizeCnpj } from '../common/utils/document';
+import { monthInTz } from '../common/utils/month';
+import { Env } from '../config/env';
+import { syncEmployeePlacements } from '../expenses/employee-costs';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateStoreDto, UpdateStoreDto } from './dto/account.dto';
 import { grantStoreToGeneralManagers } from './general-manager';
@@ -41,6 +45,7 @@ export class StoresService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditContext,
+    private readonly config: ConfigService<Env, true>,
   ) {}
 
   list(companyId: string) {
@@ -98,6 +103,8 @@ export class StoresService {
         });
       }
       await grantStoreToGeneralManagers(tx, companyId, store.id);
+      // Quem passou a trabalhar em mais de uma loja (dono, gerente geral) vira custo da empresa.
+      await syncEmployeePlacements(tx, companyId, this.currentMonth());
       return store;
     });
   }
@@ -127,9 +134,12 @@ export class StoresService {
     if (openTabs > 0)
       throw new ConflictException('Existem comandas abertas nesta loja.');
 
-    await this.prisma.store.update({
-      where: { id },
-      data: { deletedAt: new Date() },
+    await this.prisma.$transaction(async (tx) => {
+      await tx.store.update({
+        where: { id },
+        data: { deletedAt: new Date() },
+      });
+      await syncEmployeePlacements(tx, companyId, this.currentMonth());
     });
     return { message: 'Loja excluída.' };
   }
@@ -198,8 +208,16 @@ export class StoresService {
           });
         }
         await grantStoreToGeneralManagers(tx, companyId, id);
+        await syncEmployeePlacements(tx, companyId, this.currentMonth());
       }),
     );
     return this.get(companyId, id);
+  }
+
+  private currentMonth() {
+    return monthInTz(
+      new Date(),
+      this.config.get('APP_TIMEZONE', { infer: true }),
+    );
   }
 }

@@ -3,7 +3,9 @@ import {
   inviteEmail,
   passwordChangedEmail,
   passwordResetEmail,
+  pixKeyChangedEmail,
   referralRewardEmail,
+  representativeInviteEmail,
   subscriptionReminderEmail,
   welcomeEmail,
 } from '../../src/mail/templates';
@@ -94,6 +96,30 @@ export class FakeMailService {
         months,
         percent,
         'http://localhost:3000/indique',
+      ),
+    });
+  }
+
+  sendRepresentativeInvite(
+    to: string,
+    name: string,
+    code: string,
+    url: string,
+    hasAccount = false,
+  ) {
+    return this.send({
+      to,
+      ...representativeInviteEmail(name, code, url, hasAccount),
+    });
+  }
+
+  sendPixKeyChanged(to: string, name: string, keyEnding: string) {
+    return this.send({
+      to,
+      ...pixKeyChangedEmail(
+        name,
+        keyEnding,
+        'http://localhost:3000/esqueci-a-senha',
       ),
     });
   }

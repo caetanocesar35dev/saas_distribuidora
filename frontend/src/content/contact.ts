@@ -13,6 +13,10 @@ export const SUPPORT_MESSAGE = "Olá! Preciso de ajuda com o Minha Distribuidora
 export const LIFETIME_MESSAGE =
   "Olá! Quero saber sobre o pagamento único do Minha Distribuidora Online, sem mensalidade.";
 
+/** Representante falando com a plataforma (portal do representante). */
+export const REPRESENTATIVE_MESSAGE =
+  "Olá! Sou representante do Minha Distribuidora Online e preciso de ajuda com as minhas comissões.";
+
 /** Abre a conversa no WhatsApp com a mensagem já escrita. */
 export function whatsappUrl(message: string): string {
   return `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`;

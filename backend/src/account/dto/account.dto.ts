@@ -157,6 +157,11 @@ export class InviteMemberDto {
   @ValidateNested({ each: true })
   @Type(() => StoreRoleDto)
   stores: StoreRoleDto[];
+
+  /** Dá o acesso a quem já está na equipe sem acesso ao sistema (mantém salário e diárias). */
+  @IsOptional()
+  @IsUUID()
+  employeeId?: string;
 }
 
 export class SetRoleDto {

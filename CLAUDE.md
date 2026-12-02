@@ -33,6 +33,9 @@ os campos é a extensão do Prisma).
   testes (contados em 2026-10-28; os últimos pedidos têm testes escritos, mas a suíte não foi
   rodada de novo). **Só a cobrança com Asaas (Fase 10) não foi feita**, por decisão do usuário:
   hoje o status da assinatura é ajustado manualmente por `PATCH /api/platform/organizations/:id`.
+  **Antes de começar a Fase 10 ou de cobrar de verdade**, repasse com o usuário a lista
+  "Antes de cobrar de verdade: configurações financeiras" no topo de `docs/a_fazer.md` (CNPJ,
+  conta e variáveis do Asaas, nota fiscal, taxas, termos da compra; pedido do usuário, 2026-11-30).
 - **Frontend em Next.js implementado** (`plano_implementacao_frontend.md`, relatório nele):
   login/cadastro, seleção de empresa e loja, PDV, caixa, comandas, vendas, estoque, produtos,
   vasilhames, clientes/fiado, painéis, histórico de alterações, equipe, lojas, assinatura
@@ -136,8 +139,9 @@ os campos é a extensão do Prisma).
 - **1 empresa (CNPJ) por assinatura** (decidido pelo usuário, 2026-11-27): não existe mais "Nova
   empresa"; outro CNPJ precisa de outra conta. Isso também impede comerciantes diferentes de
   dividirem uma assinatura (os Termos de Uso proíbem). As lojas são da mesma empresa.
-- **Quem conta como funcionário:** toda pessoa com acesso à empresa (atendente, gerente, gerente
-  geral e outros donos), **inclusive convidado que ainda não entrou**; o **responsável pela
+- **Quem conta como funcionário:** toda pessoa da Equipe: com acesso à empresa (atendente, gerente, gerente
+  geral e outros donos), **inclusive convidado que ainda não entrou**, e **sem acesso ao sistema**
+  (`Employee`; decidido pelo usuário, 2026-12-02); o **responsável pela
   assinatura não conta** e removido não conta. Convidar ou reativar alguém além do limite → 409;
   criar ou reativar loja além do limite → 409. A conta é da organização inteira
   (`src/account/plan-limits.ts`).
@@ -176,9 +180,9 @@ os campos é a extensão do Prisma).
 **Indicação e descontos (decidido pelo usuário, 2026-10-30)**
 - Dois jeitos de indicar: o **cliente** (o responsável pela assinatura, pelo código da organização,
   na tela "Indique e ganhe" do menu do usuário, `/indique`) e o **representante** (não usa o
-  sistema e não tem login; a plataforma o cadastra em Plataforma › Representantes com contato e
-  chave Pix). O código só é informado **no cadastro** (`referralCode`; o link `/cadastro?ref=` já
-  preenche) e é único entre clientes e representantes.
+  sistema; a plataforma o cadastra em Plataforma › Representantes com contato e chave Pix e pode
+  liberar o **portal do representante**, ver abaixo). O código só é informado **no cadastro**
+  (`referralCode`; o link `/cadastro?ref=` já preenche) e é único entre clientes e representantes.
 - Quem se cadastra com qualquer código ganha **20% por 2 meses** depois do trial. O cliente que
   indicou ganha o mesmo, **acumulando até 12 meses**; o representante ganha uma comissão em
   dinheiro de **valor fixo por plano** (decidido pelo usuário, 2026-11-27; substitui o percentual por
@@ -196,6 +200,52 @@ os campos é a extensão do Prisma).
 - O desconto aparece num selo ao lado do sino (`DiscountBadge`), só para o responsável pela
   assinatura. A plataforma vê tudo em Plataforma › Indicações (painel, lista com filtros, "Pix
   enviado" e cancelar indicação fraudulenta).
+
+**Portal do representante (pedido do usuário, 2026-11-27)**
+- O representante pode ter **login**: `SalesRepresentative.userId` (único). A plataforma libera em
+  Plataforma › Representantes › coluna Portal › Convidar (`POST /platform/representatives/:id/portal`,
+  só SUPERADMIN): e-mail novo vira conta com o link para criar a senha (7 dias); quem já tem conta
+  (um dono de distribuidora, por exemplo) usa a mesma e recebe o login. "Tirar acesso" desliga a
+  conta do representante (`userId = null`) sem apagá-la. Excluir o representante fecha o portal;
+  reativar devolve. Com o portal, o e-mail do representante é o login (o `PATCH` não troca: 409).
+- O portal (`/representante`; rotas `/representative`, `@RepresentativeOnly()` +
+  `RepresentativeGuard`, que confere a cada requisição) mostra o código e o link para divulgar, os
+  totais e as indicações. **Das distribuidoras indicadas, só o nome, a data do cadastro e a situação**
+  (em teste até quando, pagou por assinatura ou compra e o plano, cancelada), com a comissão (a
+  receber ou paga em). **Nunca CNPJ, contato, lojas nem vendas**, nem o motivo do cancelamento (LGPD;
+  os Termos e a Política de Privacidade dizem isso).
+- O próprio representante **troca a chave Pix** (`PUT /representative/pix-key`), **confirmando com a
+  senha** (400 se errada), e recebe um e-mail de segurança com só o fim da chave nova. A troca grava
+  `pixKeyChangedAt`: a plataforma vê "Trocada pelo representante em ..." por 30 dias em
+  Representantes e no "Pix enviado" de Indicações; a plataforma editar a chave apaga a marca. Nome e
+  telefone continuam só com a plataforma.
+- Depois do login, quem é só representante cai direto no portal (`resolveHome`, `GET /me` traz
+  `isRepresentative`); quem também tem loja acha o portal no menu do usuário. Seed: representante de
+  demonstração `representante@exemplo.com` (código `RAFAEL-REP`), criado também num banco que já tem
+  o seed e nunca em produção.
+
+**Funcionários, despesas e lucro depois das despesas (decidido pelo usuário, 2026-12-02)**
+- **Salários, contas da loja e o lucro depois das despesas são só do dono** (`@CompanyOwner()`, rotas
+  de empresa com `:targetStoreId`): gerente geral e gerente não veem, nem o histórico (`ownerOnly` em
+  `AUDITABLE`). O gerente lança só as **diárias** da loja dele (`@StoreRole(MANAGER)`); o gerente geral
+  cadastra quem não tem acesso, sem ver salário. Atendente não vê nada.
+- **Todo mundo que trabalha fica na Equipe**, com ou sem acesso ao sistema (`Employee`; faxineira,
+  entregador). **Função não é papel:** `jobTitle` é texto livre; `Role` continua só para acesso. Quem
+  não tem acesso **conta no limite de funcionários do plano** (`plan-limits.ts`). "Dar acesso" convida
+  mantendo o mesmo cadastro (`InviteMemberDto.employeeId`).
+- **O valor repete até mudar** (`ExpenseValue.month` = a partir de quando; 0 = encerrou; "só neste mês"
+  não muda os outros) e a tela diz de que mês ele vem. Mudar hoje não altera os meses passados.
+  Encargo em R$ ou **% do salário** (acompanha o salário). Não é folha de pagamento.
+- **Uma loja só: pesa nela; mais de uma: custo da empresa** (não pesa em nenhuma loja). A loja fica
+  gravada em cada valor; toda mudança de acesso chama `syncEmployeePlacements` na mesma transação
+  (`src/expenses/employee-costs.ts`). Quem saiu conta até o mês da saída.
+- O resultado **desconta o mês inteiro** mesmo em andamento ("Faltam R$ X para cobrir as despesas") e
+  parte do lucro **recebido** (`ResultsService`, `expense-rules.ts`). Aparece em Menu › Despesas (loja),
+  no Início da loja e no Painel da empresa, com a linha "Custos da empresa".
+- **Diária** (`DailyPayment`): pesa na loja em que a pessoa trabalhou no dia, mesmo quem trabalha em
+  várias. "Paguei com dinheiro do caixa" lança a sangria junto (sem o nome da pessoa, porque o atendente
+  vê o caixa); cancelar devolve e reativar tira de novo. O gerente só altera diarista sem acesso e da
+  loja dele. Detalhes em `docs/BANCO_DE_DADOS.md` §3.9.
 
 **Código**
 - Bodies tipados com classe DTO (class-validator), nunca `any` ou `Dto & {...}` (isso
@@ -447,16 +497,18 @@ npm run lint                       # formata (Prettier) e confere; deve terminar
 npm test                           # todos os testes (unitários, de service e e2e)
 npm run db:seed                    # dados de demonstração (dev; não duplica)
 npm run docs:api                   # regenera docs/API.md
-npm run mail:test -- dest@x.com    # envia de verdade os 7 e-mails de exemplo (confere o SMTP)
+npm run mail:test -- dest@x.com    # envia de verdade os 10 e-mails de exemplo (confere o SMTP)
 ```
 
 - **E-mail (configurado pelo usuário em 2026-10-30, Gmail com senha de app):** textos em
   `src/mail/templates.ts` (HTML de e-mail em tabelas com estilos inline + texto puro). E-mail novo:
   crie a função lá e use-a no `MailService`, no `FakeMailService` dos testes e no
-  `scripts/send-test-emails.ts`. Hoje são 6: redefinir senha, convite (duas versões: quem nunca entrou recebe o link para criar a
+  `scripts/send-test-emails.ts`. Hoje são 8: redefinir senha, convite (duas versões: quem nunca entrou recebe o link para criar a
   senha, mesmo convidado de novo; quem já usa o sistema recebe o login), lembretes da assinatura (3 e
   1 dia antes do fim do teste, carência acabando, e teste/carência terminou), boas-vindas, senha
-  alterada e indicação confirmada. Os de pagamento ficam para o Asaas (`docs/a_fazer.md`, item 21).
+  alterada, indicação confirmada, acesso ao portal do representante (as mesmas duas versões do
+  convite) e chave Pix do representante alterada. Os de pagamento ficam para o Asaas
+  (`docs/a_fazer.md`, item 21).
 
 - `prisma migrate dev` **não funciona em sessão não interativa**. Para criar uma
   migration: alterar o schema, gerar o SQL com

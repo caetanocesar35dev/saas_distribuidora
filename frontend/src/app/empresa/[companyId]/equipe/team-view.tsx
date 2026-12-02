@@ -6,11 +6,14 @@ import {
   ShieldIcon,
   Trash2Icon,
   UserMinusIcon,
+  UserPlusIcon,
+  WalletIcon,
 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/app/confirm-dialog";
 import { EmptyState, PageHeader, QueryBoundary } from "@/components/app/common";
+import { EmployeeCostsDialog } from "@/components/app/employee-costs-dialog";
 import { FormField } from "@/components/app/form";
 import {
   ActionButton,
@@ -42,7 +45,7 @@ import {
   useSetGeneralManager,
   useSetMemberRole,
 } from "@/lib/api/hooks/admin";
-import type { Member, Role } from "@/lib/api/types";
+import type { Employee, Member, Role } from "@/lib/api/types";
 import { formatDateTime, isValidPersonName, ROLE_LABEL } from "@/lib/format";
 import { useCompany } from "@/lib/session/context";
 import { useMe } from "@/lib/session/queries";
@@ -53,6 +56,7 @@ import {
   selectAllStores,
   setRoleForAll,
 } from "./invite-stores";
+import { EmployeeDialog, EmployeesSection } from "./employees-section";
 
 const ROLE_OPTIONS: Option<Role>[] = [
   { value: "EMPLOYEE", label: ROLE_LABEL.EMPLOYEE },
@@ -87,28 +91,34 @@ function useRoleOptions() {
 
 function InviteDialog({
   companyId,
+  employee,
   open,
   onOpenChange,
 }: {
   companyId: string;
+  /** Dar acesso a quem já está na equipe sem acesso (mantém salário e diárias). */
+  employee: Employee | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
   const { stores } = useCompany();
   const roleOptions = useRoleOptions();
   const invite = useInviteMember(companyId);
-  const [name, setName] = useState("");
+  const initialStores: InviteSelection = employee?.storeId
+    ? { [employee.storeId]: "EMPLOYEE" }
+    : {};
+  const [name, setName] = useState(employee?.name ?? "");
   const [email, setEmail] = useState("");
-  const [selected, setSelected] = useState<InviteSelection>({});
+  const [selected, setSelected] = useState<InviteSelection>(initialStores);
   const storeIds = stores.map((s) => s.storeId);
   const everyStore = allSelected(storeIds, selected);
   const sameRole = commonRole(selected);
 
   function close() {
     onOpenChange(false);
-    setName("");
+    setName(employee?.name ?? "");
     setEmail("");
-    setSelected({});
+    setSelected(initialStores);
   }
 
   const chosen = Object.entries(selected);
@@ -118,10 +128,13 @@ function InviteDialog({
     <Dialog open={open} onOpenChange={(next) => (next ? onOpenChange(true) : close())}>
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>Convidar pessoa</DialogTitle>
+          <DialogTitle>
+            {employee ? `Dar acesso a ${employee.name}` : "Convidar pessoa"}
+          </DialogTitle>
           <DialogDescription>
             Enviamos um e-mail para a pessoa criar a senha. O convite vale por 7 dias. Quem já tem
             conta só ganha o acesso.
+            {employee && " O salário e as diárias já anotados continuam."}
           </DialogDescription>
         </DialogHeader>
         <form
@@ -133,6 +146,7 @@ function InviteDialog({
                 name: name.trim(),
                 email: email.trim().toLowerCase(),
                 stores: chosen.map(([storeId, role]) => ({ storeId, role })),
+                employeeId: employee?.id,
               },
               {
                 onSuccess: (result) => {
@@ -278,6 +292,7 @@ function MemberCard({
   const remove = useRemoveMember(companyId);
   const setGeneralManager = useSetGeneralManager(companyId);
   const [confirmRemove, setConfirmRemove] = useState(false);
+  const [showCosts, setShowCosts] = useState(false);
   const [confirmGeneral, setConfirmGeneral] = useState(false);
   const [revoking, setRevoking] = useState<{ storeId: string; storeName: string } | null>(null);
   // Dar o papel de dono pede confirmação: a pessoa vira dona da empresa inteira.
@@ -317,7 +332,15 @@ function MemberCard({
             )}
           </p>
           <p className="truncate text-sm text-muted-foreground">{member.user.email}</p>
+          {member.employee?.jobTitle && (
+            <p className="text-sm text-muted-foreground">{member.employee.jobTitle}</p>
+          )}
         </div>
+        {viewerIsOwner && (
+          <Button variant="outline" size="sm" onClick={() => setShowCosts(true)}>
+            <WalletIcon /> Salário e custos
+          </Button>
+        )}
         {viewerIsOwner && !isSelf && !memberIsOwner && !member.isBillingOwner && (
           <ActionButton variant="outline" size="sm" onClick={() => setConfirmGeneral(true)}>
             <ShieldIcon />
@@ -408,6 +431,19 @@ function MemberCard({
         </div>
       )}
 
+      <EmployeeCostsDialog
+        companyId={companyId}
+        person={
+          showCosts
+            ? {
+                employeeId: member.employee?.id ?? null,
+                membershipId: member.membershipId,
+                name: member.user.name,
+              }
+            : null
+        }
+        onClose={() => setShowCosts(false)}
+      />
       <ConfirmDialog
         open={revoking !== null}
         onOpenChange={(open) => !open && setRevoking(null)}
@@ -602,7 +638,11 @@ function RemovedMembers({ companyId }: { companyId: string }) {
 
 export function TeamView() {
   const { companyId } = useCompany();
-  const [inviting, setInviting] = useState(false);
+  const [invite, setInvite] = useState<{ open: boolean; employee: Employee | null }>({
+    open: false,
+    employee: null,
+  });
+  const [creating, setCreating] = useState(false);
 
   return (
     <div>
@@ -612,7 +652,10 @@ export function TeamView() {
         help="gestao-equipe"
         actions={
           <RequireCompanyAdmin>
-            <ActionButton onClick={() => setInviting(true)}>
+            <ActionButton variant="outline" onClick={() => setCreating(true)}>
+              <UserPlusIcon /> Cadastrar funcionário sem acesso
+            </ActionButton>
+            <ActionButton onClick={() => setInvite({ open: true, employee: null })}>
               <MailPlusIcon /> Convidar pessoa
             </ActionButton>
           </RequireCompanyAdmin>
@@ -620,11 +663,27 @@ export function TeamView() {
       />
       <RequireCompanyAdminPage>
         <TeamList companyId={companyId} />
+        <EmployeesSection
+          companyId={companyId}
+          onInvite={(employee) => setInvite({ open: true, employee })}
+        />
         {/* Ver e reativar quem foi removido é só do dono. */}
         <RequireCompanyOwner>
           <RemovedMembers companyId={companyId} />
         </RequireCompanyOwner>
-        <InviteDialog companyId={companyId} open={inviting} onOpenChange={setInviting} />
+        <InviteDialog
+          key={invite.employee?.id ?? "novo"}
+          companyId={companyId}
+          employee={invite.employee}
+          open={invite.open}
+          onOpenChange={(open) => setInvite((prev) => ({ ...prev, open }))}
+        />
+        <EmployeeDialog
+          companyId={companyId}
+          employee={null}
+          open={creating}
+          onClose={() => setCreating(false)}
+        />
       </RequireCompanyAdminPage>
     </div>
   );

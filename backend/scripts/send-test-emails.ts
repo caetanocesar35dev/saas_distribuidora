@@ -1,7 +1,7 @@
 /**
  * Envia de verdade os e-mails do sistema (redefinição de senha, convite, lembrete de assinatura,
- * boas-vindas, senha alterada e indicação confirmada), com dados de exemplo, para conferir a
- * configuração do SMTP e a aparência.
+ * boas-vindas, senha alterada, indicação confirmada, portal do representante e chave Pix
+ * alterada), com dados de exemplo, para conferir a configuração do SMTP e a aparência.
  *
  *   npm run mail:test -- destino@exemplo.com
  *
@@ -79,6 +79,29 @@ async function main() {
         2,
         20,
       ),
+    ],
+    [
+      'Portal do representante',
+      await mail.sendRepresentativeInvite(
+        to,
+        'Rafael Exemplo',
+        'RAFAEL-REP',
+        sample,
+      ),
+    ],
+    [
+      'Portal do representante (quem já tem conta)',
+      await mail.sendRepresentativeInvite(
+        to,
+        'Rafael Exemplo',
+        'RAFAEL-REP',
+        `${env.APP_URL}/login`,
+        true,
+      ),
+    ],
+    [
+      'Chave Pix alterada',
+      await mail.sendPixKeyChanged(to, 'Rafael Exemplo', '4321'),
     ],
   ] as const;
 

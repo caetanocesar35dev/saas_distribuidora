@@ -248,6 +248,72 @@ export function referralRewardEmail(
   });
 }
 
+/**
+ * Acesso ao portal do representante. Sem `hasAccount`, o link cria a senha (conta nova ou que nunca
+ * entrou); com `hasAccount`, a pessoa já usa o sistema e só entra com a senha de sempre.
+ */
+export function representativeInviteEmail(
+  name: string,
+  code: string,
+  url: string,
+  hasAccount = false,
+): EmailContent {
+  const intro = `Você agora tem acesso ao portal do representante do ${APP_NAME}. Nele você acompanha as distribuidoras que se cadastraram com o seu código (${code}), vê quanto tem a receber de comissão e o que já foi pago, e mantém a sua chave Pix atualizada.`;
+  const reason =
+    'Você recebeu este e-mail porque é representante do sistema e a plataforma liberou o seu acesso ao portal.';
+  if (hasAccount) {
+    return render({
+      subject: `Seu acesso ao portal do representante - ${APP_NAME}`,
+      preheader:
+        'Entre com o seu e-mail e a senha de sempre para ver as suas indicações.',
+      title: 'Portal do representante liberado',
+      name,
+      paragraphs: [
+        intro,
+        `Você já tem conta no ${APP_NAME}: entre com o seu e-mail e a senha de sempre e abra "Portal do representante" no menu do seu usuário.`,
+      ],
+      button: { label: 'Entrar no portal', url },
+      note: 'Esqueceu a senha? Na tela de entrada, clique em "Esqueci a senha".',
+      reason,
+    });
+  }
+  return render({
+    subject: `Seu acesso ao portal do representante - ${APP_NAME}`,
+    preheader: 'Crie a sua senha para ver as suas indicações e comissões.',
+    title: 'Portal do representante liberado',
+    name,
+    paragraphs: [intro, 'Para entrar, crie a sua senha pelo botão abaixo.'],
+    button: { label: 'Criar minha senha e acessar', url },
+    note: 'O link vale por 7 dias. Se ele vencer, peça um novo à plataforma.',
+    reason,
+  });
+}
+
+/**
+ * Aviso de segurança: a chave Pix do representante mudou pelo portal. Mostra só o fim da chave
+ * nova (`keyEnding`, ex.: os 4 últimos caracteres), para a pessoa reconhecer sem expor a chave toda.
+ */
+export function pixKeyChangedEmail(
+  name: string,
+  keyEnding: string,
+  url: string,
+): EmailContent {
+  return render({
+    subject: `Sua chave Pix foi alterada - ${APP_NAME}`,
+    preheader: `A chave Pix para receber as comissões agora termina em ${keyEnding}.`,
+    title: 'Sua chave Pix foi alterada',
+    name,
+    paragraphs: [
+      `A chave Pix em que você recebe as comissões foi alterada pelo portal do representante. A nova chave termina em ${keyEnding}.`,
+      'Se foi você, não precisa fazer nada: as próximas comissões vão para a nova chave.',
+    ],
+    button: { label: 'Não fui eu: redefinir a senha', url },
+    note: 'Se você não reconhece esta alteração, redefina a senha agora pelo botão e avise a plataforma pelo WhatsApp do suporte, antes do próximo pagamento.',
+    reason:
+      'Você recebeu este e-mail porque a chave Pix da sua conta de representante foi alterada. É um aviso de segurança.',
+  });
+}
+
 export function subscriptionReminderEmail(
   name: string,
   subject: string,

@@ -13,8 +13,8 @@
  */
 import { formatCnpj } from "@/lib/format";
 
-export const TERMS_VERSION = "2026-11-27";
-export const TERMS_UPDATED_AT = "02/11/2026";
+export const TERMS_VERSION = "2026-12-02";
+export const TERMS_UPDATED_AT = "02/12/2026";
 
 export interface LegalOperator {
   name: string;
@@ -67,15 +67,15 @@ export function termsSections(op = legalOperator()): LegalSection[] {
       paragraphs: [
         "A conta começa com 14 dias de teste grátis, sem cartão. Depois, o uso depende do pagamento da assinatura do plano escolhido.",
         "Se o teste acabar ou a mensalidade ficar em atraso por mais de 5 dias, o sistema não é bloqueado: passa a funcionar somente para consulta. Continua sendo possível ver todos os dados, fechar o caixa já aberto e pagar a assinatura. O acesso completo volta assim que o pagamento for confirmado.",
-        "Os valores e limites de cada plano (quantidade de lojas e de funcionários) são os informados no momento da contratação.",
-        "Programa de indicação: quem se cadastra com um código de indicação ganha desconto nas primeiras mensalidades depois do teste, e quem indicou só recebe a recompensa (desconto ou comissão) quando o indicado paga pela primeira vez (a primeira mensalidade ou a compra do sistema). O código só pode ser informado no cadastro. Podemos cancelar indicações feitas com contas duplicadas ou de forma fraudulenta, junto com os descontos ainda não usados.",
+        "Os valores e limites de cada plano (quantidade de lojas e de funcionários, com ou sem acesso ao sistema) são os informados no momento da contratação.",
+        "Programa de indicação: quem se cadastra com um código de indicação ganha desconto nas primeiras mensalidades depois do teste, e quem indicou só recebe a recompensa (desconto ou comissão) quando o indicado paga pela primeira vez (a primeira mensalidade ou a compra do sistema). O código só pode ser informado no cadastro. Quando o código é de um representante, ele acompanha no portal dele o nome da distribuidora que usou o código e a situação da indicação (em teste, pagou ou cancelada), sem nenhum outro dado. Podemos cancelar indicações feitas com contas duplicadas ou de forma fraudulenta, junto com os descontos ainda não usados.",
         "Cada assinatura é de uma só empresa (um CNPJ), com as lojas dela; outra empresa precisa da própria assinatura. Não é permitido dividir uma assinatura entre negócios de titulares diferentes, sem relação societária entre si. Constatado o compartilhamento, podemos exigir que cada negócio tenha a própria assinatura ou cancelar a conta, avisando o responsável pela assinatura.",
       ],
     },
     {
       title: "4. Dados dos seus clientes",
       paragraphs: [
-        "Os dados que você cadastra sobre os clientes da distribuidora (nome, telefone, compras e dívidas) são de sua responsabilidade. Em relação a eles, a distribuidora é a controladora e nós somos operadores: tratamos esses dados só para prestar o serviço, conforme a Lei Geral de Proteção de Dados (Lei 13.709/2018).",
+        "Os dados que você cadastra sobre os clientes da distribuidora (nome, telefone, compras e dívidas) e sobre os funcionários dela (nome, função, salário, encargos e diárias) são de sua responsabilidade. Em relação a eles, a distribuidora é a controladora e nós somos operadores: tratamos esses dados só para prestar o serviço, conforme a Lei Geral de Proteção de Dados (Lei 13.709/2018).",
         "Cadastre apenas os dados necessários e tenha base legal para tratá-los (por exemplo, para registrar uma venda a prazo combinada com o cliente).",
       ],
     },
@@ -125,8 +125,9 @@ export function privacySections(op = legalOperator()): LegalSection[] {
         "Conta de acesso: nome, e-mail, senha (guardada só em forma criptografada, que nem nós conseguimos ler), papel em cada loja e data de aceite destes termos.",
         "Distribuidora e lojas: CNPJ, razão social, nome fantasia, endereço e telefone das lojas.",
         "Clientes da distribuidora: nome, telefone, compras, dívidas de fiado e vasilhames emprestados, cadastrados pela própria distribuidora.",
+        "Funcionários da distribuidora: nome, função, como recebem, salário, encargos e diárias, anotados pela própria distribuidora para calcular o resultado do mês. Salários e encargos são vistos só pelos donos da empresa; as diárias, também pelo gerente da loja.",
         "Operação: vendas, caixa, estoque e o histórico de alterações (quem mudou o quê e quando), usado para auditoria.",
-        "Indicação: o código usado no cadastro e quem indicou. De representantes que indicam o sistema sem usá-lo: nome, telefone, e-mail e chave Pix, usados só para pagar a comissão combinada.",
+        "Indicação: o código usado no cadastro e quem indicou. De representantes que indicam o sistema sem usá-lo: nome, telefone, e-mail e chave Pix, usados só para pagar a comissão combinada; quem usa o portal do representante também tem e-mail e senha de acesso, e o registro de quando trocou a chave Pix (por segurança).",
         "Dados técnicos: endereço IP e data dos acessos (para segurança e para limitar tentativas de login) e cookies de sessão.",
       ],
     },
@@ -143,6 +144,7 @@ export function privacySections(op = legalOperator()): LegalSection[] {
         "Com fornecedores necessários para o serviço funcionar: hospedagem e banco de dados, envio de e-mails e, quando houver, o processador de pagamentos da assinatura (os dados do cartão são digitados direto no processador e nunca passam pelo nosso sistema).",
         "Ao digitar um CNPJ no cadastro ou nas lojas, o seu navegador consulta um serviço público de CNPJ (publica.cnpj.ws) para preencher razão social, nome fantasia e endereço. Só o CNPJ é enviado.",
         "Ao digitar o CEP no cadastro de um cliente, o seu navegador consulta um serviço público de CEP (viacep.com.br) para preencher rua, bairro, cidade e UF. Só o CEP é enviado, sem o nome nem outros dados do cliente.",
+        "Com o representante que indicou a sua distribuidora, se você se cadastrou com o código dele: só o nome da distribuidora, a data do cadastro e a situação da indicação, para ele acompanhar a comissão. Ele não vê CNPJ, contatos, lojas nem vendas.",
         "Com autoridades, quando exigido por lei ou ordem judicial.",
       ],
     },

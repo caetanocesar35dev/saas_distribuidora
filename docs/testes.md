@@ -1,6 +1,7 @@
 # Testes manuais
 
 Roteiro de testes manuais do sistema. Separado do [a_fazer.md](a_fazer.md) em 2026-10-30.
+Os que ainda faltam estão em [testes_a_concluir.md](testes_a_concluir.md); teste novo entra nos dois.
 
 Logins do seed (`npm run db:seed` em `backend/`), todos com a senha `123456`:
 `dono@exemplo.com`, `gerente@exemplo.com`, `funcionario@exemplo.com` e `admin@plataforma.com`.
@@ -247,34 +248,34 @@ Em desenvolvimento, os links de e-mail (redefinir senha, convite) aparecem no lo
 
 
 - [x] Criar uma notificação e ver se ela aparece no sino.
-- [ ] Com duas ou mais não lidas, clicar em "Marcar todas como lidas" no sino e, em outra vez, na
+- [x] Com duas ou mais não lidas, clicar em "Marcar todas como lidas" no sino e, em outra vez, na
   tela Notificações: o contador do sino some, os avisos perdem a marca de não lido e o botão some.
   Sem nada não lido, o botão não aparece.
-- [ ] Como `admin@plataforma.com`, criar uma notificação do tipo Enquete: sem 2 opções ou sem prazo o
+- [x] Como `admin@plataforma.com`, criar uma notificação do tipo Enquete: sem 2 opções ou sem prazo o
   Salvar fica apagado; "Adicionar opção" vai até 10. Criar uma de escolha única e outra com "Permitir
   mais de uma resposta".
-- [ ] Como atendente: no sino aparece "Votar até ..."; o link abre a enquete em Notificações. Antes de
+- [x] Como atendente: no sino aparece "Votar até ..."; o link abre a enquete em Notificações. Antes de
   votar, nenhum número aparece; depois de votar, aparecem os votos e a porcentagem de cada opção e
   "Mudar voto". Na de várias respostas, marcar duas opções. Votar tira a notificação do contador.
-- [ ] Como gerente (que não votou), abrir a mesma enquete: não vê os números até votar.
-- [ ] Na plataforma, a lista mostra o resultado parcial sem quem votou; Editar mostra as opções
+- [x] Como gerente (que não votou), abrir a mesma enquete: não vê os números até votar.
+- [x] Na plataforma, a lista mostra o resultado parcial sem quem votou; Editar mostra as opções
   travadas depois do primeiro voto, mas deixa mudar o prazo. Pôr o prazo no passado: a enquete fica
   "Votação encerrada" e todos veem o resultado, sem poder votar.
-- [ ] Abrir uma organização: as lojas excluídas aparecem com a data, e a seção Pessoas mostra quem
+- [x] Abrir uma organização: as lojas excluídas aparecem com a data, e a seção Pessoas mostra quem
   tem acesso, quem foi removido e as contas desativadas.
 - [x] Em Planos, excluir um plano sem uso, marcar "Mostrar os planos excluídos" e Reativar.
-- [ ] Conta isenta: numa organização de teste, Ajustar a assinatura › Situação "Isenta", Plano
+- [x] Conta isenta: numa organização de teste, Ajustar a assinatura › Situação "Isenta", Plano
   "Básico". Sem data e sem "Acesso vitalício" o Salvar fica apagado. Marcar vitalício, escrever o
   motivo e salvar: o resumo mostra "Isenta (vitalícia) · motivo". Entrar como o dono dela: em
   Assinatura aparece "Isenta (acesso vitalício)", o plano Básico e nenhum botão de troca de plano;
   vender funciona normalmente.
-- [ ] Isenta com data limite daqui a 10 dias: o dono vê o aviso "Sua isenção termina em 10 dias".
+- [x] Isenta com data limite daqui a 10 dias: o dono vê o aviso "Sua isenção termina em 10 dias".
   Pôr a data para amanhã e, no dia seguinte, o sistema fica somente para consulta com "A isenção de
   mensalidade terminou".
-- [ ] Na página de apresentação (`/`), abaixo dos planos: "Prefere não pagar mensalidade?" com o
+- [x] Na página de apresentação (`/`), abaixo dos planos: "Prefere não pagar mensalidade?" com o
   botão do WhatsApp (mensagem sobre o pagamento único); e a pergunta "Dá para não pagar
   mensalidade?" no fim.
-- [ ] Comprar o sistema (2026-11-27): na página de apresentação, cada plano mostra "ou R$ ... uma vez,
+- [x] Comprar o sistema (2026-11-27): na página de apresentação, cada plano mostra "ou R$ ... uma vez,
   para sempre" (36 mensalidades: Essencial R$ 3.564, Básico R$ 6.444, Avançado R$ 8.964, Profissional
   R$ 17.964, Rede R$ 35.964), e o quadro "Prefere não pagar mensalidade?" fala da compra e da
   diferença para subir.
@@ -317,11 +318,27 @@ Em desenvolvimento, os links de e-mail (redefinir senha, convite) aparecem no lo
   quem indicou) e pôr a Situação em Ativa. A indicação vira "Confirmada" e o dono ganha 2 meses
   (o selo aparece para ele).
 - [ ] Em Plataforma › Representantes, cadastrar um representante (telefone, chave Pix, código
-  próprio, comissão de 50%). Tentar repetir o código de um cliente ou de outro representante: é
-  recusado.
+  próprio). Tentar repetir o código de um cliente ou de outro representante: é recusado.
 - [ ] Criar uma conta com o código do representante, escolher (ou pôr pela plataforma) o plano
-  Profissional e pôr em Ativa: em Plataforma › Indicações, a comissão aparece como R$ 174,50 a
-  pagar. Clicar em Pix enviado: passa para "Pago em ..." e para Já pago no painel.
+  Profissional e pôr em Ativa: em Plataforma › Indicações, a comissão aparece com o valor de
+  "Comissão quando assina" do Profissional (em Plataforma › Comissões; começa em R$ 249,50), "A
+  pagar · assinatura do Profissional". Clicar em Pix enviado: passa para "Pago em ..." e para Já pago
+  no painel.
+- [ ] **Portal do representante:** em Representantes, coluna Portal, clicar em Convidar, informar
+  um e-mail seu e enviar. A coluna mostra "Convite enviado". Chega o e-mail "Seu acesso ao portal do
+  representante" com o botão para criar a senha; criar a senha e entrar: cai direto em
+  `/representante`, com o código, o link, os totais e as distribuidoras que usaram o código (só nome,
+  data e situação, sem CNPJ nem contato). Em Representantes, a coluna passa para "Ativo".
+- [ ] No portal, Trocar chave Pix com a senha errada: aparece "Senha incorreta." e nada muda. Com a
+  senha certa: a chave muda, chega o e-mail "Sua chave Pix foi alterada" (só com o fim da chave) e,
+  como `admin@plataforma.com`, a chave aparece com "Trocada pelo representante em ..." em
+  Representantes e no "Pix enviado" de Indicações. Editar a chave pela plataforma apaga o aviso.
+- [ ] Tirar acesso (coluna Portal) com o portal aberto em outra janela: ao recarregar, ele mostra
+  "Área restrita". Convidar de novo devolve o acesso. Excluir o representante também fecha o portal;
+  reativar devolve. Pelo seed, dá para entrar direto com `representante@exemplo.com` (senha do
+  seed).
+- [ ] Com o portal liberado, abrir Editar no representante: o e-mail fica travado (é o login).
+  Convidar para o mesmo e-mail de outro representante: é recusado.
 - [ ] Cancelar uma indicação (ícone de proibido, com motivo): os meses de desconto dela somem. Uma
   comissão já paga não pode ser cancelada.
 - [ ] Conferir o painel de Indicações: totais, representantes, clientes que mais indicam e
@@ -349,14 +366,43 @@ Em desenvolvimento, os links de e-mail (redefinir senha, convite) aparecem no lo
   (search.google.com/test/rich-results) e ver a organização, o sistema e as perguntas frequentes
   reconhecidos, sem erro.
 
+## 10c. Funcionários, despesas e diárias
+
+Como dono (`dono@exemplo.com`), salvo onde diz outro papel.
+
+- [ ] Menu › Despesas: lançar Aluguel e Luz com "De ... em diante". Ir para o mês seguinte com a seta:
+  os dois repetem ("repetido de ..."). Mudar a Luz no mês seguinte: o mês atual não muda.
+- [ ] Lançar "Conserto" com "Só em ...": aparece no mês e não no seguinte.
+- [ ] Encerrar uma conta: some do mês seguinte em diante e continua nos anteriores. Excluir: some de
+  todos os meses; reativar em Mostrar as excluídas devolve.
+- [ ] O cartão Lucro depois das despesas = Lucro das vendas − Despesas do mês; negativo, a faixa diz
+  quanto falta e a barra mostra quanto já foi coberto. O mesmo resumo aparece no Início.
+- [ ] Equipe › Cadastrar funcionário sem acesso (faxineira, uma loja): aparece em Sem acesso ao sistema
+  e o uso em Assinatura sobe 1. No limite do plano, cadastrar é recusado.
+- [ ] Equipe › Salário e custos: lançar salário e FGTS (já sugere 8%). Mudar o salário: o FGTS muda
+  junto. O custo aparece em Despesas da loja, na parte Funcionários.
+- [ ] Dar à pessoa acesso a uma segunda loja: o custo sai da loja e vai para Custos da empresa no Painel
+  da empresa, só do mês atual em diante (voltar um mês e conferir). Tirar a segunda loja: volta.
+- [ ] Remover a pessoa: conta neste mês e não no seguinte. Reativar: volta a contar.
+- [ ] Equipe › Dar acesso em quem não tinha: depois do convite, a pessoa sai de Sem acesso e o salário
+  continua em Salário e custos.
+- [ ] Como `gerente@exemplo.com`: o menu tem Diárias (não Despesas) e não aparecem contas, salários nem
+  lucro depois das despesas. Cadastrar um diarista, lançar uma diária marcando "Paguei com dinheiro do
+  caixa": o Caixa mostra a saída "Pagamento de diária", sem o nome. Cancelar: o valor volta ao caixa.
+- [ ] Lançar duas diárias da mesma pessoa no mesmo dia: aparece o aviso antes de salvar.
+- [ ] Como gerente geral: em Equipe, cadastra e edita quem não tem acesso, mas não vê o botão Salário e
+  custos; o Painel da empresa não mostra o Lucro depois das despesas.
+- [ ] Como `funcionario@exemplo.com`: não há Despesas nem Diárias no menu, e abrir o endereço
+  `/loja/.../despesas` mostra que não tem permissão.
+
 ## 11. Geral
 
 - [x] Usar no celular e no tablet, principalmente o PDV.
 - [x] Botão "?" de várias telas: cada um abre o artigo certo da Central de Dúvidas.
 - [x] testar emails, especialmente de redefinir senha
-- [ ] Rodar `npm run mail:test -- seu@email.com` em `backend/` e conferir os 7 e-mails no Gmail e no
-  celular (boas-vindas, senha alterada e indicação confirmada são novos; o convite vem nas duas
-  versões).
+- [ ] Rodar `npm run mail:test -- seu@email.com` em `backend/` e conferir os 10 e-mails no Gmail e no
+  celular (boas-vindas, senha alterada, indicação confirmada, portal do representante e chave Pix são novos;
+  o convite e o acesso ao portal vêm nas duas versões).
 - [x] Criar uma conta com um e-mail real: chega o de boas-vindas com a data do fim do teste.
 - [x] Trocar a senha em Minha conta: chega "Sua senha foi alterada".
 - [x] Convidar uma pessoa com e-mail real em Equipe: chega o convite com o nome da empresa e de quem
@@ -372,4 +418,3 @@ Em desenvolvimento, os links de e-mail (redefinir senha, convite) aparecem no lo
   de teste termina em 3 dias" (e, com 1 dia, o de amanhã).
 - [ ] Indicação: com um e-mail real no dono que indicou, pôr o indicado em Ativa na plataforma: chega
   "Você ganhou 2 meses com 20% de desconto".
-- [ ] notificacoes estao sendo recebidas por pooling ou socket?

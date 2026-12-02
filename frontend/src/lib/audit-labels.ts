@@ -1,11 +1,13 @@
 import {
   BOTTLE_MOVEMENT_LABEL,
   formatDateTime,
+  formatDayString,
   formatMoney,
   PAYMENT_METHOD_LABEL,
   ROLE_LABEL,
 } from "@/lib/format";
 import type { VersionAction } from "@/lib/api/types";
+import { formatMonth } from "@/lib/months";
 
 export const ACTION_LABEL: Record<VersionAction, string> = {
   CREATED: "Criado",
@@ -60,10 +62,24 @@ const FIELD_LABEL: Record<string, string> = {
   type: "Tipo",
   description: "Descrição",
   amount: "Valor",
+  percent: "Porcentagem do salário",
+  month: "Mês",
+  day: "Dia",
+  note: "Observação",
+  jobTitle: "Função",
+  payType: "Como recebe",
+  dailyRate: "Valor da diária",
 };
 
 /** Campos que mudam sozinhos ou que já aparecem como ação (Excluído/Reativado). */
-const HIDDEN_FIELDS = new Set(["updatedAt", "deletedAt"]);
+// Os ids (loja, acesso, sangria) não dizem nada a quem lê.
+const HIDDEN_FIELDS = new Set([
+  "updatedAt",
+  "deletedAt",
+  "storeId",
+  "membershipId",
+  "cashMovementId",
+]);
 
 const MONEY_FIELDS = new Set([
   "price",
@@ -75,6 +91,7 @@ const MONEY_FIELDS = new Set([
   "initialBalance",
   "finalBalance",
   "amount",
+  "dailyRate",
 ]);
 
 export function fieldLabel(field: string): string {
@@ -95,11 +112,15 @@ const ENUM_LABEL: Record<string, Record<string, string>> = {
   },
   paymentMethod: PAYMENT_METHOD_LABEL,
   role: ROLE_LABEL,
+  payType: { MONTHLY: "Por mês", DAILY: "Por diária" },
   type: { ...BOTTLE_MOVEMENT_LABEL, IN: "Entrada", OUT: "Saída", SALE: "Venda" },
 };
 
 export function formatAuditValue(field: string, value: unknown): string {
   if (value === null || value === undefined || value === "") return "vazio";
+  // Dias e meses são datas sem hora (meia-noite UTC): não passam pelo fuso.
+  if (field === "day" && typeof value === "string") return formatDayString(value.slice(0, 10));
+  if (field === "month" && typeof value === "string") return formatMonth(value.slice(0, 7));
   if (typeof value === "boolean") return value ? "Sim" : "Não";
   if (typeof value === "string" && ENUM_LABEL[field]?.[value]) return ENUM_LABEL[field][value];
   if (typeof value === "number") {

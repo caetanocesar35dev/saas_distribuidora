@@ -230,13 +230,25 @@ export const plataforma: Article[] = [
       "Em Indicações, o painel mostra os totais, quanto falta pagar de comissão, os representantes, os clientes que mais indicam e as organizações com desconto a usar. Embaixo, Todas as indicações mostra onde cada código foi usado, com filtros por situação, origem, representante e comissão.",
       "Depois de mandar o Pix ao representante, clique em Pix enviado na indicação (dá para anotar o id da transação). A comissão passa para Já pago.",
       "Conta duplicada ou fraude: clique no ícone de cancelar na indicação e informe o motivo. Os meses de desconto não usados deixam de valer e o representante não recebe. Comissão já paga não pode ser cancelada.",
-      "Excluir um representante faz o código dele parar de valer no cadastro; as indicações dele continuam no painel. Para reativar, marque Mostrar os representantes excluídos.",
+      "Portal do representante: em Representantes, clique em Convidar na coluna Portal e informe o e-mail dele. Ele recebe um e-mail para criar a senha (o link vale 7 dias; se já tem conta no sistema, entra com a senha de sempre). No portal ele vê as distribuidoras que usaram o código dele, as comissões a receber e as já pagas, e troca a chave Pix.",
+      "A coluna Portal mostra Convite enviado (ainda não entrou) ou Ativo. Reenviar manda o e-mail de novo. Tirar acesso fecha o portal na hora; a conta de login continua existindo, mas não abre mais o portal.",
+      "Com o portal, o e-mail do representante é o login dele e não muda pelo Editar: para trocar, tire o acesso e convide o e-mail novo.",
+      "Quando o representante troca a chave Pix pelo portal (ele confirma com a senha e recebe um e-mail de aviso), a chave aparece com o aviso Trocada pelo representante por 30 dias, aqui e em Indicações. Confira com ele antes de mandar o Pix se a troca parecer estranha. Se você mesmo editar a chave, o aviso some.",
+      "Excluir um representante faz o código dele parar de valer no cadastro e fecha o portal dele; as indicações dele continuam no painel. Para reativar (o portal volta junto), marque Mostrar os representantes excluídos.",
       "No detalhe de cada organização, a seção Indicação mostra quem a indicou, o código dela, quantas ela indicou e os meses de desconto a usar.",
     ],
     problems: [
       {
         message: "O código ... já está em uso.",
         fix: "Cada código é único entre clientes e representantes (inclusive os excluídos). Escolha outro.",
+      },
+      {
+        message: "Este e-mail já é o acesso ao portal de outro representante.",
+        fix: "Cada conta abre o portal de um representante só. Use outro e-mail ou tire o acesso do outro representante antes.",
+      },
+      {
+        message: "O e-mail é o de acesso ao portal. Para trocar, tire o acesso ao portal e convide o e-mail novo.",
+        fix: "Na coluna Portal, clique em Tirar acesso e depois em Convidar com o e-mail novo.",
       },
       {
         message: "A comissão só vale quando o indicado paga pela 1ª vez (mensalidade ou compra do sistema).",
@@ -247,7 +259,23 @@ export const plataforma: Article[] = [
         fix: "Não há Pix a mandar. Para as próximas, defina o valor do plano em Comissões.",
       },
     ],
-    related: ["plataforma-organizacoes", "plataforma-comissoes", "assinatura-indique-e-ganhe"],
-    keywords: ["indicação", "representante", "comissão", "pix", "cupom", "desconto", "código"],
+    related: [
+      "plataforma-organizacoes",
+      "plataforma-comissoes",
+      "representante-portal",
+      "assinatura-indique-e-ganhe",
+    ],
+    keywords: [
+      "indicação",
+      "representante",
+      "comissão",
+      "pix",
+      "cupom",
+      "desconto",
+      "código",
+      "portal",
+      "convite",
+      "chave pix",
+    ],
   },
 ];

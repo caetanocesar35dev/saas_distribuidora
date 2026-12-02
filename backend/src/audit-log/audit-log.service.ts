@@ -17,6 +17,8 @@ interface EntityConfig {
   ) => Record<string, unknown> | null;
   /** Filtro do histórico para o mesmo registro. */
   historyWhere: (id: string) => Record<string, unknown>;
+  /** Só o dono lê este histórico (dados de salário e despesas). */
+  ownerOnly?: boolean;
 }
 
 const simple = (
@@ -59,6 +61,7 @@ export const AUDITABLE: Record<string, EntityConfig> = {
     'bottleMovement',
     'bottleMovementHistory',
   ),
+  'daily-payments': simple('store', 'dailyPayment', 'dailyPaymentHistory'),
   // escopo empresa
   products: simple('company', 'product', 'productHistory'),
   customers: simple('company', 'customer', 'customerHistory'),
@@ -70,6 +73,20 @@ export const AUDITABLE: Record<string, EntityConfig> = {
   ),
   'sale-channels': simple('company', 'saleChannel', 'saleChannelHistory'),
   suppliers: simple('company', 'supplier', 'supplierHistory'),
+  employees: simple('company', 'employee', 'employeeHistory'),
+  // Salários e contas: só o dono (o gerente geral lê o resto do histórico da empresa).
+  expenses: {
+    ...simple('company', 'expense', 'expenseHistory'),
+    ownerOnly: true,
+  },
+  'expense-values': {
+    scope: 'company',
+    original: 'expenseValue',
+    history: 'expenseValueHistory',
+    originalWhere: (id, companyId) => ({ id, expense: { companyId } }),
+    historyWhere: (id) => ({ id }),
+    ownerOnly: true,
+  },
   stores: simple('company', 'store', 'storeHistory'),
   memberships: simple('company', 'membership', 'membershipHistory'),
   'membership-stores': {
@@ -83,6 +100,11 @@ export const AUDITABLE: Record<string, EntityConfig> = {
     historyWhere: (id) => splitCompositeId(id) ?? { id: '__invalid__' },
   },
 };
+
+/** Histórico que o gerente geral não lê. */
+export function isOwnerOnly(entity: string): boolean {
+  return Object.hasOwn(AUDITABLE, entity) && !!AUDITABLE[entity].ownerOnly;
+}
 
 /** Colunas que não entram no diff: são metadados da versão ou a identidade do registro. */
 const META_FIELDS = new Set([

@@ -1,7 +1,66 @@
 # A fazer
 
-Lista de pendências do sistema (sem contar o gateway de pagamento com o Asaas, que tem plano
-próprio). Criada em 2026-10-21. O roteiro de testes manuais fica em [testes.md](testes.md).
+Lista de pendências do sistema. O código do gateway de pagamento (Asaas) tem plano próprio (Fase 10
+do `plano_implementacao_backend.md`); o que falta **de você** para cobrar de verdade fica na seção
+logo abaixo. Criada em 2026-10-21. O roteiro de testes manuais fica em [testes.md](testes.md).
+
+## Antes de cobrar de verdade: configurações financeiras (falta você)
+
+Anotado a pedido do usuário (2026-11-30). Não é código: são contas, documentos e decisões de que o
+sistema precisa para receber a mensalidade e a compra do sistema pelo Asaas. Enquanto faltar, a
+cobrança continua manual (a plataforma ajusta a assinatura e confirma as compras em Plataforma ›
+Compras).
+
+**Empresa que vende o sistema**
+- [ ] **CNPJ** de quem opera o sistema. Conferir com um contador o tipo de empresa, a atividade
+  (CNAE de software ou de serviço pela internet, por exemplo 6203-1/00 ou 6311-9/00) e o regime de
+  impostos (o MEI tem limite de faturamento por ano e nem toda atividade de software é permitida).
+- [ ] **Conta bancária no nome do CNPJ**, para sacar o que o Asaas receber.
+- [ ] **Nota fiscal de serviço** a cada pagamento: decidir com o contador se o Asaas emite sozinho
+  (ele emite ligado à prefeitura) ou se o contador emite.
+- [ ] **Dados do operador** nos Termos e na Privacidade: `LEGAL_OPERATOR_NAME`,
+  `LEGAL_OPERATOR_CNPJ`, `LEGAL_CONTACT_EMAIL` e `LEGAL_FORUM` no ambiente do frontend (item 5).
+
+**Asaas**
+- [ ] **Conta de teste** (sandbox.asaas.com, grátis) e a chave de API dela, para desenvolver.
+- [ ] **Conta de produção** no nome do CNPJ, com os documentos aprovados pelo Asaas e a conta
+  bancária cadastrada para saque.
+- [ ] **Variáveis no `backend/.env`** (e no ambiente de produção; modelo em `backend/.env.example`):
+  - `ASAAS_API_URL`: `https://api-sandbox.asaas.com/v3` nos testes e `https://api.asaas.com/v3` em
+    produção;
+  - `ASAAS_API_KEY`: a chave de API (secreta: nunca no git, em print ou em mensagem);
+  - `ASAAS_WEBHOOK_TOKEN`: uma senha que você inventa e cadastra também no webhook do painel do
+    Asaas.
+- [ ] **Webhook** no painel do Asaas apontando para o endereço público do backend +
+  `/api/webhooks/asaas` (depende do deploy, item 2). Para testar no computador, um túnel
+  (`cloudflared` ou `ngrok`) para `http://localhost:3001/api/webhooks/asaas`.
+- [ ] **Taxas do Asaas** (Pix, boleto, cartão à vista e parcelado) e o prazo para o dinheiro do
+  cartão cair: saem do valor recebido e mudam a conta da compra única e da comissão do
+  representante.
+- [ ] Conferir se a conta libera o **Pix Automático** (a mensalidade por Pix usa).
+- [ ] Para pagar a comissão do representante pelo Asaas (item 33, depois): saldo na conta e
+  transferência por Pix liberada.
+
+**Decisões que faltam**
+- [ ] **Aceite dos termos da compra** (proposto em 2026-11-30): seção "Compra do sistema" nos
+  Termos de Uso e "Li e aceito" obrigatório antes de pagar, com a versão gravada no pedido
+  (`PlanPurchase`). Muda o schema: precisa de aprovação.
+- [ ] **Reembolso da compra única:** hoje a regra é "sem reembolso", mas a compra pela internet
+  pode dar direito de desistir em 7 dias (art. 49 do Código de Defesa do Consumidor). Sugestão:
+  aceitar os 7 dias nos termos.
+- [ ] **O que "para sempre" quer dizer** nos termos. Sugestão: enquanto o sistema for oferecido,
+  com aviso antes se ele sair do ar.
+- [ ] **Parcelar o preço único no cartão?** Em quantas vezes, e quem paga os juros.
+- [ ] **Revisão dos Termos e da Privacidade por um advogado** (item 21, "revisar termos"), já com a
+  parte da compra.
+- [ ] **Cobrança recorrente desligada ao comprar o sistema** (item 34).
+
+**Depende de outras pendências**
+- Domínio próprio e `SITE_URL` (item 24): o link de volta depois de pagar e o webhook precisam do
+  endereço definitivo.
+- Deploy com HTTPS (item 2): o Asaas só consegue avisar o pagamento a um sistema no ar.
+- E-mails de pagamento: recibo, falha, plano alterado, cancelamento (item 21, "adicionar mais
+  e-mails").
 
 ## O que falta no sistema
 
@@ -380,5 +439,48 @@ próprio). Criada em 2026-10-21. O roteiro de testes manuais fica em [testes.md]
         do limite → 409; a troca de plano confere os dois. Assinatura mostra o uso ("2 de 3 lojas · 5
         de 25 funcionários"). Migration `20261127000000_plan_store_employee_limits` (aprovada pelo
         usuário) e Termos de Uso na versão 2026-11-27.
+
+    33. [ ] Login para o representante (pedido do usuário, 2026-11-27): ver as lojas que usaram o
+        código dele, cadastrar a chave Pix para receber, e a plataforma paga.
+        **Feito (2026-11-27):** portal do representante em `/representante`, liberado pela plataforma
+        em Representantes › coluna Portal (convite por e-mail; "Tirar acesso"). Mostra o código e o
+        link para divulgar, os totais, e das distribuidoras indicadas só o nome, a data e a situação,
+        com a comissão a receber ou paga. A chave Pix se troca com a senha, com e-mail de aviso e a
+        marca "Trocada pelo representante" para a plataforma conferir antes do Pix. O pagamento
+        continua manual ("Pix enviado" em Indicações). Migration `20261127210000_representative_portal`
+        (aprovada pelo usuário). **Fica para depois:** pagar a comissão pelo próprio sistema (Pix
+        pelo Asaas, com a Fase 10) e um e-mail avisando o representante quando o Pix sai.
+
+      34. [ ] ter a certeza de que a cobranca recorrente sera desativada ao "comprar" o sistema
+      35. [x] salario de funcionarios e despesas extras do mes para calcular o lucro de verdade da loja
+          **Feito (2026-12-02).** O dono anota em Equipe o salário e os encargos de cada pessoa, e cada
+          loja tem Menu › Despesas com aluguel, água, luz, internet etc. por mês; o sistema mostra o
+          lucro das vendas e o lucro depois das despesas (na loja, no Início e no Painel da empresa).
+          Migration `20261202000000_employees_expenses` (aprovada pelo usuário).
+          **Decidido pelo usuário (2026-12-02):**
+          - Salários, contas da loja e o lucro depois das despesas: **só o dono** vê e lança. Gerente
+            e gerente geral continuam vendo só o lucro das vendas.
+          - O valor **repete até mudar**: vale do mês informado em diante, e a tela diz de que mês ele
+            vem ("repetido de novembro").
+          - O mês em andamento **desconta o mês inteiro** ("faltam R$ X para cobrir as despesas").
+          - Funcionário de **uma loja só** pesa nela; de **mais de uma loja**, vira **custo da
+            empresa** (não entra em nenhuma loja, só no painel da empresa).
+          - Encargos (FGTS, 13º, férias, vale-transporte) em **R$ ou % do salário**; o de % se
+            recalcula quando o salário muda. Não é folha de pagamento.
+          - **Todo mundo que trabalha fica em Equipe**, mesmo sem acesso ao sistema (faxineira,
+            entregador), com a função da pessoa.
+          - Nem todos são CLT: quem recebe **por diária** tem o valor pago lançado no dia, pelo
+            **dono ou pelo gerente**. A diária pesa **na loja em que a pessoa trabalhou**.
+          - Diária paga com dinheiro da gaveta **lança a sangria** junto ("Paguei com dinheiro do
+            caixa"); cancelar devolve.
+          - O gerente vê e lança só as diárias da loja dele e cadastra só diaristas dela; quem não tem
+            acesso é cadastrado pelo dono e pelo gerente geral.
+          - Quem não tem acesso ao sistema **conta no limite de funcionários do plano** (para manter a
+            integridade dos dados; o usuário ajusta os limites dos planos se precisar).
+          **Ideias para depois (só com pedido):** taxa da maquininha calculada sozinha por forma de
+          pagamento, despesa da empresa que não é de nenhuma loja (contador) e gráfico do lucro final
+          mês a mês.
+
+          36. [ ] melhorar a minha area de admin (e poder criar outros admins)
 
 

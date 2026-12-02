@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { backend, seedCompany, setSubscription, signupByApi } from "./api";
 import { trackPageErrors } from "./helpers";
-import { STATE } from "./session";
+import { accessTokenOf, STATE } from "./session";
 
 interface Referral {
   code: string;
@@ -86,14 +86,20 @@ test.describe("programa de indicação", () => {
     await dialog.getByLabel("Telefone (WhatsApp)").fill("81988887777");
     await dialog.getByLabel("Chave Pix").fill("representante@pix.com");
     await dialog.getByLabel("Código de indicação").fill(code);
-    await dialog.getByLabel("Comissão (% do plano)").fill("10");
+    // a comissão não é do representante: é o valor fixo do plano (Plataforma › Comissões)
     await dialog.getByRole("button", { name: "Salvar" }).click();
     await expect(page.getByRole("row").filter({ hasText: repName })).toBeVisible();
 
-    // ---- alguém se cadastra com o código dele e paga
+    // ---- alguém se cadastra com o código dele e paga um plano pago (o Trial não paga comissão)
     const name = `Via Representante ${stamp}`;
     const referred = await signupByApi(name, code);
-    await setSubscription(referred.id, "ACTIVE");
+    const plans = await backend<{ id: string; name: string }[]>("GET", "/plans");
+    const basico = plans.find((p) => p.name === "Básico");
+    test.skip(!basico, "Rode o seed para criar os planos (npm run db:seed).");
+    await backend("PATCH", `/platform/organizations/${referred.id}`, {
+      token: accessTokenOf("admin"),
+      body: { subscriptionStatus: "ACTIVE", planId: basico!.id },
+    });
 
     // ---- no painel: confirmada, comissão a pagar; marca o Pix
     await page.goto("/plataforma/indicacoes");

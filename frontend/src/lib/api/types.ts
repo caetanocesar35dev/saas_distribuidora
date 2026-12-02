@@ -63,6 +63,8 @@ export interface SessionUser {
 export interface Profile extends SessionUser {
   /** Celular (WhatsApp), só dígitos; null em contas antigas ou por convite. */
   phone: string | null;
+  /** Tem acesso ao portal do representante (`/representante`). */
+  isRepresentative: boolean;
   createdAt: string;
 }
 
@@ -245,6 +247,13 @@ export interface StoreBody {
   cashAutoCloseTime?: string;
 }
 
+/** Cadastro de funcionário ligado a quem tem acesso (o salário só vem em `EmployeeCostsView`). */
+export interface MemberEmployee {
+  id: string;
+  jobTitle: string | null;
+  payType: EmployeePayType;
+}
+
 export interface Member {
   membershipId: string;
   isGeneralManager: boolean;
@@ -254,6 +263,8 @@ export interface Member {
    */
   isBillingOwner?: boolean;
   user: { id: string; name: string; email: string; isActive: boolean };
+  /** null = nada anotado ainda. Não vem na lista de removidos. */
+  employee?: MemberEmployee | null;
   stores: MembershipStoreView[];
 }
 
@@ -266,6 +277,8 @@ export interface InviteMemberBody {
   email: string;
   name: string;
   stores: { storeId: string; role: Role }[];
+  /** Dá o acesso a um funcionário que já está na equipe sem acesso. */
+  employeeId?: string;
 }
 
 export interface InviteMemberResponse {
@@ -887,6 +900,189 @@ export interface Dashboard {
   }[];
 }
 
+// ---- Funcionários, despesas e resultado do mês -----------------------------------------------
+// Meses são "AAAA-MM" e dias, "AAAA-MM-DD".
+
+export type EmployeePayType = "MONTHLY" | "DAILY";
+export type ExpenseKind = "BILL" | "SALARY" | "EMPLOYEE_COST";
+
+/** Funcionário: sem acesso ao sistema (`membershipId` null) ou o cadastro de quem tem acesso. */
+export interface Employee {
+  id: string;
+  name: string;
+  jobTitle: string | null;
+  payType: EmployeePayType;
+  /** Valor combinado da diária. */
+  dailyRate: number | null;
+  membershipId: string | null;
+  /** Loja de quem não tem acesso; null = mais de uma (o custo mensal é da empresa). */
+  storeId: string | null;
+  storeName: string | null;
+  deletedAt: string | null;
+}
+
+export interface EmployeeBody {
+  name: string;
+  jobTitle?: string | null;
+  payType: EmployeePayType;
+  dailyRate?: number | null;
+  storeId: string | null;
+}
+
+/** Função e forma de pagamento de quem tem acesso (só o dono). */
+export interface MemberEmployeeBody {
+  jobTitle?: string | null;
+  payType?: EmployeePayType;
+  dailyRate?: number | null;
+}
+
+/** Diarista da loja. `canEdit` false = tem acesso ao sistema ou trabalha em mais de uma loja. */
+export interface DailyWorker extends Employee {
+  canEdit: boolean;
+}
+
+export interface DailyWorkerBody {
+  name: string;
+  jobTitle?: string | null;
+  dailyRate?: number | null;
+}
+
+/** Uma despesa como aparece num mês. */
+export interface ExpenseLine {
+  id: string;
+  kind: ExpenseKind;
+  name: string;
+  /** Registro do valor que vale no mês (histórico de alterações). */
+  valueId: string;
+  /** Mês em que esse valor foi informado: menor que o mês visto = repetido. */
+  since: string;
+  amount: number;
+  /** % do salário, quando o custo é informado assim. */
+  percent: number | null;
+  /** Próximo mês com outro valor já informado. */
+  nextChange: string | null;
+  ended: boolean;
+}
+
+/** Despesa excluída, para reativar. */
+export interface DeletedExpense {
+  id: string;
+  kind: ExpenseKind;
+  name: string;
+  deletedAt: string;
+  amount: number;
+  percent: number | null;
+}
+
+/** Valor a partir do mês: `amount` (R$) ou `percent` (% do salário, só custo de funcionário). */
+export interface ExpenseValueBody {
+  month: string;
+  amount?: number;
+  percent?: number;
+  onlyThisMonth?: boolean;
+}
+
+export interface CreateBillBody extends ExpenseValueBody {
+  name: string;
+}
+
+export interface CreateEmployeeCostBody extends ExpenseValueBody {
+  kind: "SALARY" | "EMPLOYEE_COST";
+  name?: string;
+}
+
+export interface MonthSummary {
+  sales: { revenue: number; profit: number; count: number; fiadoRevenue: number };
+  expenses: { bills: number; employees: number; daily: number; total: number };
+  /** Lucro depois das despesas do mês inteiro. */
+  netProfit: number;
+}
+
+/** Custos mensais de um funcionário no mês. */
+export interface EmployeeCosts {
+  employeeId: string;
+  membershipId: string | null;
+  name: string;
+  jobTitle: string | null;
+  payType: EmployeePayType;
+  /** Já saiu da equipe (conta até o mês da saída). */
+  removed: boolean;
+  storeId: string | null;
+  lines: ExpenseLine[];
+  total: number;
+}
+
+export interface DailyTotal {
+  employeeId: string;
+  name: string;
+  jobTitle: string | null;
+  payType: EmployeePayType;
+  days: number;
+  total: number;
+}
+
+/** Resultado do mês de uma loja (só o dono). */
+export interface StoreResult extends MonthSummary {
+  month: string;
+  currentMonth: string;
+  storeId: string;
+  storeName: string;
+  billLines: ExpenseLine[];
+  employeeCosts: EmployeeCosts[];
+  dailyTotals: DailyTotal[];
+}
+
+/** Resultado do mês da empresa (só o dono). */
+export interface CompanyResult extends MonthSummary {
+  month: string;
+  currentMonth: string;
+  /** Funcionários de mais de uma loja: não pesam em nenhuma loja. */
+  companyCosts: { total: number; employeeCosts: EmployeeCosts[] };
+  byStore: (MonthSummary & { storeId: string; storeName: string })[];
+}
+
+/** Salário e custos de um funcionário num mês (só o dono). */
+export interface EmployeeCostsView {
+  month: string;
+  currentMonth: string;
+  employee: {
+    id: string;
+    membershipId: string | null;
+    name: string;
+    jobTitle: string | null;
+    payType: EmployeePayType;
+    dailyRate: number | null;
+    /** Mês em que saiu da equipe; null = faz parte dela. */
+    endMonth: string | null;
+  };
+  /** Loja em que os custos pesam; null = empresa. */
+  store: { id: string; name: string } | null;
+  lines: ExpenseLine[];
+  total: number;
+}
+
+export interface DailyPayment {
+  id: string;
+  employeeId: string;
+  employeeName: string;
+  jobTitle: string | null;
+  day: string;
+  amount: number;
+  note: string | null;
+  /** Pago com o dinheiro da gaveta (a sangria foi lançada junto). */
+  paidFromCash: boolean;
+  createdAt: string;
+  deletedAt: string | null;
+}
+
+export interface DailyPaymentBody {
+  employeeId: string;
+  day: string;
+  amount: number;
+  note?: string | null;
+  paidFromCash?: boolean;
+}
+
 // ---- Histórico de alterações -----------------------------------------------------------------
 
 export type VersionAction = "CREATED" | "UPDATED" | "DELETED" | "RESTORED";
@@ -915,7 +1111,12 @@ export interface AuditHistory {
 }
 
 export type StoreAuditEntity =
-  "store-products" | "sales" | "command-tabs" | "cash-registers" | "bottle-movements";
+  | "store-products"
+  | "sales"
+  | "command-tabs"
+  | "cash-registers"
+  | "bottle-movements"
+  | "daily-payments";
 
 export type CompanyAuditEntity =
   | "products"
@@ -924,6 +1125,9 @@ export type CompanyAuditEntity =
   | "product-categories"
   | "sale-channels"
   | "suppliers"
+  | "employees"
+  | "expenses"
+  | "expense-values"
   | "stores"
   | "memberships"
   | "membership-stores";
@@ -1146,20 +1350,75 @@ export interface OrganizationReferral {
   }[];
 }
 
+/** Acesso ao portal: convidado (nunca entrou) ou ativo (já entrou alguma vez). */
+export type PortalStatus = "INVITED" | "ACTIVE";
+
 export interface SalesRepresentative {
   id: string;
   name: string;
   phone: string;
+  /** Com acesso ao portal, é o login dele (a plataforma não troca pelo PATCH). */
   email: string | null;
   pixKey: string;
+  /** Quando o próprio representante trocou a chave pelo portal (null = a plataforma conferiu). */
+  pixKeyChangedAt: string | null;
   code: string;
   notes: string | null;
   createdAt: string;
   deletedAt: string | null;
+  /** null = sem acesso ao portal do representante. */
+  portal: { email: string; status: PortalStatus } | null;
   referrals: number;
   confirmed: number;
   toPayInCents: number;
   paidInCents: number;
+}
+
+/** Resposta do convite ao portal. */
+export type RepresentativeInviteResult = Omit<
+  SalesRepresentative,
+  "referrals" | "confirmed" | "toPayInCents" | "paidInCents"
+> & {
+  /** true = foi o link para criar a senha; false = a pessoa já usa o sistema e só entra. */
+  passwordSetupSent: boolean;
+};
+
+// ---- Portal do representante (/representante) --------------------------------------------------
+
+export interface RepresentativeReferral {
+  id: string;
+  /** Nome da distribuidora indicada (o portal não mostra CNPJ, contato nem lojas). */
+  organizationName: string;
+  createdAt: string;
+  status: ReferralStatus;
+  confirmedAt: string | null;
+  canceledAt: string | null;
+  /** Como pagou pela 1ª vez (só nas confirmadas). */
+  via: "SUBSCRIPTION" | "PURCHASE" | null;
+  planName: string | null;
+  commissionInCents: number | null;
+  commissionPaidAt: string | null;
+  /** Ainda não pagou e está no teste grátis: até quando. */
+  trialEndsAt: string | null;
+}
+
+export interface RepresentativePortal {
+  /** O que quem se cadastra pelo código ganha (vai na mensagem de divulgação). */
+  rules: ReferralRules;
+  id: string;
+  name: string;
+  code: string;
+  phone: string;
+  email: string | null;
+  pixKey: string;
+  pixKeyChangedAt: string | null;
+  totals: { referrals: number; confirmed: number; toPayInCents: number; paidInCents: number };
+  referrals: RepresentativeReferral[];
+}
+
+export interface PixKeyBody {
+  pixKey: string;
+  password: string;
 }
 
 export interface RepresentativeBody {

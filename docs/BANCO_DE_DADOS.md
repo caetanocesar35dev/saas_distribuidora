@@ -18,7 +18,7 @@ PostgreSQL 16, acessado via Prisma 7. A fonte da verdade é o [schema.prisma](..
 
 ## 1. Visão geral
 
-São 31 tabelas de negócio (`tb_*`) e 31 tabelas de histórico (`th_*_history`, uma para cada). Elas se organizam nestes domínios:
+São 40 tabelas de negócio (`tb_*`) e 40 tabelas de histórico (`th_*_history`, uma para cada). Elas se organizam nestes domínios:
 
 | Domínio | Tabelas | Em uma frase |
 |---|---|---|
@@ -31,6 +31,7 @@ São 31 tabelas de negócio (`tb_*`) e 31 tabelas de histórico (`th_*_history`,
 | Avisos | `tb_notifications`, `tb_notification_reads`, `tb_notification_poll_options`, `tb_notification_poll_votes` | Comunicados do sistema, quem já leu e as enquetes (opções e votos) |
 | Cobrança (Asaas) | campos `billing*` de `tb_organizations`, `tb_billing_events` | Assinatura no cartão ou Pix Automático e o registro dos webhooks do gateway |
 | Indicação e descontos | `tb_sales_representatives`, `tb_referrals`, `tb_subscription_discounts`, `tb_organizations.referralCode` | Quem indicou quem, a comissão do representante e os meses de desconto na mensalidade |
+| Funcionários e despesas | `tb_employees`, `tb_expenses`, `tb_expense_values`, `tb_daily_payments` | Quem trabalha (com ou sem acesso), as contas e salários por mês e as diárias, para o lucro depois das despesas |
 
 ### A hierarquia multi-tenant
 
@@ -281,12 +282,36 @@ cadastro e confirmação em `referral-rewards.ts`.
 | Tabela / coluna | Para que serve | Colunas e regras principais |
 |---|---|---|
 | `tb_organizations.referralCode` | Código de indicação do cliente | Único; nulo até o responsável abrir "Indique e ganhe" (criado na hora, ex.: `DISTRI-7K2`). Único também em relação a `tb_sales_representatives.code` (conferido pela aplicação, inclusive contra excluídos) |
-| `tb_sales_representatives` | Representante (sem login) | `name`, `phone` (só dígitos), `email`, `pixKey`, `code` (único), `notes`. A comissão não é do representante: é o valor fixo do plano (`tb_plans`). Excluído = o código deixa de valer no cadastro |
+| `tb_sales_representatives` | Representante (indica sem usar o sistema) | `name`, `phone` (só dígitos), `email`, `pixKey`, `code` (único), `notes`. `userId` (único, nulo = sem acesso): a conta de login do **portal do representante**, ligada pelo convite da plataforma; com ela, `email` é o login. `pixKeyChangedAt`: quando o próprio representante trocou a chave pelo portal (a plataforma vê o aviso; volta a nulo quando a plataforma edita a chave). A comissão não é do representante: é o valor fixo do plano (`tb_plans`). Excluído = o código deixa de valer no cadastro e o portal fecha |
 | `tb_referrals` | Uma indicação | `code` (o usado no cadastro); `referredOrganizationId` (**único**: cada organização é indicada uma vez só, no cadastro); `referrerOrganizationId` **ou** `representativeId`; `status` (`PENDING` → `CONFIRMED` no 1º pagamento, a 1ª mensalidade ou a compra do sistema, ou `CANCELED` pela plataforma); `confirmedAt`, `canceledAt`, `note`; na confirmação, `confirmedPlanId` (o plano comprado, na compra), `confirmedPlanPriceInCents` e `confirmedPurchaseId` (a compra que confirmou; null = a 1ª mensalidade); do representante, `commissionInCents` (o valor fixo do plano na confirmação, de assinatura ou de compra; uma só por indicação), `commissionPaidAt` ("Pix enviado") e `commissionNote` |
 | `tb_subscription_discounts` | Meses de desconto na mensalidade | `organizationId`, `referralId`, `reason` (`REFERRED` = quem se cadastrou, criado no cadastro; `REFERRER` = o cliente que indicou, criado na confirmação), `percent`, `months`, `monthsUsed` (avançado pela cobrança na Fase 10). Único por (`referralId`, `reason`). Os descontos se acumulam e são usados um depois do outro; quem indica acumula até 12 meses a usar |
 
 Cancelar uma indicação marca os descontos dela ainda não usados como excluídos (os já usados
 em parte ficam com `months = monthsUsed`). Comissão já paga não pode ser cancelada.
+
+### 3.9 Funcionários e despesas (decisão do usuário, 2026-12-02)
+
+Para o lucro depois das despesas. Só o **dono** vê salários, contas e o resultado; o gerente lança
+as diárias da loja dele; o gerente geral cadastra quem não tem acesso (sem ver salário).
+
+| Tabela | O que guarda | Campos e regras importantes |
+|---|---|---|
+| `tb_employees` | Quem trabalha na empresa, com ou sem acesso ao sistema | `membershipId` (único) liga a quem tem acesso: nome e lojas vêm de lá. Vazio = sem acesso (faxineira, entregador): usa `name` e `storeId` (vazio = mais de uma loja) e **conta no limite de funcionários do plano** (`plan-limits.ts`). `jobTitle` é texto livre (**não é papel**: `Role` continua só para acesso). `payType` `MONTHLY` ou `DAILY`; `dailyRate` é o valor combinado da diária. Quem tem acesso ganha o registro quando o dono anota algo |
+| `tb_expenses` | A despesa que se repete por mês | `kind`: `BILL` (conta da loja, com `storeId`), `SALARY` (um por funcionário) ou `EMPLOYEE_COST` (encargo), com `employeeId`. Mesmo nome, dono e tipo é uma despesa só (o service confere) |
+| `tb_expense_values` | O valor **a partir** de um mês | `month` é `DATE` no dia 1º, único por despesa. Vale até o próximo valor; **0 = deixou de existir**. `amount` em R$ ou `percent` (% do salário do mês, só `EMPLOYEE_COST`). `storeId` = loja em que o valor pesa; **vazio = custo da empresa** |
+| `tb_daily_payments` | Cada diária paga | `employeeId`, `storeId` (onde trabalhou no dia), `day` (`DATE`), `amount`, `note`. `cashMovementId` (único) é a sangria criada junto quando saiu da gaveta; cancelar lança a entrada de volta e reativar lança outra sangria |
+
+- **Onde pesa o custo mensal:** quem trabalha em uma loja só pesa nela; em mais de uma, é custo da
+  empresa. A loja fica gravada em cada `tb_expense_values`, então o passado não muda.
+  `syncEmployeePlacements` (`src/expenses/employee-costs.ts`) acerta do mês atual em diante e precisa
+  ser chamada na mesma transação de **toda** mudança de acesso (equipe, gerente geral, loja criada,
+  excluída ou reativada).
+- **Saída e volta:** o custo conta até o mês da saída (o `deletedAt` do vínculo ou do cadastro).
+  Quem volta tem os meses inteiros fora zerados (`resumeEmployeeCosts`).
+- **Conta do mês:** `src/expenses/expense-rules.ts` (sem banco) e `ResultsService`. Lucro depois das
+  despesas = lucro recebido do mês (`DashboardService.monthSales`) − contas − custos − diárias, do mês
+  **inteiro** mesmo em andamento. Nada disso é gravado: sai dos valores.
+- O histórico de `tb_expenses` e `tb_expense_values` só o dono lê (`ownerOnly` em `AUDITABLE`).
 
 ---
 
@@ -438,6 +463,8 @@ O banco cuida do histórico, mas depende de a aplicação informar **quem** e **
 | `20261127000000_plan_store_employee_limits` | Planos por lojas e funcionários: troca `maxCompanies`/`maxStoresPerCompany` por `maxStores`/`maxEmployees` em `tb_plans` (e no histórico); o antigo limite de lojas por empresa vira `maxStores` (no histórico também, por ser a mesma coluna renomeada). Os valores novos vêm do seed |
 | `20261127100000_plan_purchases` | Comprar o plano: `purchasePriceInCents` em `tb_plans` (e no histórico), enum `PlanPurchaseStatus` e `tb_plan_purchases`/`th_plan_purchase_history` com os 2 triggers. Os preços únicos vêm do seed |
 | `20261127200000_plan_commissions` | Comissão fixa por plano: `subscriptionCommissionInCents` e `purchaseCommissionInCents` em `tb_plans` (e no histórico, nulos nas linhas antigas), preenchidos com meia mensalidade; `confirmedPurchaseId` em `tb_referrals` (e no histórico); sai `commissionPercent` de `tb_sales_representatives` (e do histórico). Aprovada pelo usuário |
+| `20261127210000_representative_portal` | Portal do representante: `userId` (único, FK para `tb_users`, `Restrict`) e `pixKeyChangedAt` em `tb_sales_representatives` (e no histórico). Aprovada pelo usuário |
+| `20261202000000_employees_expenses` | Funcionários, despesas e diárias: enums `EmployeePayType` e `ExpenseKind`; cria `tb_employees`, `tb_expenses`, `tb_expense_values` e `tb_daily_payments`, os históricos e os 8 triggers. Nenhuma coluna existente muda. Aprovada pelo usuário |
 
 Em produção, as pendentes são aplicadas pela pipeline de deploy com
 `npx prisma migrate deploy`, antes de subir a nova versão (a imagem Docker não roda

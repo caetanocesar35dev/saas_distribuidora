@@ -13,6 +13,8 @@ export const STATE = {
   gerente: join(AUTH_DIR, "gerente.json"),
   funcionario: join(AUTH_DIR, "funcionario.json"),
   admin: join(AUTH_DIR, "admin.json"),
+  // representante de demonstração do seed, com acesso ao portal (/representante)
+  representante: join(AUTH_DIR, "representante.json"),
 } as const;
 
 export type Role = keyof typeof STATE;
@@ -22,6 +24,7 @@ export const EMAIL: Record<Role, string> = {
   gerente: "gerente@exemplo.com",
   funcionario: "funcionario@exemplo.com",
   admin: "admin@plataforma.com",
+  representante: "representante@exemplo.com",
 };
 
 /** O access token está no cookie `sd_at` da sessão salva (usado só para preparar dados no backend). */

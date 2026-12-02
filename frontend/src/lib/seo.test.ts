@@ -48,7 +48,14 @@ describe("sitemap", () => {
 
   it("o robots.txt bloqueia a área logada", () => {
     expect(PRIVATE_PATHS).toEqual(
-      expect.arrayContaining(["/loja/", "/empresa/", "/plataforma", "/api/", "/redefinir-senha"]),
+      expect.arrayContaining([
+        "/loja/",
+        "/empresa/",
+        "/plataforma",
+        "/representante",
+        "/api/",
+        "/redefinir-senha",
+      ]),
     );
   });
 });

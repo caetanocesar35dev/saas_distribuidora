@@ -9,7 +9,8 @@ import { randomInt } from 'node:crypto';
  *    REFERRAL_MAX_MONTHS meses a usar;
  *  - o representante (não usa o sistema) ganha uma comissão em dinheiro, uma vez, também só quando o
  *    indicado paga: o valor fixo do plano (decidido pelo usuário, 2026-11-27), um para assinatura e
- *    outro para compra (`commissionFor`), editados em Plataforma › Comissões.
+ *    outro para compra (`commissionFor`), editados em Plataforma › Comissões. Ele acompanha as
+ *    indicações e mantém a chave Pix no portal do representante (`representative-portal.service.ts`).
  */
 export const REFERRAL_DISCOUNT_PERCENT = 20;
 export const REFERRAL_DISCOUNT_MONTHS = 2;
@@ -62,6 +63,37 @@ export function referrerMonthsToGrant(currentRemaining: number): number {
     0,
     Math.min(REFERRAL_DISCOUNT_MONTHS, REFERRAL_MAX_MONTHS - currentRemaining),
   );
+}
+
+/**
+ * Totais das indicações de um representante: cadastradas (sem as canceladas), confirmadas, comissão
+ * a pagar e já paga. Usado na plataforma e no portal do representante.
+ */
+export function referralTotals(
+  referrals: {
+    status: string;
+    commissionInCents: number | null;
+    commissionPaidAt: Date | null;
+  }[],
+) {
+  let toPayInCents = 0;
+  let paidInCents = 0;
+  for (const r of referrals) {
+    if (r.status !== 'CONFIRMED' || r.commissionInCents === null) continue;
+    if (r.commissionPaidAt) paidInCents += r.commissionInCents;
+    else toPayInCents += r.commissionInCents;
+  }
+  return {
+    referrals: referrals.filter((r) => r.status !== 'CANCELED').length,
+    confirmed: referrals.filter((r) => r.status === 'CONFIRMED').length,
+    toPayInCents,
+    paidInCents,
+  };
+}
+
+/** Fim da chave Pix (4 últimos caracteres), para avisar da troca sem mostrar a chave inteira. */
+export function pixKeyEnding(pixKey: string): string {
+  return pixKey.trim().slice(-4);
 }
 
 /** Comissão do representante em centavos: o valor fixo do plano, conforme o indicado assinou ou comprou. */

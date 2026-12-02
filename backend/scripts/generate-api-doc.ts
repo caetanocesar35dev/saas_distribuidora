@@ -16,6 +16,7 @@ import {
   COMPANY_ROLE_KEY,
   IS_PUBLIC_KEY,
   PLATFORM_ROLE_KEY,
+  REPRESENTATIVE_KEY,
   STORE_ROLE_KEY,
 } from '../src/common/decorators/access.decorators';
 
@@ -55,6 +56,8 @@ function describeAccess(path: string, fn: object, ctor: object): string {
   if (metadata<boolean>(IS_PUBLIC_KEY, fn, ctor)) return 'Pública (sem login)';
   const platform = metadata<string[]>(PLATFORM_ROLE_KEY, fn, ctor);
   if (platform) return `Plataforma: ${platform.join(' ou ')}`;
+  if (metadata<boolean>(REPRESENTATIVE_KEY, fn, ctor))
+    return 'Representante (portal)';
   if (path.includes(':storeId'))
     return `Loja: ${metadata<string>(STORE_ROLE_KEY, fn, ctor) ?? 'EMPLOYEE'} ou mais`;
   if (path.includes(':companyId')) {
@@ -182,6 +185,7 @@ async function main() {
     '- Comissão do representante: valor fixo por plano, `subscriptionCommissionInCents` (o indicado assinou) e `purchaseCommissionInCents` (comprou), editados por `PATCH /platform/plans/:id` (tela Plataforma › Comissões). `GET /plans` (público) nunca traz esses campos.',
     '- `POST /platform/referrals/:id/commission-paid`: só indicação de representante já confirmada, com comissão maior que R$ 0 e ainda não paga (409 nos outros casos). `POST /platform/referrals/:id/cancel` anula a indicação e os meses de desconto não usados (409 se a comissão já foi paga).',
     '- Rotas `/platform/*`: `SUPPORT` só lê; `SUPERADMIN` lê e escreve (cada escrita aparece como "Plataforma: SUPERADMIN").',
+    '- **Portal do representante** (`/representative`, "Representante (portal)"): só a conta ligada a um representante não excluído (403 para as outras). `POST /platform/representatives/:id/portal` `{ email }` libera o acesso (conta nova recebe o link para criar a senha; quem já tem conta recebe o login; 409 se o e-mail for o acesso de outro representante ou o representante já tiver outro e-mail); `DELETE` tira o acesso. Com o portal, o e-mail do representante é o login (409 ao trocá-lo pelo `PATCH`). `PUT /representative/pix-key` `{ pixKey, password }`: 400 com a senha errada; marca `pixKeyChangedAt` e avisa por e-mail; a plataforma editar a chave apaga a marca. `GET /me` traz `isRepresentative`.',
     '',
   ];
 
