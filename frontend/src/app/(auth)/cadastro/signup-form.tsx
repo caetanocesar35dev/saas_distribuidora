@@ -5,7 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
-import { Controller, useForm } from "react-hook-form";
+import { Controller, useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
 import { FormField } from "@/components/app/form";
 import { PasswordInput, PersonNameInput } from "@/components/app/inputs";
@@ -28,6 +28,7 @@ import {
   onlyDigits,
   PERSON_NAME_MESSAGE,
 } from "@/lib/format";
+import { DISCOVERY_OPTIONS, discoveryFromLink, type DiscoverySource } from "@/lib/discovery";
 import { planLimits } from "@/lib/plans";
 import { normalizeReferralCode } from "@/lib/referral";
 import { resolveHome } from "@/lib/session/last-selection";
@@ -74,6 +75,10 @@ const schema = z
     storeName: z.string().trim().min(1, "Informe o nome da primeira loja.").max(120),
     planId: z.string().optional(),
     referralCode: z.string().trim().max(40).optional(),
+    discoverySource: z
+      .enum(["", ...DISCOVERY_OPTIONS.map((o) => o.value)])
+      .refine((v): boolean => v !== "", "Diga como você conheceu o sistema."),
+    discoveryDetail: z.string().trim().max(120).optional(),
     acceptTerms: z.boolean().refine((v) => v, {
       message: "Para criar a conta, aceite os termos de uso e a política de privacidade.",
     }),
@@ -81,6 +86,10 @@ const schema = z
   .refine((v) => v.password === v.confirm, {
     path: ["confirm"],
     message: "As senhas não são iguais.",
+  })
+  .refine((v) => v.discoverySource !== "OTHER" || !!v.discoveryDetail, {
+    path: ["discoveryDetail"],
+    message: "Escreva como você conheceu o sistema.",
   });
 type Values = z.infer<typeof schema>;
 
@@ -89,7 +98,8 @@ export function SignupForm() {
   const client = useQueryClient();
   const [formError, setFormError] = useState<string | null>(null);
   // Link de indicação (/cadastro?ref=CODIGO) já preenche o código.
-  const referralFromLink = normalizeReferralCode(useSearchParams().get("ref") ?? "");
+  const params = useSearchParams();
+  const referralFromLink = normalizeReferralCode(params.get("ref") ?? "");
 
   const plans = useQuery({
     queryKey: ["plans"],
@@ -106,8 +116,16 @@ export function SignupForm() {
     formState: { errors },
   } = useForm<Values>({
     resolver: zodResolver(schema),
-    defaultValues: { cnpj: "", phone: "", acceptTerms: false, referralCode: referralFromLink },
+    defaultValues: {
+      cnpj: "",
+      phone: "",
+      acceptTerms: false,
+      referralCode: referralFromLink,
+      discoverySource: discoveryFromLink(params.get("via")),
+      discoveryDetail: "",
+    },
   });
+  const discoverySource = useWatch({ control, name: "discoverySource" });
   const cnpjLookup = useCnpjAutofill({
     get: (name) => getValues(name),
     set: (name, value) => setValue(name, value, { shouldDirty: true, shouldValidate: true }),
@@ -144,6 +162,8 @@ export function SignupForm() {
           storeName: v.storeName,
           planId: v.planId || undefined,
           acceptTerms: v.acceptTerms,
+          discoverySource: v.discoverySource as DiscoverySource,
+          discoveryDetail: v.discoverySource === "OTHER" ? v.discoveryDetail : undefined,
           phone: onlyDigits(v.phone),
           referralCode: v.referralCode ? normalizeReferralCode(v.referralCode) : undefined,
           // Endereço e telefone da primeira loja vêm da consulta do CNPJ (sem campo na tela).
@@ -333,6 +353,62 @@ export function SignupForm() {
         <p className="text-xs text-muted-foreground">
           Os 14 dias de teste valem para qualquer plano. Nenhuma cobrança é feita agora.
         </p>
+      </fieldset>
+
+      <fieldset className="space-y-2">
+        <legend className="mb-2 text-sm font-medium">
+          Como você conheceu o Minha Distribuidora Online?
+        </legend>
+        <Controller
+          control={control}
+          name="discoverySource"
+          render={({ field }) => (
+            <div className="flex flex-wrap gap-2">
+              {DISCOVERY_OPTIONS.map((option) => {
+                const selected = field.value === option.value;
+                return (
+                  <label
+                    key={option.value}
+                    className={cn(
+                      "relative cursor-pointer rounded-full border px-3 py-1.5 text-sm transition-colors has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-ring/50",
+                      selected
+                        ? "border-primary bg-primary text-primary-foreground"
+                        : "hover:bg-muted",
+                    )}
+                  >
+                    <input
+                      type="radio"
+                      name="discoverySource"
+                      className="sr-only"
+                      checked={selected}
+                      onChange={() => field.onChange(option.value)}
+                    />
+                    {option.label}
+                  </label>
+                );
+              })}
+            </div>
+          )}
+        />
+        {errors.discoverySource && (
+          <p role="alert" className="text-xs text-destructive">
+            {errors.discoverySource.message}
+          </p>
+        )}
+        {discoverySource === "OTHER" && (
+          <FormField
+            label="Conte como"
+            htmlFor="discoveryDetail"
+            error={errors.discoveryDetail?.message}
+          >
+            <Input
+              id="discoveryDetail"
+              maxLength={120}
+              aria-invalid={!!errors.discoveryDetail}
+              {...register("discoveryDetail")}
+            />
+          </FormField>
+        )}
       </fieldset>
 
       <FormField

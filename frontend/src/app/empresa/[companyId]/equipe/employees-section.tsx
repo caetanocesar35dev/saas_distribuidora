@@ -59,8 +59,8 @@ export function EmployeeDialog({
             {employee ? `Editar ${employee.name}` : "Cadastrar funcionário sem acesso"}
           </DialogTitle>
           <DialogDescription>
-            Para quem trabalha na empresa e não usa o sistema, como faxineira ou entregador. Conta no
-            limite de funcionários do plano.
+            Para quem trabalha na empresa e não usa o sistema, como faxineira ou entregador. Conta
+            no limite de funcionários do plano.
           </DialogDescription>
         </DialogHeader>
         {open && (
@@ -201,6 +201,7 @@ export function EmployeesSection({
   /** Dar acesso: abre o convite já ligado a este cadastro. */
   onInvite: (employee: Employee) => void;
 }) {
+  const { stores } = useCompany();
   const employees = useEmployees(companyId);
   const [showRemoved, setShowRemoved] = useState(false);
   const removed = useEmployees(companyId, true, showRemoved);
@@ -336,7 +337,12 @@ export function EmployeesSection({
         open={editing !== null}
         onClose={() => setEditing(null)}
       />
-      <EmployeeCostsDialog companyId={companyId} person={person} onClose={() => setPerson(null)} />
+      <EmployeeCostsDialog
+        companyId={companyId}
+        person={person}
+        stores={stores}
+        onClose={() => setPerson(null)}
+      />
       <ConfirmDialog
         open={removing !== null}
         onOpenChange={(open) => !open && setRemoving(null)}

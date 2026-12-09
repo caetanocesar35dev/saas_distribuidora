@@ -3,7 +3,7 @@
 Roteiro de testes manuais do sistema. Separado do [a_fazer.md](a_fazer.md) em 2026-10-30.
 Os que ainda faltam estão em [testes_a_concluir.md](testes_a_concluir.md); teste novo entra nos dois.
 
-Logins do seed (`npm run db:seed` em `backend/`), todos com a senha `123456`:
+Logins do seed (`npm run db:seed:demo` em `backend/`), todos com a senha `123456`:
 `dono@exemplo.com`, `gerente@exemplo.com`, `funcionario@exemplo.com` e `admin@plataforma.com`.
 Em desenvolvimento, os links de e-mail (redefinir senha, convite) aparecem no log do backend.
 
@@ -29,6 +29,9 @@ Em desenvolvimento, os links de e-mail (redefinir senha, convite) aparecem no lo
 - [x] "Esqueci a senha" com uma conta de e-mail real: o e-mail chega (confira também o spam),
   o botão abre a tela de nova senha e o link não funciona uma segunda vez.
 - [x] Errar a senha 6 vezes seguidas: aparece a mensagem de muitas tentativas.
+- [ ] Como conheceu o sistema (2026-12-02): criar conta sem responder mostra "Diga como você conheceu o
+  sistema."; escolher Outro pede para escrever. Copiar o link no portal do representante e abrir numa
+  janela anônima: Representante já vem marcado e dá para trocar. O link de Indique e ganhe não marca nada.
 
 ## 2. Dono (`dono@exemplo.com`)
 
@@ -244,7 +247,8 @@ Em desenvolvimento, os links de e-mail (redefinir senha, convite) aparecem no lo
   somente leitura, os botões ficam apagados e fechar o caixa continua liberado.
 
   --TODO TIVE QUE RECARREGAR A PAGINA
-- [ ] Voltar a organização para "ativa": o acesso completo volta sozinho, sem recarregar a página.
+- [ ] Voltar a organização para "ativa": o acesso completo volta sozinho, sem recarregar a página, em até 15
+  segundos (ou na hora, ao voltar para a aba do dono). Corrigido em 2026-12-07: antes demorava até 5 minutos.
 
 
 - [x] Criar uma notificação e ver se ela aparece no sino.
@@ -379,8 +383,13 @@ Como dono (`dono@exemplo.com`), salvo onde diz outro papel.
   quanto falta e a barra mostra quanto já foi coberto. O mesmo resumo aparece no Início.
 - [ ] Equipe › Cadastrar funcionário sem acesso (faxineira, uma loja): aparece em Sem acesso ao sistema
   e o uso em Assinatura sobe 1. No limite do plano, cadastrar é recusado.
-- [ ] Equipe › Salário e custos: lançar salário e FGTS (já sugere 8%). Mudar o salário: o FGTS muda
-  junto. O custo aparece em Despesas da loja, na parte Funcionários.
+- [ ] Equipe › Salário e custos (tela única, 2026-12-09): preencher o Salário e clicar em + FGTS (já vem
+  8%, mostrando quanto dá em reais) e + Vale-transporte (pôr o valor). "Fixo por mês" soma tudo antes de
+  salvar; um clique em Salvar custos fixos grava tudo. Mudar o salário e salvar: o FGTS muda junto. Tirar
+  um custo no X e salvar: some deste mês em diante e continua nos anteriores. O custo aparece em
+  Despesas da loja, na parte Funcionários, e Ver custos abre a mesma tela.
+- [ ] Na mesma tela, Lançar pagamento deste mês (ex.: Bônus de R$ 100): aparece em Pagamentos só deste
+  mês, entra no Total do mês, não entra em "Fixo por mês" e não aparece no mês seguinte.
 - [ ] Dar à pessoa acesso a uma segunda loja: o custo sai da loja e vai para Custos da empresa no Painel
   da empresa, só do mês atual em diante (voltar um mês e conferir). Tirar a segunda loja: volta.
 - [ ] Remover a pessoa: conta neste mês e não no seguinte. Reativar: volta a contar.
@@ -390,17 +399,72 @@ Como dono (`dono@exemplo.com`), salvo onde diz outro papel.
   lucro depois das despesas. Cadastrar um diarista, lançar uma diária marcando "Paguei com dinheiro do
   caixa": o Caixa mostra a saída "Pagamento de diária", sem o nome. Cancelar: o valor volta ao caixa.
 - [ ] Lançar duas diárias da mesma pessoa no mesmo dia: aparece o aviso antes de salvar.
+- [ ] Vales (2026-12-09), como `gerente@exemplo.com`: o menu diz Diárias e vales. Em Vales e empréstimos,
+  Lançar vale ou desconto › Vale de R$ 50 marcando Saiu do dinheiro do caixa: o Caixa mostra "Vale de
+  funcionário" (sem o nome) e a pessoa aparece em Quem deve com R$ 50. Descontar ou devolver › Usar tudo
+  o que deve: some de Quem deve. Descontar mais do que deve é recusado. O lucro depois das despesas
+  (como dono) não muda.
+- [ ] Vales, como dono: Equipe › Salário e custos da pessoa mostra Vales e empréstimos com "Deve hoje" e os
+  lançamentos de todas as lojas; lançar um empréstimo por lá escolhendo a loja. Cancelar o vale antes do
+  desconto é recusado ("Cancele antes o desconto"); cancelar o desconto e depois o vale funciona, e o
+  dinheiro do caixa volta.
 - [ ] Como gerente geral: em Equipe, cadastra e edita quem não tem acesso, mas não vê o botão Salário e
   custos; o Painel da empresa não mostra o Lucro depois das despesas.
 - [ ] Como `funcionario@exemplo.com`: não há Despesas nem Diárias no menu, e abrir o endereço
   `/loja/.../despesas` mostra que não tem permissão.
+
+## 10d. Painel e administradores da plataforma
+
+Como `admin@plataforma.com`, com `PLATFORM_ADMIN_PIN` no `backend/.env` (e o backend reiniciado). Com um
+administrador de e-mail inventado, o código aparece no log do backend (só em desenvolvimento).
+
+- [ ] Sem o PIN no `.env`: a tela Administradores mostra o aviso e o botão Adicionar fica apagado.
+- [ ] Adicionar o sócio (e-mail real) como Administrador: depois do PIN certo, o código chega no e-mail de
+  quem pediu; com o código, ele aparece na lista como "Ainda não entrou" e recebe o link para criar a senha.
+  Todos os administradores recebem o aviso.
+- [ ] Errar o PIN 5 vezes: trava 15 minutos, mesmo com o PIN certo, e chega o e-mail "PIN errado muitas vezes".
+- [ ] Errar o código 5 vezes: ele é cancelado. Pedir um código e esperar mais de 10 minutos: não vale mais.
+- [ ] Entrar como o sócio: a Conta principal não tem os botões Trocar o papel e Tirar acesso, e ele não tem
+  botões na própria linha.
+- [ ] Trocar o sócio para Suporte: ele vê o Painel sem receita, compras e comissões. Tirar o acesso com ele
+  logado em outra janela: ao recarregar, ele sai da área da plataforma.
+- [ ] Em Usuários, a linha de um administrador mostra "Ver em Administradores" no lugar de Desativar.
+- [ ] Painel: conferir os números com Organizações; clicar num estado mostra as cidades dele; trocar o
+  período muda gráficos, origem e representantes; "Paradas há mais tempo" abre a organização.
+- [ ] Filtro do Painel: Um mês (as setas trocam; o mês que vem fica apagado), Intervalo de datas (só uma das
+  datas também vale; invertidas mostra o aviso) e os atalhos. Com filtro curto o gráfico é por dia. Em Todo
+  o período, volta tudo.
+- [ ] Como conheceram o sistema: depois de criar contas com respostas diferentes, conferir as quantidades, o
+  texto de Outro e a resposta no detalhe da organização (seção Indicação). Conta antiga: Não informado.
+
+## 10e. Comprovante e impressora
+
+Sem impressora de cupom, "Imprimir" abre a janela do navegador: dá para conferir em Salvar como PDF. Os
+dois últimos só com a impressora.
+
+- [ ] PDV: vender em dinheiro digitando o valor recebido. Na tela de venda concluída aparecem o troco,
+  Imprimir e WhatsApp; o papel traz loja, CNPJ, itens, total, troco e "NÃO É DOCUMENTO FISCAL".
+- [ ] Vender para um cliente com telefone e clicar em WhatsApp: abre a conversa dele com o texto pronto.
+- [ ] Vender no fiado: o papel sai com a linha para assinar.
+- [ ] Histórico de vendas › uma venda › Comprovante: mostra o papel (segunda via, sem troco). Cancelar a
+  venda e abrir de novo: sai "VENDA CANCELADA".
+- [ ] Receber fiado em dinheiro com nota maior: a tela seguinte mostra o troco, quanto ainda deve, Imprimir
+  e WhatsApp. Como atendente, "Ainda deve" não aparece. Em Pagamentos recebidos, Comprovante abre a
+  segunda via.
+- [ ] Fechar o caixa: aparece o resultado (saldo e vendas por forma de pagamento) com Imprimir. Em Caixas
+  anteriores, o botão Comprovante.
+- [ ] Engrenagem: mudar para 58 mm e conferir a prévia; ligar Imprimir sozinho, vender e fechar uma
+  comanda: abre a impressão uma vez em cada.
+- [ ] Com a impressora: imprimir nas duas opções de "Página do tamanho do cupom" e ver qual corta certo, sem
+  papel sobrando; conferir se as letras pequenas dão para ler.
+- [ ] Com a impressora: abrir o Chrome pelo atalho com `--kiosk-printing` e vender: sai direto, sem janela.
 
 ## 11. Geral
 
 - [x] Usar no celular e no tablet, principalmente o PDV.
 - [x] Botão "?" de várias telas: cada um abre o artigo certo da Central de Dúvidas.
 - [x] testar emails, especialmente de redefinir senha
-- [ ] Rodar `npm run mail:test -- seu@email.com` em `backend/` e conferir os 10 e-mails no Gmail e no
+- [ ] Rodar `npm run mail:test -- seu@email.com` em `backend/` e conferir os 14 e-mails no Gmail e no
   celular (boas-vindas, senha alterada, indicação confirmada, portal do representante e chave Pix são novos;
   o convite e o acesso ao portal vêm nas duas versões).
 - [x] Criar uma conta com um e-mail real: chega o de boas-vindas com a data do fim do teste.

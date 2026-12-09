@@ -15,7 +15,7 @@
 >   hoje o status da assinatura é ajustado manualmente pela plataforma
 >   (`PATCH /api/platform/organizations/:id`).
 > - Lista de rotas e permissões: [docs/API.md](docs/API.md) (gerada por `npm run docs:api`).
->   Dados de demonstração: `npm run db:seed`.
+>   Dados de demonstração: `npm run db:seed:demo`.
 > - Decisões já tomadas (refletidas neste plano, no `CLAUDE.md`, em
 >   `docs/BANCO_DE_DADOS.md` e no plano do frontend): rate limit em memória (sem Redis e
 >   sem cache); e-mail com nodemailer (`EMAIL_USER`/`EMAIL_PASS`); sessão com **access
@@ -264,7 +264,7 @@ automáticos, sem nenhum endpoint de negócio ainda.
 
    | Origem | Quando |
    |---|---|
-   | `'seed'` | `prisma/seed.ts` |
+   | `'seed'` | `prisma/seed.ts` e `prisma/seed-demo.ts` |
    | `'webhook:asaas'` | processamento de webhook do Asaas (Fase 10) |
    | `'job:<nome-do-job>'` | jobs agendados, ex.: `'job:billing-reprocess'`, `'job:trial-reminders'` |
 
@@ -519,7 +519,7 @@ funcionam.
      R$ 179 (1/3), Profissional R$ 349 (3/10) e Rede R$ 599 (5/50), em empresas/lojas por
      empresa. Nenhum plano ilimitado (decisão do usuário: arriscado). O Rede tinha 10 empresas e
      caiu para 5 (decisão do usuário, 2026-10-30): com 10, cada empresa saía por R$ 60 e valia a
-     pena comerciantes diferentes dividirem uma conta; regra: preço ÷ empresas ≥ R$ 99. `syncPlans` roda em todo `db:seed` e atualiza pelo nome.
+     pena comerciantes diferentes dividirem uma conta; regra: preço ÷ empresas ≥ R$ 99. `syncPlans` roda em todo `db:seed:demo` e atualiza pelo nome.
 2. **`CompanyModule`:**
    - `GET /companies/:companyId`, `PATCH` (OWNER): razão social, nome fantasia (CNPJ não
      muda (⚠️)).

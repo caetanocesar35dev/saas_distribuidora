@@ -1,3 +1,4 @@
+import { ADVANCE_KIND_LABEL } from "@/lib/advances";
 import {
   BOTTLE_MOVEMENT_LABEL,
   formatDateTime,
@@ -69,6 +70,8 @@ const FIELD_LABEL: Record<string, string> = {
   jobTitle: "Função",
   payType: "Como recebe",
   dailyRate: "Valor da diária",
+  kind: "Tipo",
+  employeeId: "Funcionário",
 };
 
 /** Campos que mudam sozinhos ou que já aparecem como ação (Excluído/Reativado). */
@@ -79,6 +82,7 @@ const HIDDEN_FIELDS = new Set([
   "storeId",
   "membershipId",
   "cashMovementId",
+  "employeeId",
 ]);
 
 const MONEY_FIELDS = new Set([
@@ -113,6 +117,12 @@ const ENUM_LABEL: Record<string, Record<string, string>> = {
   paymentMethod: PAYMENT_METHOD_LABEL,
   role: ROLE_LABEL,
   payType: { MONTHLY: "Por mês", DAILY: "Por diária" },
+  kind: {
+    ...ADVANCE_KIND_LABEL,
+    BILL: "Conta da loja",
+    SALARY: "Salário",
+    EMPLOYEE_COST: "Custo do funcionário",
+  },
   type: { ...BOTTLE_MOVEMENT_LABEL, IN: "Entrada", OUT: "Saída", SALE: "Venda" },
 };
 

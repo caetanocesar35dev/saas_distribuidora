@@ -2,7 +2,7 @@ import { defineConfig, devices } from "@playwright/test";
 
 /**
  * Testes de ponta a ponta. Precisam do banco, do backend (porta 3001) e dos dados do seed
- * (`npm run db:seed` em backend/). O Next sobe sozinho (ou reaproveita o que já está rodando).
+ * (`npm run db:seed:demo` em backend/). O Next sobe sozinho (ou reaproveita o que já está rodando).
  * Os testes gravam dados de verdade no banco de desenvolvimento: rode só em ambiente local.
  */
 export default defineConfig({

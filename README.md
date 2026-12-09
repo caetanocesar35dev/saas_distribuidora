@@ -70,7 +70,7 @@ npm install
 # e JWT_SECRET (o segredo é você quem define)
 npx prisma migrate deploy   # cria tabelas, triggers de auditoria etc.
 npx prisma generate
-npm run db:seed             # (opcional) dados de demonstração: empresa, lojas, usuários, produtos
+npm run db:seed:demo        # (opcional) dados de demonstração: empresa, lojas, usuários, produtos
 npm run dev
 ```
 

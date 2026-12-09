@@ -43,6 +43,11 @@ export interface ExpenseLine {
   nextChange: string | null;
   /** Encerrada neste mês (valor 0 informado no próprio mês). */
   ended: boolean;
+  /**
+   * Pagamento só deste mês (13º pago, bônus): não valia no mês anterior e volta a 0 no seguinte. Os
+   * outros são custos fixos, que repetem até mudar.
+   */
+  oneOff: boolean;
 }
 
 const byMonth = (a: ValueRow, b: ValueRow) => a.month.localeCompare(b.month);
@@ -85,9 +90,9 @@ export function lineOf(
   if (!value) return null;
   const zero = isZero(value);
   if (zero && value.month < month) return null;
-  const next = [...expense.values]
-    .sort(byMonth)
-    .find((v) => v.month > month)?.month;
+  const sorted = [...expense.values].sort(byMonth);
+  const next = sorted.find((v) => v.month > month);
+  const before = effectiveValue(sorted, addMonths(month, -1));
   return {
     id: expense.id,
     kind: expense.kind,
@@ -96,8 +101,14 @@ export function lineOf(
     since: value.month,
     amount: valueInReais(value, salary),
     percent: value.percent,
-    nextChange: next ?? null,
+    nextChange: next?.month ?? null,
     ended: zero,
+    oneOff:
+      !zero &&
+      value.month === month &&
+      (before === null || isZero(before)) &&
+      next?.month === addMonths(month, 1) &&
+      isZero(next),
   };
 }
 

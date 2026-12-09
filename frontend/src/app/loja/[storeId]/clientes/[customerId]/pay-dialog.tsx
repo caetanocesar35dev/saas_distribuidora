@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { Money } from "@/components/app/common";
 import { FormField } from "@/components/app/form";
 import { MoneyInput } from "@/components/app/inputs";
+import { ReceiptButtons } from "@/components/app/receipt-actions";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -17,8 +18,14 @@ import {
 import { errorMessage } from "@/lib/api/client";
 import { useCurrentCash } from "@/lib/api/hooks/cash";
 import { usePayDebt } from "@/lib/api/hooks/customers";
-import type { CustomerBalances, PaymentMethod } from "@/lib/api/types";
+import type {
+  Customer,
+  CustomerBalances,
+  CustomerPayment,
+  PaymentMethod,
+} from "@/lib/api/types";
 import { formatMoney, PAYMENT_METHOD_LABEL, roundMoney } from "@/lib/format";
+import { paymentReceipt } from "@/lib/receipt";
 import { useStore } from "@/lib/session/context";
 import { cn } from "@/lib/utils";
 import { splitCashPayment } from "./pay-change";
@@ -35,17 +42,23 @@ type Mode = "auto" | "manual";
  *  - Manual: você divide o valor entre as dívidas de cada loja.
  */
 export function PayDialog({
-  customerId,
+  customer,
   balances,
   onClose,
 }: {
-  customerId: string;
+  customer: Pick<Customer, "id" | "name" | "phone">;
   balances: CustomerBalances;
   onClose: () => void;
 }) {
   const { storeId, storeName } = useStore();
   const cash = useCurrentCash(storeId);
-  const pay = usePayDebt(storeId, customerId);
+  const pay = usePayDebt(storeId, customer.id);
+  /** Pagamento feito: mostra o comprovante (a dívida que resta é a de antes menos o que foi pago). */
+  const [done, setDone] = useState<{
+    payment: CustomerPayment;
+    change: number;
+    remaining: number | null;
+  } | null>(null);
 
   const debts = balances.perStore.filter((d) => d.balance > 0);
   const knownTotal = balances.total;
@@ -87,6 +100,56 @@ export function PayDialog({
     invalid = `Em ${overDebt.storeName}, o valor passa da dívida.`;
   }
 
+  if (done) {
+    return (
+      <Dialog open onOpenChange={(open) => !open && onClose()}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="text-center text-lg">Pagamento recebido</DialogTitle>
+            <DialogDescription className="text-center">
+              {PAYMENT_METHOD_LABEL[done.payment.paymentMethod]} · {customer.name}
+            </DialogDescription>
+          </DialogHeader>
+          <p className="text-center text-3xl font-semibold tabular-nums">
+            <Money value={done.payment.amount} />
+          </p>
+          <div className="space-y-1 text-center text-sm">
+            {done.change > 0 && (
+              <p>
+                Devolva de troco: <Money value={done.change} className="font-semibold" />
+              </p>
+            )}
+            {done.remaining !== null && (
+              <p className="text-muted-foreground">
+                {done.remaining > 0 ? (
+                  <>
+                    Ainda deve <Money value={done.remaining} />
+                  </>
+                ) : (
+                  "Dívida quitada."
+                )}
+              </p>
+            )}
+          </div>
+          <ReceiptButtons
+            phone={customer.phone}
+            build={(store) =>
+              paymentReceipt(done.payment, customer.name, store, {
+                change: done.change,
+                remaining: done.remaining,
+              })
+            }
+          />
+          <DialogFooter>
+            <Button autoFocus onClick={onClose}>
+              Concluir
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    );
+  }
+
   return (
     <Dialog open onOpenChange={(open) => !open && !pay.isPending && onClose()}>
       <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-lg">
@@ -123,13 +186,17 @@ export function PayDialog({
                     : undefined,
               },
               {
-                onSuccess: () => {
+                onSuccess: (payment) => {
                   toast.success(
                     change > 0
                       ? `Pagamento de ${formatMoney(paid)} recebido. Devolva ${formatMoney(change)} de troco.`
                       : `Pagamento de ${formatMoney(paid)} recebido.`,
                   );
-                  onClose();
+                  setDone({
+                    payment,
+                    change,
+                    remaining: knownTotal === null ? null : roundMoney(knownTotal - paid),
+                  });
                 },
                 onError: (err) => setError(errorMessage(err)),
               },

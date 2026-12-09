@@ -56,10 +56,7 @@ function ResultTable({ data }: { data: CompanyResult }) {
           {data.byStore.map((s) => (
             <TableRow key={s.storeId}>
               <TableCell className="font-medium">
-                <Link
-                  href={`/loja/${s.storeId}/despesas`}
-                  className="text-primary hover:underline"
-                >
+                <Link href={`/loja/${s.storeId}/despesas`} className="text-primary hover:underline">
                   {s.storeName}
                 </Link>
               </TableCell>
@@ -120,7 +117,7 @@ function ResultTable({ data }: { data: CompanyResult }) {
 
 /** Funcionários de mais de uma loja: não pesam em nenhuma, só na empresa. */
 function CompanyCosts({ data }: { data: CompanyResult }) {
-  const { companyId } = useCompany();
+  const { companyId, stores } = useCompany();
   const [person, setPerson] = useState<CostsPerson | null>(null);
   if (data.companyCosts.employeeCosts.length === 0) return null;
   return (
@@ -159,6 +156,7 @@ function CompanyCosts({ data }: { data: CompanyResult }) {
         companyId={companyId}
         person={person}
         initialMonth={data.month}
+        stores={stores}
         onClose={() => setPerson(null)}
       />
     </div>

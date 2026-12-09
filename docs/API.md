@@ -5,7 +5,7 @@
 > rotas, mas ainda não descreve os corpos nem as respostas: para isso, veja os DTOs (`src/**/dto/*.ts`) e
 > os services. O frontend mantém esses contratos em `frontend/src/lib/api/types.ts`.
 
-Total: **174 rotas**. Todas começam com `/api`.
+Total: **185 rotas**. Todas começam com `/api`.
 
 ## Como ler
 
@@ -157,6 +157,16 @@ Total: **174 rotas**. Todas começam com `/api`.
 | GET | `/api/stores/:storeId/dashboard` | Loja: MANAGER ou mais | Funciona |
 | GET | `/api/stores/:storeId/onboarding` | Loja: OWNER ou mais | Funciona |
 
+## employee-advances
+
+| Método | Rota | Quem pode | Em somente leitura |
+|---|---|---|---|
+| GET | `/api/stores/:storeId/advance-people` | Loja: MANAGER ou mais | Funciona |
+| GET | `/api/stores/:storeId/advances` | Loja: MANAGER ou mais | Funciona |
+| POST | `/api/stores/:storeId/advances` | Loja: MANAGER ou mais | Bloqueada (402) |
+| DELETE | `/api/stores/:storeId/advances/:id` | Loja: MANAGER ou mais | Bloqueada (402) |
+| POST | `/api/stores/:storeId/advances/:id/restore` | Loja: MANAGER ou mais | Bloqueada (402) |
+
 ## employees
 
 | Método | Rota | Quem pode | Em somente leitura |
@@ -165,8 +175,10 @@ Total: **174 rotas**. Todas começam com `/api`.
 | POST | `/api/companies/:companyId/employees` | Empresa: OWNER ou gerente geral | Bloqueada (402) |
 | DELETE | `/api/companies/:companyId/employees/:id` | Empresa: OWNER ou gerente geral | Bloqueada (402) |
 | PATCH | `/api/companies/:companyId/employees/:id` | Empresa: OWNER ou gerente geral | Bloqueada (402) |
+| GET | `/api/companies/:companyId/employees/:id/advances` | Empresa: OWNER | Funciona |
 | GET | `/api/companies/:companyId/employees/:id/costs` | Empresa: OWNER | Funciona |
 | POST | `/api/companies/:companyId/employees/:id/costs` | Empresa: OWNER | Bloqueada (402) |
+| PUT | `/api/companies/:companyId/employees/:id/costs` | Empresa: OWNER | Bloqueada (402) |
 | GET | `/api/companies/:companyId/employees/:id/costs/deleted` | Empresa: OWNER | Funciona |
 | POST | `/api/companies/:companyId/employees/:id/restore` | Empresa: OWNER ou gerente geral | Bloqueada (402) |
 | PUT | `/api/companies/:companyId/members/:membershipId/employee` | Empresa: OWNER | Bloqueada (402) |
@@ -237,6 +249,10 @@ Total: **174 rotas**. Todas começam com `/api`.
 
 | Método | Rota | Quem pode | Em somente leitura |
 |---|---|---|---|
+| GET | `/api/platform/admins` | Plataforma: SUPPORT ou SUPERADMIN | — |
+| POST | `/api/platform/admins/changes` | Plataforma: SUPERADMIN | — |
+| POST | `/api/platform/admins/changes/:id/confirm` | Plataforma: SUPERADMIN | — |
+| GET | `/api/platform/analytics` | Plataforma: SUPPORT ou SUPERADMIN | — |
 | GET | `/api/platform/notifications` | Plataforma: SUPPORT ou SUPERADMIN | — |
 | POST | `/api/platform/notifications` | Plataforma: SUPERADMIN | — |
 | DELETE | `/api/platform/notifications/:id` | Plataforma: SUPERADMIN | — |

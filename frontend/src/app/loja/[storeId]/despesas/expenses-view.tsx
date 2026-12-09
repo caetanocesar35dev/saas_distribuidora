@@ -4,6 +4,7 @@ import { PlusIcon } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
+import { AdvancesSection } from "@/components/app/advances";
 import { EmptyState, Money, PageHeader, QueryBoundary } from "@/components/app/common";
 import { EmployeeCostsDialog, type CostsPerson } from "@/components/app/employee-costs-dialog";
 import { ExpenseDialog } from "@/components/app/expense-dialog";
@@ -20,23 +21,24 @@ import { useStore } from "@/lib/session/context";
 import { DailySection } from "./daily-section";
 
 export function ExpensesView() {
-  const { isCompanyOwner } = useStore();
+  const { isCompanyOwner, storeId, storeName } = useStore();
   const [month, setMonth] = useState(() => currentMonth());
 
   return (
     <div className="space-y-6">
       <PageHeader
-        title={isCompanyOwner ? "Despesas" : "Diárias"}
+        title={isCompanyOwner ? "Despesas" : "Diárias e vales"}
         description={
           isCompanyOwner
             ? "O que a loja gasta por mês e quanto sobra do lucro das vendas."
-            : "O que foi pago por dia a quem trabalhou na loja."
+            : "O que foi pago por dia a quem trabalhou na loja e os vales dos funcionários."
         }
         help={isCompanyOwner ? "gestao-despesas" : "gestao-diarias"}
         actions={<MonthPicker month={month} onChange={setMonth} />}
       />
       {isCompanyOwner && <OwnerSections month={month} />}
       <DailySection month={month} />
+      <AdvancesSection storeId={storeId} storeName={storeName} month={month} />
     </div>
   );
 }
@@ -132,9 +134,7 @@ function EmployeeRow({ costs, onOpen }: { costs: EmployeeCosts; onOpen: () => vo
             </Badge>
           )}
         </p>
-        <p className="text-xs text-muted-foreground">
-          {costs.lines.map((l) => l.name).join(", ")}
-        </p>
+        <p className="text-xs text-muted-foreground">{costs.lines.map((l) => l.name).join(", ")}</p>
       </div>
       <Money value={costs.total} className="text-sm font-medium" />
       <Button variant="outline" size="sm" onClick={onOpen}>
@@ -145,7 +145,7 @@ function EmployeeRow({ costs, onOpen }: { costs: EmployeeCosts; onOpen: () => vo
 }
 
 function EmployeesSection({ data }: { data: StoreResult }) {
-  const { companyId, stores } = useStore();
+  const { companyId, stores, storeId } = useStore();
   const [person, setPerson] = useState<CostsPerson | null>(null);
   return (
     <section className="space-y-3 rounded-xl border bg-card p-4">
@@ -187,6 +187,8 @@ function EmployeesSection({ data }: { data: StoreResult }) {
         companyId={companyId}
         person={person}
         initialMonth={data.month}
+        stores={stores}
+        defaultStoreId={storeId}
         onClose={() => setPerson(null)}
       />
     </section>

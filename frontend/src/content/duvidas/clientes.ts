@@ -119,7 +119,7 @@ export const clientes: Article[] = [
       "Se em dinheiro você digitar no Valor a abater mais do que o cliente deve, o sistema quita a dívida inteira e mostra o resto como troco.",
       "No modo Automático o sistema abate primeiro a dívida desta loja e depois as outras, da mais antiga para a mais nova.",
       "Se o cliente deve em mais de uma loja e você quer escolher, use Escolher por loja e divida o valor. A soma tem que fechar com o valor a abater.",
-      "Clique em Receber pagamento.",
+      "Clique em Receber pagamento. Na tela seguinte, veja o troco e use Imprimir ou WhatsApp para dar o recibo; depois, Concluir. A segunda via fica em Pagamentos recebidos, no botão Comprovante.",
     ],
     problems: [
       {
@@ -139,7 +139,12 @@ export const clientes: Article[] = [
         fix: "Com a assinatura vencida não dá para receber pagamento de fiado até regularizar.",
       },
     ],
-    related: ["clientes-pagar-outra-loja", "caixa-abrir", "assinatura-somente-leitura"],
+    related: [
+      "vendas-comprovante",
+      "clientes-pagar-outra-loja",
+      "caixa-abrir",
+      "assinatura-somente-leitura",
+    ],
     keywords: ["receber", "pagamento", "baixa", "quitar", "fiado"],
   },
   {

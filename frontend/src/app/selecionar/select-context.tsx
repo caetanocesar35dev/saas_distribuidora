@@ -73,7 +73,7 @@ export function SelectContext() {
               {me.data?.platformRole && (
                 <p className="mt-3 text-sm">
                   Você é da equipe da plataforma:{" "}
-                  <Link href="/plataforma/organizacoes" className="text-primary hover:underline">
+                  <Link href="/plataforma/painel" className="text-primary hover:underline">
                     abrir a área da plataforma
                   </Link>
                 </p>

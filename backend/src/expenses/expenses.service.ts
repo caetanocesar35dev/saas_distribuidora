@@ -15,6 +15,7 @@ import { PrismaTx } from '../prisma/prisma.extension';
 import {
   CreateBillDto,
   CreateEmployeeCostDto,
+  SaveFixedCostsDto,
   SetExpenseValueDto,
 } from './dto/expenses.dto';
 import {
@@ -193,37 +194,121 @@ export class ExpensesService {
     dto: SetExpenseValueDto,
   ) {
     const id = await this.prisma.$transaction(async (tx) => {
-      // Dois lançamentos ao mesmo tempo não criam a mesma despesa duas vezes.
-      const owner = key.employeeId ?? key.storeId;
-      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'expenses:' + owner}))`;
-      const same = await this.sameName(tx, key.companyId, key, key.name);
-      if (same) {
-        const expense = await this.load(tx, key.companyId, same.id);
-        const line = lineOf(
-          { ...expense, values: expense.values.map(toValueRow) },
-          dto.month,
-        );
-        if (line && !line.ended)
-          throw new ConflictException(
-            key.kind === 'SALARY'
-              ? 'Este funcionário já tem salário neste mês. Mude o valor dele.'
-              : `Já existe "${expense.name}" neste mês. Mude o valor dela em vez de lançar de novo.`,
-          );
-        await this.writeValue(tx, expense, dto);
-        return expense.id;
-      }
-      const created = await tx.expense.create({
-        data: key,
-        select: { id: true },
-      });
-      await this.writeValue(
-        tx,
-        await this.load(tx, key.companyId, created.id),
-        dto,
-      );
-      return created.id;
+      await this.lockOwner(tx, key.employeeId ?? key.storeId!);
+      return this.createOrResumeIn(tx, key, dto);
     });
     return { id, message: 'Despesa lançada.' };
+  }
+
+  /**
+   * Salário e custos fixos de um funcionário de uma vez (tela única, pedido do usuário, 2026-12-09):
+   * tudo do mês em diante, na mesma transação (ou grava tudo, ou nada).
+   */
+  async saveFixedCosts(
+    companyId: string,
+    employeeId: string,
+    dto: SaveFixedCostsDto,
+  ) {
+    await this.assertEmployee(companyId, employeeId);
+    await this.prisma.$transaction(async (tx) => {
+      await this.lockOwner(tx, employeeId);
+      const key = { companyId, storeId: null, employeeId };
+      const own = async (id: string) => {
+        const expense = await this.load(tx, companyId, id);
+        if (expense.employeeId !== employeeId || expense.kind === 'BILL')
+          throw new NotFoundException('Despesa não encontrada.');
+        return expense;
+      };
+
+      if (dto.salary !== undefined) {
+        const current = await this.sameName(
+          tx,
+          companyId,
+          { ...key, kind: 'SALARY' },
+          SALARY_NAME,
+        );
+        const amount = dto.salary ?? 0;
+        if (current)
+          await this.writeValue(tx, await own(current.id), {
+            month: dto.month,
+            amount,
+          });
+        else if (amount > 0)
+          await this.createOrResumeIn(
+            tx,
+            { ...key, kind: 'SALARY', name: SALARY_NAME },
+            { month: dto.month, amount },
+          );
+      }
+      for (const cost of dto.costs) {
+        const value = {
+          month: dto.month,
+          amount: cost.amount,
+          percent: cost.percent,
+        };
+        if (cost.id) {
+          const expense = await own(cost.id);
+          if (expense.kind === 'SALARY')
+            throw new BadRequestException('O salário vai no campo Salário.');
+          await this.writeValue(tx, expense, value);
+        } else
+          await this.createOrResumeIn(
+            tx,
+            { ...key, kind: 'EMPLOYEE_COST', name: cost.name! },
+            value,
+          );
+      }
+      for (const id of new Set(dto.ended))
+        await this.writeValue(tx, await own(id), {
+          month: dto.month,
+          amount: 0,
+        });
+    });
+    return { message: 'Custos salvos.' };
+  }
+
+  /** Dois lançamentos ao mesmo tempo não criam a mesma despesa duas vezes. */
+  private async lockOwner(tx: PrismaTx, owner: string) {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'expenses:' + owner}))`;
+  }
+
+  private async createOrResumeIn(
+    tx: PrismaTx,
+    key: {
+      companyId: string;
+      kind: ExpenseKind;
+      name: string;
+      storeId: string | null;
+      employeeId: string | null;
+    },
+    dto: SetExpenseValueDto,
+  ): Promise<string> {
+    const same = await this.sameName(tx, key.companyId, key, key.name);
+    if (same) {
+      const expense = await this.load(tx, key.companyId, same.id);
+      const line = lineOf(
+        { ...expense, values: expense.values.map(toValueRow) },
+        dto.month,
+      );
+      if (line && !line.ended)
+        throw new ConflictException(
+          key.kind === 'SALARY'
+            ? 'Este funcionário já tem salário neste mês. Mude o valor dele.'
+            : `Já existe "${expense.name}" neste mês. Mude o valor dela em vez de lançar de novo.`,
+        );
+      await this.writeValue(tx, expense, dto);
+      return expense.id;
+    }
+    const created = await tx.expense.create({
+      data: key,
+      select: { id: true },
+    });
+    await this.writeValue(
+      tx,
+      await this.load(tx, key.companyId, created.id),
+      dto,
+    );
+    return created.id;
   }
 
   private async writeValue(

@@ -67,7 +67,7 @@ export function UserMenu() {
             </DropdownMenuItem>
           )}
           {me.data?.platformRole && (
-            <DropdownMenuItem render={<Link href="/plataforma/organizacoes" />}>
+            <DropdownMenuItem render={<Link href="/plataforma/painel" />}>
               <ShieldCheckIcon /> Área da plataforma
             </DropdownMenuItem>
           )}

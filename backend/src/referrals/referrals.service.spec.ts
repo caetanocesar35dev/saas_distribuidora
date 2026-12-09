@@ -99,6 +99,7 @@ describe('ReferralsService', () => {
       nomeFantasia: `Bebidas ${n}`,
       storeName: 'Matriz',
       acceptTerms: true,
+      discoverySource: 'GOOGLE' as const,
       phone: '81999990000',
       ...over,
     };

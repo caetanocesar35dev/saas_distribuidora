@@ -8,6 +8,7 @@ import { FormField } from "@/components/app/form";
 import { ActionButton } from "@/components/app/guards";
 import { LinkButton } from "@/components/app/link-button";
 import { CheckoutDialog, type CheckoutPayload } from "@/components/app/pos/checkout-dialog";
+import { ReceiptButtons } from "@/components/app/receipt-actions";
 import { ProductSearch } from "@/components/app/pos/product-search";
 import { Stepper } from "@/components/app/pos/stepper";
 import { Button } from "@/components/ui/button";
@@ -23,11 +24,13 @@ import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { errorMessage } from "@/lib/api/client";
 import { useCurrentCash } from "@/lib/api/hooks/cash";
+import { useAutoPrint } from "@/lib/api/hooks/receipt";
 import { useCreateLateSale, useCreateSale } from "@/lib/api/hooks/sales";
 import type { CreateSaleBody, Sale, StoreProduct } from "@/lib/api/types";
 import {
   capitalize,
   formatDateTime,
+  roundMoney,
   formatInt,
   fromDatetimeLocal,
   PAYMENT_METHOD_LABEL,
@@ -37,6 +40,7 @@ import {
   toDatetimeLocal,
 } from "@/lib/format";
 import { lateSaleDateError } from "@/lib/late-sale";
+import { saleReceipt, type ReceiptStore } from "@/lib/receipt";
 import { useAccess, useStore } from "@/lib/session/context";
 import { cartBottles, cartReducer, cartSubtotal, lineTotal, lineUnits, packSizeOf } from "./cart";
 
@@ -53,16 +57,29 @@ function CashAutoOpenNote() {
   );
 }
 
+/** Venda concluída, com o dinheiro entregue pelo cliente (só para o troco do comprovante). */
+interface DoneSale {
+  sale: Sale;
+  received?: number;
+}
+
 function SaleDoneDialog({
   sale,
+  received,
   late,
   onClose,
-}: {
-  sale: Sale;
+}: DoneSale & {
   late: boolean;
   onClose: () => void;
 }) {
   const { storeId } = useStore();
+  const build = (store: ReceiptStore) => saleReceipt(sale, store, { received });
+  // Venda antiga foi feita em outro dia: não imprime sozinha.
+  useAutoPrint(late ? null : sale.id, build);
+  const change =
+    sale.paymentMethod === "MONEY" && received !== undefined
+      ? roundMoney(received - sale.total)
+      : 0;
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent>
@@ -82,6 +99,12 @@ function SaleDoneDialog({
         <p className="text-center text-3xl font-semibold tabular-nums">
           <Money value={sale.total} />
         </p>
+        {change > 0 && (
+          <p className="text-center text-sm">
+            Troco: <Money value={change} className="font-semibold" />
+          </p>
+        )}
+        <ReceiptButtons build={build} phone={sale.customer?.phone} />
         {sale.bottleMovements.length > 0 && (
           <ul className="space-y-1 rounded-lg bg-muted/50 p-3 text-sm">
             {sale.bottleMovements.map((m) => (
@@ -123,7 +146,7 @@ export function PosView({ late = false }: { late?: boolean }) {
   const [cart, dispatch] = useReducer(cartReducer, []);
   const [checkout, setCheckout] = useState(false);
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
-  const [done, setDone] = useState<Sale | null>(null);
+  const [done, setDone] = useState<DoneSale | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
 
   const subtotal = cartSubtotal(cart);
@@ -191,7 +214,7 @@ export function PosView({ late = false }: { late?: boolean }) {
       onSuccess: (sale: Sale) => {
         setCheckout(false);
         dispatch({ type: "clear" });
-        setDone(sale);
+        setDone({ sale, received: payload.received });
       },
       // Estoque insuficiente, caixa fechado... a mensagem do backend aparece e o carrinho fica.
       onError: (error: Error) => setCheckoutError(errorMessage(error)),
@@ -384,7 +407,8 @@ export function PosView({ late = false }: { late?: boolean }) {
       )}
       {done && (
         <SaleDoneDialog
-          sale={done}
+          sale={done.sale}
+          received={done.received}
           late={late}
           onClose={() => {
             setDone(null);

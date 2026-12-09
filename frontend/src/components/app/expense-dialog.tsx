@@ -22,10 +22,16 @@ import {
   parsePercent,
   suggestedPercent,
 } from "@/lib/expenses";
+import { ONE_OFF_SUGGESTIONS } from "@/lib/fixed-costs";
 import { formatMonth, formatMonthShort } from "@/lib/months";
 
 /** O que está sendo lançado: uma despesa nova ou o valor de uma que já existe. */
-export type ExpenseTarget = { kind: ExpenseKind; line?: ExpenseLine };
+export type ExpenseTarget = {
+  kind: ExpenseKind;
+  line?: ExpenseLine;
+  /** Pagamento só deste mês (13º pago, bônus): não repete nos outros meses. */
+  oneOff?: boolean;
+};
 
 export interface ExpenseSubmit extends ExpenseValueBody {
   name: string;
@@ -89,6 +95,7 @@ function ExpenseForm({
   onSubmit: (body: ExpenseSubmit) => void;
 }) {
   const { kind, line } = target;
+  const oneOff = target.oneOff ?? line?.oneOff ?? false;
   const [name, setName] = useState(line?.name ?? (kind === "SALARY" ? "Salário" : ""));
   const [unit, setUnit] = useState<Unit>(line?.percent ? "percent" : "money");
   const [amount, setAmount] = useState<number | undefined>(
@@ -97,12 +104,13 @@ function ExpenseForm({
   const [percentText, setPercentText] = useState(
     line?.percent ? formatPercent(line.percent).replace("%", "") : "",
   );
-  const [scope, setScope] = useState<Scope>("from");
+  const [scope, setScope] = useState<Scope>(oneOff ? "only" : "from");
 
   const percent = parsePercent(percentText);
   const valid =
     name.trim() !== "" && (unit === "money" ? amount !== undefined : percent !== undefined);
   const canUsePercent = kind === "EMPLOYEE_COST";
+  const title = oneOff ? "Lançar pagamento deste mês" : TITLE[kind];
 
   return (
     <form
@@ -119,11 +127,13 @@ function ExpenseForm({
       }}
     >
       <DialogHeader>
-        <DialogTitle>{line ? `Mudar o valor: ${line.name}` : TITLE[kind]}</DialogTitle>
+        <DialogTitle>{line ? `Mudar o valor: ${line.name}` : title}</DialogTitle>
         <DialogDescription>
-          {line
-            ? `Valor a partir de ${formatMonth(month)}. Os meses anteriores não mudam.`
-            : `A partir de ${formatMonth(month)}. Para outro mês, feche e escolha o mês no topo.`}
+          {oneOff
+            ? `Conta só em ${formatMonth(month)}: não repete nos outros meses.`
+            : line
+              ? `Valor a partir de ${formatMonth(month)}. Os meses anteriores não mudam.`
+              : `A partir de ${formatMonth(month)}. Para outro mês, feche e escolha o mês no topo.`}
         </DialogDescription>
       </DialogHeader>
 
@@ -133,15 +143,20 @@ function ExpenseForm({
             id="expense-name"
             autoFocus
             maxLength={60}
-            placeholder={kind === "BILL" ? "Ex.: Aluguel" : "Ex.: FGTS"}
+            placeholder={kind === "BILL" ? "Ex.: Aluguel" : oneOff ? "Ex.: Bônus" : "Ex.: FGTS"}
             suggestions={
-              kind === "BILL" ? BILL_SUGGESTIONS : EMPLOYEE_COST_SUGGESTIONS.map((s) => s.name)
+              kind === "BILL"
+                ? BILL_SUGGESTIONS
+                : oneOff
+                  ? ONE_OFF_SUGGESTIONS
+                  : EMPLOYEE_COST_SUGGESTIONS.map((s) => s.name)
             }
             value={name}
             onChange={(e) => {
               setName(e.target.value);
               // Encargo conhecido: já sugere a porcentagem (o dono confere).
-              const suggested = canUsePercent ? suggestedPercent(e.target.value) : undefined;
+              const suggested =
+                canUsePercent && !oneOff ? suggestedPercent(e.target.value) : undefined;
               if (suggested !== undefined && amount === undefined && percentText === "") {
                 setUnit("percent");
                 setPercentText(formatPercent(suggested).replace("%", ""));
@@ -166,7 +181,7 @@ function ExpenseForm({
       )}
 
       {unit === "money" ? (
-        <FormField label="Valor por mês" htmlFor="expense-amount">
+        <FormField label={oneOff ? "Valor" : "Valor por mês"} htmlFor="expense-amount">
           <MoneyInput
             id="expense-amount"
             autoFocus={!!line || kind === "SALARY"}
@@ -199,27 +214,29 @@ function ExpenseForm({
         </FormField>
       )}
 
-      <FormField
-        label="Vale para"
-        htmlFor="expense-scope"
-        hint={
-          scope === "from"
-            ? line?.nextChange
-              ? `Vale até ${formatMonthShort(line.nextChange)}, que já tem outro valor.`
-              : "Repete nos próximos meses até você mudar."
-            : "Os outros meses não mudam."
-        }
-      >
-        <SelectField<Scope>
-          id="expense-scope"
-          value={scope}
-          onChange={setScope}
-          options={[
-            { value: "from", label: `De ${formatMonth(month)} em diante` },
-            { value: "only", label: `Só em ${formatMonth(month)}` },
-          ]}
-        />
-      </FormField>
+      {!oneOff && (
+        <FormField
+          label="Vale para"
+          htmlFor="expense-scope"
+          hint={
+            scope === "from"
+              ? line?.nextChange
+                ? `Vale até ${formatMonthShort(line.nextChange)}, que já tem outro valor.`
+                : "Repete nos próximos meses até você mudar."
+              : "Os outros meses não mudam."
+          }
+        >
+          <SelectField<Scope>
+            id="expense-scope"
+            value={scope}
+            onChange={setScope}
+            options={[
+              { value: "from", label: `De ${formatMonth(month)} em diante` },
+              { value: "only", label: `Só em ${formatMonth(month)}` },
+            ]}
+          />
+        </FormField>
+      )}
 
       <DialogFooter>
         <Button type="button" variant="outline" onClick={onClose}>

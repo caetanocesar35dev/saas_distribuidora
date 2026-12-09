@@ -5,6 +5,7 @@ process.env.DATABASE_URL = testDatabaseUrl();
 process.env.NODE_ENV = 'test';
 process.env.BCRYPT_ROUNDS = '4'; // senhas rápidas nos testes
 process.env.JWT_SECRET = process.env.JWT_SECRET || 'segredo-de-teste';
+process.env.PLATFORM_ADMIN_PIN = '482913'; // PIN dos testes (nunca o do .env)
 // Sem credenciais de e-mail os testes nunca enviam mensagem real.
 delete process.env.EMAIL_USER;
 delete process.env.EMAIL_PASS;

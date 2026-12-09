@@ -109,7 +109,7 @@ const FAQ = [
   {
     question: "O sistema emite nota fiscal?",
     answer:
-      "Ainda não. Ele cuida de vendas, caixa, estoque, fiado e vasilhames, mas não emite NFC-e nem NF-e. Se a sua loja precisa emitir pelo sistema, fale com a gente antes de decidir.",
+      "Ainda não. Ele cuida de vendas, caixa, estoque, fiado e vasilhames e imprime o comprovante da venda (não fiscal) na impressora de cupom ou manda pelo WhatsApp, mas não emite NFC-e nem NF-e. Se a sua loja precisa emitir pelo sistema, fale com a gente antes de decidir.",
   },
   {
     question: "Funciona sem internet?",

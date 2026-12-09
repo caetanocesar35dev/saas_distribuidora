@@ -97,6 +97,7 @@ export async function signupByApi(name: string, referralCode?: string) {
       nomeFantasia: name,
       storeName: "Matriz",
       acceptTerms: true,
+      discoverySource: "GOOGLE",
       phone: "81999990000",
       referralCode,
     },

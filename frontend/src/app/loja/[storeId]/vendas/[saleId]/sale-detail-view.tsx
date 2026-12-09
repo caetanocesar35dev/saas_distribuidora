@@ -2,12 +2,14 @@
 
 import { ArrowLeftIcon, BanIcon } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/app/confirm-dialog";
 import { Money, PageHeader, QueryBoundary, StatCard } from "@/components/app/common";
 import { ActionButton, RequireRole } from "@/components/app/guards";
 import { HistoryButton } from "@/components/app/history-dialog";
+import { ReceiptButton } from "@/components/app/receipt-actions";
 import { Badge } from "@/components/ui/badge";
 import {
   Table,
@@ -18,6 +20,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { useAutoPrint } from "@/lib/api/hooks/receipt";
 import { useCancelSale, useSale } from "@/lib/api/hooks/sales";
 import type { Sale } from "@/lib/api/types";
 import {
@@ -33,6 +36,7 @@ import {
   SALE_STATUS_LABEL,
 } from "@/lib/format";
 import { itemTotal } from "@/lib/pack-pricing";
+import { saleReceipt, type ReceiptStore } from "@/lib/receipt";
 import { channelLabel } from "@/lib/sale-channels";
 import { useStore } from "@/lib/session/context";
 
@@ -201,11 +205,24 @@ function SaleBody({ sale }: { sale: Sale }) {
   );
 }
 
-export function SaleDetailView({ saleId }: { saleId: string }) {
+export function SaleDetailView({
+  saleId,
+  justSold = false,
+}: {
+  saleId: string;
+  /** Acabou de ser vendida (comanda fechada): imprime sozinha, se o computador estiver configurado. */
+  justSold?: boolean;
+}) {
+  const router = useRouter();
   const { storeId } = useStore();
   const sale = useSale(storeId, saleId);
   const cancel = useCancelSale(storeId);
   const [confirming, setConfirming] = useState(false);
+  const build = (store: ReceiptStore) => saleReceipt(sale.data as Sale, store);
+  useAutoPrint(justSold && sale.data ? saleId : null, build, () => {
+    // Sem o aviso no endereço, recarregar a página não imprime de novo.
+    router.replace(`/loja/${storeId}/vendas/${saleId}`);
+  });
 
   return (
     <div>
@@ -220,6 +237,9 @@ export function SaleDetailView({ saleId }: { saleId: string }) {
         help="vendas-cancelar"
         actions={
           <>
+            {sale.data && (
+              <ReceiptButton build={build} phone={sale.data.customer?.phone} />
+            )}
             <HistoryButton
               target={{ scope: "store", scopeId: storeId, entity: "sales", id: saleId }}
               title="Histórico de alterações desta venda"

@@ -5,6 +5,7 @@ import {
   BanknoteIcon,
   BoxesIcon,
   BuildingIcon,
+  ChartColumnIcon,
   ChevronsUpDownIcon,
   CircleHelpIcon,
   ClipboardListIcon,
@@ -20,6 +21,7 @@ import {
   PackageIcon,
   ReceiptIcon,
   SettingsIcon,
+  ShieldCheckIcon,
   ShoppingBagIcon,
   ShoppingCartIcon,
   StoreIcon,
@@ -243,12 +245,13 @@ export function StoreShell({ children }: { children: React.ReactNode }) {
       ? [{ href: `${base}/lancar-venda-antiga`, label: "Lançar venda antiga", icon: HistoryIcon }]
       : []),
     { href: `${base}/clientes`, label: "Clientes e fiado", icon: UsersIcon },
-    // O dono vê as despesas e o lucro final; o gerente, só as diárias (decisão do usuário, 2026-12-02).
+    // O dono vê as despesas e o lucro final; o gerente, só as diárias e os vales (decisões do usuário,
+    // 2026-12-02 e 2026-12-09).
     ...(manager
       ? [
           {
             href: `${base}/despesas`,
-            label: store.isCompanyOwner ? "Despesas" : "Diárias",
+            label: store.isCompanyOwner ? "Despesas" : "Diárias e vales",
             icon: BanknoteIcon,
           },
         ]
@@ -341,6 +344,7 @@ export function PlatformShell({ children }: { children: React.ReactNode }) {
     {
       title: "Plataforma",
       items: [
+        { href: "/plataforma/painel", label: "Painel", icon: ChartColumnIcon },
         { href: "/plataforma/organizacoes", label: "Organizações", icon: BuildingIcon },
         { href: "/plataforma/planos", label: "Planos", icon: BadgeDollarSignIcon },
         { href: "/plataforma/compras", label: "Compras", icon: ShoppingBagIcon },
@@ -348,6 +352,7 @@ export function PlatformShell({ children }: { children: React.ReactNode }) {
         { href: "/plataforma/representantes", label: "Representantes", icon: HandshakeIcon },
         { href: "/plataforma/comissoes", label: "Comissões", icon: CoinsIcon },
         { href: "/plataforma/usuarios", label: "Usuários", icon: UsersIcon },
+        { href: "/plataforma/administradores", label: "Administradores", icon: ShieldCheckIcon },
         { href: "/plataforma/notificacoes", label: "Notificações", icon: MegaphoneIcon },
       ],
     },

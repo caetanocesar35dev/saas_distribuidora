@@ -91,6 +91,7 @@ describe("Central de Dúvidas", () => {
       "vendas-fiado",
       "vendas-vasilhame",
       "vendas-historico",
+      "vendas-comprovante",
       "vendas-cancelar",
       "comandas-abrir",
       "comandas-itens",

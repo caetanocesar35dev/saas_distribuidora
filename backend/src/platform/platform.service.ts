@@ -223,6 +223,8 @@ export class PlatformService {
         plan: { select: PLAN_SELECT },
         owner: { select: { id: true, name: true, email: true } },
         referralCode: true,
+        discoverySource: true,
+        discoveryDetail: true,
         // Quem indicou esta organização e os descontos dela (programa de indicação).
         referredBy: {
           select: {
@@ -420,9 +422,14 @@ export class PlatformService {
       throw new ConflictException('Você não pode desativar o próprio usuário.');
     const user = await this.prisma.user.findFirst({
       where: { id },
-      select: { id: true },
+      select: { id: true, platformRole: true },
     });
     if (!user) throw new NotFoundException('Usuário não encontrado.');
+    // Senão, desativar seria um jeito de tirar um administrador sem o PIN e o código.
+    if (user.platformRole)
+      throw new ConflictException(
+        'Esta conta tem acesso à plataforma. Tire o acesso em Administradores antes de desativá-la.',
+      );
 
     await this.prisma.$transaction(async (tx) => {
       await tx.user.update({ where: { id }, data: { isActive } });

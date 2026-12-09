@@ -212,6 +212,74 @@ describe('Despesas, funcionários e diárias (e2e)', () => {
       .expect(200);
   });
 
+  it('vale: gerente lança e cancela; atendente não vê; o resumo da pessoa é só do dono', async () => {
+    const worker = await t.http
+      .post(store('/daily-workers'))
+      .set(manager)
+      .send({ name: 'Pedro' })
+      .expect(201);
+    const people = await t.http
+      .get(store('/advance-people'))
+      .set(manager)
+      .expect(200);
+    expect(people.body.some((p: { name: string }) => p.name === 'Pedro')).toBe(
+      true,
+    );
+    const advance = await t.http
+      .post(store('/advances'))
+      .set(manager)
+      .send({
+        employeeId: worker.body.id,
+        kind: 'ADVANCE',
+        day: `${month}-01`,
+        amount: 50,
+      })
+      .expect(201);
+    await t.http
+      .post(store('/advances'))
+      .set(manager)
+      .send({
+        employeeId: worker.body.id,
+        kind: 'CASH_RETURN',
+        day: `${month}-01`,
+        amount: 60,
+      })
+      .expect(409);
+    await t.http
+      .post(store('/advances'))
+      .set(manager)
+      .send({ employeeId: worker.body.id, kind: 'X', day: 'ontem', amount: 0 })
+      .expect(400);
+    await t.http.get(store('/advances')).set(attendant).expect(403);
+    await t.http.get(store('/advance-people')).set(attendant).expect(403);
+    await t.http
+      .get(store(`/audit/employee-advances/${advance.body.id}`))
+      .set(manager)
+      .expect(200);
+    await t.http
+      .get(company(`/employees/${worker.body.id}/advances`))
+      .set(manager)
+      .expect(403);
+    const summary = await t.http
+      .get(company(`/employees/${worker.body.id}/advances`))
+      .set(owner)
+      .expect(200);
+    expect(summary.body.balance).toBe(50);
+    await t.http
+      .delete(store(`/advances/${advance.body.id}`))
+      .set(manager)
+      .expect(200);
+    await t.http
+      .post(store(`/advances/${advance.body.id}/restore`))
+      .set(manager)
+      .expect(200);
+    // de outra loja não enxerga
+    await t.http
+      .delete(store(`/advances/${advance.body.id}`, w.storeB.id))
+      .set(general)
+      .expect(404);
+  });
+
   it('valida o corpo: mês, valor e porcentagem', async () => {
     const bills = company(`/stores/${w.storeA.id}/bills`);
     for (const body of [

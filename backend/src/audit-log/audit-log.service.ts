@@ -62,6 +62,11 @@ export const AUDITABLE: Record<string, EntityConfig> = {
     'bottleMovementHistory',
   ),
   'daily-payments': simple('store', 'dailyPayment', 'dailyPaymentHistory'),
+  'employee-advances': simple(
+    'store',
+    'employeeAdvance',
+    'employeeAdvanceHistory',
+  ),
   // escopo empresa
   products: simple('company', 'product', 'productHistory'),
   customers: simple('company', 'customer', 'customerHistory'),

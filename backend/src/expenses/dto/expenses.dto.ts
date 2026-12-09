@@ -1,7 +1,9 @@
 import { OmitType, PartialType, PickType } from '@nestjs/swagger';
-import { EmployeePayType } from '@prisma/client';
-import { Transform } from 'class-transformer';
+import { EmployeeAdvanceKind, EmployeePayType } from '@prisma/client';
+import { Transform, Type } from 'class-transformer';
 import {
+  ArrayMaxSize,
+  IsArray,
   IsBoolean,
   IsEnum,
   IsIn,
@@ -15,6 +17,7 @@ import {
   MaxLength,
   Min,
   ValidateIf,
+  ValidateNested,
 } from 'class-validator';
 import {
   DAY_MESSAGE,
@@ -154,6 +157,99 @@ export class CreateEmployeeCostDto extends SetExpenseValueDto {
   @IsNotEmpty({ message: 'Informe o nome do custo.' })
   @MaxLength(60)
   name?: string;
+}
+
+/** Um custo fixo da tela única: com `id`, muda o valor de um que já existe; sem, cria pelo nome. */
+export class FixedCostItemDto {
+  @IsOptional()
+  @IsUUID('all', { message: 'Custo inválido.' })
+  id?: string;
+
+  /** Só no custo novo (o que já existe não muda de nome aqui). */
+  @ValidateIf((dto: FixedCostItemDto) => !dto.id)
+  @Transform(trim)
+  @IsString()
+  @IsNotEmpty({ message: 'Informe o nome do custo.' })
+  @MaxLength(60)
+  name?: string;
+
+  @ValidateIf((dto: FixedCostItemDto) => (dto.percent ?? null) === null)
+  @IsNumber(MONEY, { message: 'Informe o valor do custo.' })
+  @Min(0.01, { message: 'O valor do custo deve ser maior que zero.' })
+  @Max(100_000_000)
+  amount?: number;
+
+  @IsOptional()
+  @IsNumber(MONEY)
+  @Min(0.01, { message: 'A porcentagem deve ser maior que zero.' })
+  @Max(1000)
+  percent?: number;
+}
+
+/**
+ * Salário e custos fixos de um funcionário, de uma vez (pedido do usuário, 2026-12-09): tudo vale do
+ * mês em diante e grava junto. Manda só o que mudou.
+ */
+export class SaveFixedCostsDto {
+  @Matches(MONTH_REGEX, { message: MONTH_MESSAGE })
+  month: string;
+
+  /** Ausente = não mexe; null = o salário acaba neste mês. */
+  @IsOptional()
+  @ValidateIf((_, value) => value !== null)
+  @IsNumber(MONEY, { message: 'Informe o salário.' })
+  @Min(0.01, { message: 'O salário deve ser maior que zero.' })
+  @Max(100_000_000)
+  salary?: number | null;
+
+  @IsArray()
+  @ArrayMaxSize(40)
+  @ValidateNested({ each: true })
+  @Type(() => FixedCostItemDto)
+  costs: FixedCostItemDto[];
+
+  /** Custos que deixam de contar do mês em diante. */
+  @IsArray()
+  @ArrayMaxSize(40)
+  @IsUUID('all', { each: true, message: 'Custo inválido.' })
+  ended: string[];
+}
+
+// ---- Vales e empréstimos ---------------------------------------------------------------------
+
+/** Vale, empréstimo, desconto no salário ou devolução (pedido do usuário, 2026-12-09). */
+export class CreateEmployeeAdvanceDto {
+  /** Funcionário já cadastrado; sem ele, `membershipId` (quem tem acesso e nada anotado ainda). */
+  @ValidateIf((dto: CreateEmployeeAdvanceDto) => !dto.membershipId)
+  @IsUUID('all', { message: 'Escolha o funcionário.' })
+  employeeId?: string;
+
+  @ValidateIf((dto: CreateEmployeeAdvanceDto) => !dto.employeeId)
+  @IsUUID('all', { message: 'Escolha o funcionário.' })
+  membershipId?: string;
+
+  @IsEnum(EmployeeAdvanceKind, { message: 'Escolha o tipo.' })
+  kind: EmployeeAdvanceKind;
+
+  @Matches(DAY_REGEX, { message: DAY_MESSAGE })
+  day: string;
+
+  @IsNumber(MONEY, { message: 'Informe o valor.' })
+  @Min(0.01, { message: 'O valor deve ser maior que zero.' })
+  @Max(1_000_000)
+  amount: number;
+
+  @IsOptional()
+  @Transform(trimOrNull)
+  @ValidateIf((_, value) => value !== null)
+  @IsString()
+  @MaxLength(200)
+  note?: string | null;
+
+  /** O dinheiro passou pela gaveta: o vale sai do caixa e a devolução entra. */
+  @IsOptional()
+  @IsBoolean()
+  cash?: boolean;
 }
 
 export class RenameExpenseDto {

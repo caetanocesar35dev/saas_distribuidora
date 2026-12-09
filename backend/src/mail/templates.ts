@@ -314,6 +314,108 @@ export function pixKeyChangedEmail(
   });
 }
 
+/**
+ * Código para confirmar uma mudança nos administradores da plataforma. O código não vai no assunto
+ * nem no resumo (aparecem na tela bloqueada do celular).
+ */
+export function adminCodeEmail(
+  name: string,
+  code: string,
+  description: string,
+  url: string,
+): EmailContent {
+  return render({
+    subject: `Código de confirmação - ${APP_NAME}`,
+    preheader: 'Confirme a mudança nos administradores da plataforma.',
+    title: 'Confirme a mudança nos administradores',
+    name,
+    paragraphs: [
+      `Você pediu para ${description}.`,
+      `Código de confirmação: ${code}`,
+      'O código vale por 10 minutos, serve uma vez e só para esta mudança.',
+    ],
+    button: { label: 'Não fui eu: redefinir a senha', url },
+    note: 'Não passe este código para ninguém. Se você não pediu, alguém entrou na sua conta e sabe o PIN: redefina a senha agora e troque o PIN no servidor.',
+    reason:
+      'Você recebeu este e-mail porque é administrador da plataforma e uma mudança precisa da sua confirmação.',
+  });
+}
+
+/** Acesso à plataforma: link para criar a senha ou, se a pessoa já usa o sistema, o login. */
+export function adminInviteEmail(
+  name: string,
+  roleName: string,
+  url: string,
+  hasAccount = false,
+): EmailContent {
+  const intro = `Você agora tem acesso à área da plataforma do ${APP_NAME} como ${roleName}.`;
+  return render({
+    subject: `Seu acesso à plataforma - ${APP_NAME}`,
+    preheader: hasAccount
+      ? 'Entre com o seu e-mail e a senha de sempre.'
+      : 'Crie a sua senha para entrar.',
+    title: 'Acesso à plataforma liberado',
+    name,
+    paragraphs: hasAccount
+      ? [
+          intro,
+          'Você já tem conta: entre com o seu e-mail e a senha de sempre e abra "Área da plataforma" no menu do seu usuário.',
+        ]
+      : [intro, 'Para entrar, crie a sua senha pelo botão abaixo.'],
+    button: {
+      label: hasAccount ? 'Entrar no sistema' : 'Criar minha senha e acessar',
+      url,
+    },
+    note: hasAccount
+      ? 'Esqueceu a senha? Na tela de entrada, clique em "Esqueci a senha".'
+      : 'O link vale por 7 dias. Se ele vencer, use "Esqueci a senha" na tela de entrada.',
+    reason:
+      'Você recebeu este e-mail porque um administrador deu a você acesso à plataforma.',
+  });
+}
+
+/** Aviso de segurança: alguém ganhou, trocou de papel ou perdeu o acesso à plataforma. */
+export function adminChangedEmail(
+  name: string,
+  text: string,
+  changedBy: string,
+  url: string,
+): EmailContent {
+  return render({
+    subject: `Mudança nos administradores - ${APP_NAME}`,
+    preheader: text,
+    title: 'Mudança nos administradores da plataforma',
+    name,
+    paragraphs: [text, `Quem fez a mudança: ${changedBy}.`],
+    button: { label: 'Ver os administradores', url },
+    note: 'Se você não reconhece esta mudança, entre em contato com os outros administradores agora e troque o PIN no servidor.',
+    reason:
+      'Você recebeu este e-mail porque tem (ou tinha) acesso à plataforma. É um aviso de segurança.',
+  });
+}
+
+/** Aviso de segurança: 5 PINs errados seguidos ao mexer nos administradores. */
+export function adminPinLockedEmail(
+  name: string,
+  who: string,
+  url: string,
+): EmailContent {
+  return render({
+    subject: `PIN errado muitas vezes - ${APP_NAME}`,
+    preheader: 'Alguém tentou mexer nos administradores com o PIN errado.',
+    title: 'PIN errado muitas vezes',
+    name,
+    paragraphs: [
+      `A conta de ${who} errou o PIN 5 vezes ao tentar mexer nos administradores da plataforma. Novas tentativas dela ficam travadas por 15 minutos.`,
+      'Se foi você, não precisa fazer nada.',
+    ],
+    button: { label: 'Ver os administradores', url },
+    note: 'Se ninguém reconhece, a senha dessa conta pode ter vazado: redefina a senha dela e avise os outros administradores.',
+    reason:
+      'Você recebeu este e-mail porque é administrador da plataforma. É um aviso de segurança.',
+  });
+}
+
 export function subscriptionReminderEmail(
   name: string,
   subject: string,

@@ -19,6 +19,7 @@ import {
   ServiceTestContext,
 } from '../../test/helpers/service-module';
 import { DailyPaymentsService } from './daily-payments.service';
+import { EmployeeAdvancesService } from './employee-advances.service';
 import { EmployeesService } from './employees.service';
 import { ExpensesService } from './expenses.service';
 import { ResultsService } from './results.service';
@@ -35,6 +36,7 @@ describe('Funcionários, despesas e resultado do mês', () => {
   let expenses: ExpensesService;
   let results: ResultsService;
   let payments: DailyPaymentsService;
+  let advances: EmployeeAdvancesService;
   let memberships: MembershipsService;
   let stores: StoresService;
   let cash: CashRegisterService;
@@ -46,6 +48,7 @@ describe('Funcionários, despesas e resultado do mês', () => {
       ExpensesService,
       ResultsService,
       DailyPaymentsService,
+      EmployeeAdvancesService,
       DashboardService,
       MembershipsService,
       StoresService,
@@ -57,6 +60,7 @@ describe('Funcionários, despesas e resultado do mês', () => {
     expenses = ctx.module.get(ExpensesService);
     results = ctx.module.get(ResultsService);
     payments = ctx.module.get(DailyPaymentsService);
+    advances = ctx.module.get(EmployeeAdvancesService);
     memberships = ctx.module.get(MembershipsService);
     stores = ctx.module.get(StoresService);
     cash = ctx.module.get(CashRegisterService);
@@ -296,6 +300,85 @@ describe('Funcionários, despesas e resultado do mês', () => {
       );
       expect((await storeResult(w.storeA.id, NEXT)).expenses.employees).toBe(
         2360,
+      );
+    });
+
+    it('tela única: salva salário e custos fixos juntos, muda, encerra, e é tudo ou nada', async () => {
+      const { id } = await cleaner();
+      const save = (dto: object, month = NOW) =>
+        as(() =>
+          expenses.saveFixedCosts(w.company.id, id, {
+            month,
+            costs: [],
+            ended: [],
+            ...dto,
+          }),
+        );
+      await save({
+        salary: 1500,
+        costs: [
+          { name: 'FGTS', percent: 8 },
+          { name: 'Vale-transporte', amount: 200 },
+        ],
+      });
+      const costs = (await storeResult()).employeeCosts[0];
+      expect(costs.total).toBe(1820);
+      expect(costs.lines.every((l) => !l.oneOff)).toBe(true);
+
+      // no mês seguinte: aumenta o salário, muda o VT e tira o FGTS, numa chamada só
+      const fgts = costs.lines.find((l) => l.name === 'FGTS')!;
+      const vt = costs.lines.find((l) => l.name === 'Vale-transporte')!;
+      await save(
+        { salary: 2000, costs: [{ id: vt.id, amount: 250 }], ended: [fgts.id] },
+        NEXT,
+      );
+      expect((await storeResult(w.storeA.id, NEXT)).expenses.employees).toBe(
+        2250,
+      );
+      // o mês atual não mudou
+      expect((await storeResult()).expenses.employees).toBe(1820);
+
+      // um erro no meio desfaz tudo: nome repetido de um custo que já vale
+      await expect(
+        save({ salary: 9999, costs: [{ name: 'vale-transporte', amount: 1 }] }),
+      ).rejects.toThrow(/Já existe/);
+      expect((await storeResult()).expenses.employees).toBe(1820);
+
+      // custo de outra pessoa não passa
+      const other = await cleaner({ name: 'João Entregador' });
+      await as(() =>
+        expenses.saveFixedCosts(w.company.id, other.id, {
+          month: NOW,
+          salary: 1000,
+          costs: [],
+          ended: [],
+        }),
+      );
+      const otherSalary = (await storeResult()).employeeCosts.find(
+        (c) => c.employeeId === other.id,
+      )!.lines[0];
+      await expect(
+        save({ costs: [{ id: otherSalary.id, amount: 5 }] }),
+      ).rejects.toBeInstanceOf(NotFoundException);
+    });
+
+    it('pagamento só deste mês aparece como avulso', async () => {
+      const { id } = await cleaner();
+      await salary(id, 1500);
+      await as(() =>
+        expenses.createEmployeeCost(w.company.id, id, {
+          kind: 'EMPLOYEE_COST',
+          name: '13º salário (pagamento)',
+          month: NOW,
+          amount: 1500,
+          onlyThisMonth: true,
+        }),
+      );
+      const lines = (await storeResult()).employeeCosts[0].lines;
+      expect(lines.find((l) => l.kind === 'SALARY')!.oneOff).toBe(false);
+      expect(lines.find((l) => l.name.startsWith('13º'))!.oneOff).toBe(true);
+      expect((await storeResult(w.storeA.id, NEXT)).expenses.employees).toBe(
+        1500,
       );
     });
 
@@ -672,6 +755,111 @@ describe('Funcionários, despesas e resultado do mês', () => {
       expect(
         await employees.listDailyWorkers(w.company.id, w.storeB.id),
       ).toHaveLength(0);
+    });
+  });
+
+  describe('vales e empréstimos', () => {
+    const launch = (extra: object, storeId = w.storeA.id) =>
+      as(() =>
+        advances.create(w.company.id, storeId, {
+          kind: 'ADVANCE',
+          day: TODAY,
+          amount: 100,
+          ...extra,
+        }),
+      );
+
+    it('o saldo é o que saiu menos o que voltou; não é despesa', async () => {
+      const { id } = await cleaner();
+      await launch({ employeeId: id, amount: 200 });
+      await launch({ employeeId: id, kind: 'LOAN', amount: 1000 });
+      await launch({ employeeId: id, kind: 'SALARY_DEDUCTION', amount: 250 });
+      const people = await advances.people(w.company.id, w.storeA.id);
+      expect(people.find((p) => p.employeeId === id)!.balance).toBe(950);
+      expect((await advances.forEmployee(w.company.id, id)).balance).toBe(950);
+      // não entra no resultado do mês
+      expect((await storeResult()).expenses.total).toBe(0);
+      // descontar mais do que deve é recusado
+      await expect(
+        launch({ employeeId: id, kind: 'CASH_RETURN', amount: 950.01 }),
+      ).rejects.toThrow(/passa do que a pessoa deve/);
+    });
+
+    it('vale da gaveta sai do caixa e devolução entra; cancelar desfaz, sem o nome da pessoa', async () => {
+      const { id } = await cleaner();
+      await ctx.factory.openCash(w.storeA.id, 300);
+      const balance = async () =>
+        (await cash.current(w.storeA.id))!.currentBalance;
+      const advance = await launch({ employeeId: id, amount: 100, cash: true });
+      expect(advance.cash).toBe(true);
+      expect(await balance()).toBe(200);
+      const back = await launch({
+        employeeId: id,
+        kind: 'CASH_RETURN',
+        amount: 40,
+        cash: true,
+      });
+      expect(await balance()).toBe(240);
+
+      // cancelar o vale com devolução lançada deixaria saldo negativo
+      await expect(
+        as(() => advances.remove(w.storeA.id, advance.id)),
+      ).rejects.toThrow(/Cancele antes/);
+      await as(() => advances.remove(w.storeA.id, back.id));
+      expect(await balance()).toBe(200);
+      await as(() => advances.remove(w.storeA.id, advance.id));
+      expect(await balance()).toBe(300);
+      expect(
+        (await advances.list(w.storeA.id, { deleted: true })).map((a) => a.id),
+      ).toEqual(expect.arrayContaining([advance.id, back.id]));
+
+      await as(() => advances.restore(w.storeA.id, advance.id));
+      expect(await balance()).toBe(200);
+      const movements = (await cash.current(w.storeA.id))!.movements;
+      expect(movements.every((m) => !m.description?.includes('Maria'))).toBe(
+        true,
+      );
+    });
+
+    it('desconto no salário não passa pelo caixa; dia no futuro é recusado', async () => {
+      const { id } = await cleaner();
+      await launch({ employeeId: id });
+      await expect(
+        launch({ employeeId: id, kind: 'SALARY_DEDUCTION', cash: true }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      await expect(
+        launch({ employeeId: id, day: `${addMonths(NOW, 2)}-01` }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+    });
+
+    it('quem tem acesso ganha o cadastro no 1º vale; só quem trabalha na loja', async () => {
+      const { membership } = await ctx.factory.member(w.company.id, [
+        { storeId: w.storeA.id, role: 'EMPLOYEE' },
+      ]);
+      const before = await advances.people(w.company.id, w.storeA.id);
+      expect(
+        before.find((p) => p.membershipId === membership.id),
+      ).toMatchObject({ employeeId: null, balance: 0 });
+      const advance = await launch({ membershipId: membership.id });
+      const after = await advances.people(w.company.id, w.storeA.id);
+      expect(after.find((p) => p.membershipId === membership.id)).toMatchObject(
+        { employeeId: advance.employeeId, balance: 100 },
+      );
+
+      // na loja B a pessoa não trabalha
+      await expect(
+        launch({ membershipId: membership.id }, w.storeB.id),
+      ).rejects.toBeInstanceOf(NotFoundException);
+      await expect(
+        launch({ employeeId: advance.employeeId }, w.storeB.id),
+      ).rejects.toBeInstanceOf(NotFoundException);
+      // a faxineira de uma loja só não aparece na outra
+      const { id } = await cleaner();
+      expect(
+        (await advances.people(w.company.id, w.storeB.id)).some(
+          (p) => p.employeeId === id,
+        ),
+      ).toBe(false);
     });
   });
 });

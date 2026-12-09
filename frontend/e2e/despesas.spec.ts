@@ -114,20 +114,37 @@ test.describe("despesas, funcionários e diárias", () => {
 
       await row.getByRole("button", { name: "Salário e custos" }).click();
       const costs = page.getByRole("dialog", { name: `Salário e custos de ${name}` });
-      await costs.getByRole("button", { name: "Lançar salário" }).click();
-      const salary = page.getByRole("dialog", { name: "Lançar salário" });
-      await salary.getByLabel("Valor por mês").fill("1000");
-      await salary.getByRole("button", { name: "Salvar" }).click();
-      await expect(costs).toContainText(`Pesa na loja ${storeName}.`);
-
-      await costs.getByRole("button", { name: "Adicionar custo" }).click();
-      const cost = page.getByRole("dialog", { name: "Adicionar custo" });
-      await cost.getByLabel("Nome").fill("FGTS");
+      // tela única: salário e custos fixos juntos, um Salvar só
+      await costs.getByLabel("Salário").fill("1000");
+      await costs.getByRole("button", { name: "FGTS" }).click();
       // a porcentagem conhecida já vem sugerida
-      await expect(cost.getByLabel("Porcentagem do salário")).toHaveValue("8");
-      await cost.getByRole("button", { name: "Salvar" }).click();
-      await expect(costs).toContainText("8% do salário");
-      await expect(costs).toContainText(/Total do mês: R\$\s1\.080,00/);
+      await expect(costs.getByLabel("Porcentagem de FGTS")).toHaveValue("8");
+      await costs.getByRole("button", { name: "Vale-transporte" }).click();
+      await costs.getByLabel("Valor de Vale-transporte", { exact: true }).fill("150");
+      await expect(costs).toContainText(/Fixo por mês: R\$\s1\.230,00/);
+      await costs.getByRole("button", { name: "Salvar custos fixos" }).click();
+      await expect(costs).toContainText(`Pesa na loja ${storeName}.`);
+      await expect(costs).toContainText(/Total do mês: R\$\s1\.230,00/);
+      await expect(costs.getByRole("button", { name: "Salvar custos fixos" })).toBeDisabled();
+
+      // pagamento só deste mês, à parte
+      await costs.getByRole("button", { name: "Lançar pagamento deste mês" }).click();
+      const oneOff = page.getByRole("dialog", { name: "Lançar pagamento deste mês" });
+      await oneOff.getByLabel("Nome").fill("Bônus");
+      await oneOff.getByLabel("Valor", { exact: true }).fill("100");
+      await oneOff.getByRole("button", { name: "Salvar" }).click();
+      await expect(costs.getByRole("listitem").filter({ hasText: "Bônus" })).toBeVisible();
+      await expect(costs).toContainText(/Total do mês: R\$\s1\.330,00/);
+      // o bônus não entra nos fixos
+      await expect(costs).toContainText(/Fixo por mês: R\$\s1\.230,00/);
+
+      // vale na mesma tela: não muda os custos, só o que a pessoa deve
+      await costs.getByRole("button", { name: "Lançar vale ou desconto" }).click();
+      const advance = page.getByRole("dialog", { name: "Lançar vale ou desconto" });
+      await advance.getByLabel("Valor", { exact: true }).fill("200");
+      await advance.getByRole("button", { name: "Lançar", exact: true }).click();
+      await expect(costs).toContainText(/Deve hoje: R\$\s200,00/);
+      await expect(costs).toContainText(/Total do mês: R\$\s1\.330,00/);
       await page.keyboard.press("Escape");
 
       // aparece no painel da empresa e na loja
@@ -167,8 +184,8 @@ test.describe("despesas, funcionários e diárias", () => {
         body: { type: "IN", amount: 100, description: "e2e diária" },
       });
       await expect(page.getByRole("link", { name: "Despesas", exact: true })).toHaveCount(0);
-      await page.getByRole("link", { name: "Diárias", exact: true }).click();
-      await expect(page.getByRole("heading", { name: "Diárias", level: 1 })).toBeVisible();
+      await page.getByRole("link", { name: "Diárias e vales", exact: true }).click();
+      await expect(page.getByRole("heading", { name: "Diárias e vales", level: 1 })).toBeVisible();
       await expect(page.getByText("Contas da loja")).toHaveCount(0);
       await expect(page.getByText("Lucro depois das despesas")).toHaveCount(0);
 
@@ -198,12 +215,49 @@ test.describe("despesas, funcionários e diárias", () => {
 
       await goToStore(page, storeId, "/despesas");
       await row.getByRole("button", { name: /Cancelar a diária de/ }).click();
-      await page.getByRole("alertdialog").getByRole("button", { name: "Cancelar a diária" }).click();
+      await page
+        .getByRole("alertdialog")
+        .getByRole("button", { name: "Cancelar a diária" })
+        .click();
       await expect(page.getByText("Diária cancelada.")).toBeVisible();
       await expect(row).toHaveCount(0);
       await page.getByText("Mostrar as canceladas").click();
       await expect(row.getByRole("button", { name: "Reativar" })).toBeVisible();
+
+      // vale da gaveta e, depois, o desconto no salário (pedido do usuário, 2026-12-09)
+      const advances = page.locator("section").filter({
+        has: page.getByRole("heading", { name: "Vales e empréstimos" }),
+      });
+      await advances.getByRole("button", { name: "Lançar vale ou desconto" }).click();
+      dialog = page.getByRole("dialog", { name: "Lançar vale ou desconto" });
+      await dialog.getByLabel("Quem").click();
+      await page.getByRole("option", { name: new RegExp(name) }).click();
+      await dialog.getByLabel("Valor", { exact: true }).fill("30");
+      await dialog.getByText("Saiu do dinheiro do caixa").click();
+      await dialog.getByRole("button", { name: "Lançar", exact: true }).click();
+      await expect(page.getByText("Vale lançado.")).toBeVisible();
+      const owing = advances.getByRole("listitem").filter({ hasText: name }).first();
+      await expect(owing).toContainText("30,00");
+
+      await owing.getByRole("button", { name: "Descontar ou devolver" }).click();
+      dialog = page.getByRole("dialog", { name: "Lançar vale ou desconto" });
+      await expect(dialog.getByLabel("O que foi")).toContainText("Descontado no salário");
+      await dialog.getByRole("button", { name: /Usar tudo o que deve/ }).click();
+      await dialog.getByRole("button", { name: "Lançar", exact: true }).click();
+      await expect(page.getByText("Desconto lançado.")).toBeVisible();
+      await expect(advances.getByRole("heading", { name: "Quem deve" })).toHaveCount(0);
+      await expect(advances).toContainText("− R$ 30,00");
     } finally {
+      const list = await backend<{ id: string; employeeName: string; kind: string }[]>(
+        "GET",
+        `/stores/${storeId}/advances`,
+        { token },
+      );
+      // o desconto antes do vale (cancelar o vale primeiro deixaria saldo negativo)
+      for (const a of list
+        .filter((x) => x.employeeName === name)
+        .sort((x) => (x.kind === "SALARY_DEDUCTION" ? -1 : 1)))
+        await backend("DELETE", `/stores/${storeId}/advances/${a.id}`, { token });
       const payments = await backend<Payment[]>("GET", `/stores/${storeId}/daily-payments`, {
         token,
       });
@@ -231,7 +285,7 @@ test.describe("despesas, funcionários e diárias", () => {
       { token: accessTokenOf("funcionario") },
     );
     const storeId = await openStore(page, stores[0].storeName);
-    await expect(page.getByRole("link", { name: "Diárias", exact: true })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "Diárias e vales", exact: true })).toHaveCount(0);
     await goToStore(page, storeId, "/despesas");
     await expect(page.getByText("Você não tem permissão para ver esta página")).toBeVisible();
     await context.close();

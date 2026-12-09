@@ -22,7 +22,7 @@ Se uma tela precisar de algo que a API não oferece, **pare e avise o usuário**
 contrato e não contorne no frontend.
 
 Para desenvolver com dados reais: subir o backend (`npm run dev` em `backend/`) e rodar
-`npm run db:seed` uma vez. Usuários do seed (senha `123456`): `dono@exemplo.com` (dono das
+`npm run db:seed:demo` uma vez. Usuários do seed (senha `123456`): `dono@exemplo.com` (dono das
 duas lojas), `gerente@exemplo.com` (gerente da Loja Centro), `funcionario@exemplo.com`
 (funcionário da Loja Norte) e `admin@plataforma.com` (plataforma).
 
@@ -582,6 +582,21 @@ automático e manual, e os saldos se atualizam.
      (`EmployeeCostsDialog`, também aberto pelas Despesas). Hooks em `lib/api/hooks/expenses.ts`; lógica
      pura em `lib/expenses.ts` e `lib/months.ts` (com testes); ponta a ponta em `e2e/despesas.spec.ts`.
      Artigos `gestao-despesas`, `gestao-salarios` e `gestao-diarias`.
+   - **Painel e administradores (2026-12-02):** `/plataforma/painel` (primeira tela da área; gráficos em
+     `painel/charts.tsx`, uma medida por gráfico ou duas na mesma unidade) e `/plataforma/administradores`
+     (dois passos: PIN e código do e-mail). Hooks em `lib/api/hooks/platform-admin.ts`; lógica pura em
+     `lib/analytics.ts` (com teste); ponta a ponta em `e2e/plataforma-painel.spec.ts`. Artigos
+     `plataforma-painel` e `plataforma-administradores`.
+   - **Filtro do painel e como conheceu (2026-12-02):** filtro por mês, intervalo e atalhos (lógica em
+     `lib/analytics-period.ts`, com teste; `MonthPicker` ganhou `max`). Pergunta obrigatória no cadastro
+     (`lib/discovery.ts`, com teste) e `&via=representante` no link do portal (`referralLink`). Painel ganhou
+     Como conheceram o sistema; o detalhe da organização mostra a resposta. Ponta a ponta em
+     `e2e/plataforma-painel.spec.ts`, `e2e/cadastro.spec.ts` e `e2e/indicacao.spec.ts`.
+   - **Comprovante não fiscal (2026-12-02):** `ReceiptButtons`/`ReceiptButton`
+     (`components/app/receipt-actions.tsx`) na venda concluída, no detalhe da venda, no recebimento de
+     fiado, nos pagamentos do cliente e no caixa. Lógica pura em `lib/receipt.ts` e `lib/print.ts` (com
+     testes); ponta a ponta em `e2e/comprovante.spec.ts`. Artigo `vendas-comprovante`. Na mesma mudança, o
+     resultado do fechamento de caixa voltou a aparecer (a janela sumia quando o caixa fechava).
 
 ### 8b. Depende da cobrança com Asaas (Fase 10 do backend, AINDA NÃO FEITA)
 🛑 **Não implementar** até o backend ter os endpoints `/api/organizations/:organizationId/billing/*`.

@@ -118,7 +118,8 @@ export const gestao: Article[] = [
         fix: "Não há acesso para devolver. Convide a pessoa de novo, escolhendo as lojas e os papéis.",
       },
       {
-        message: "O plano ... permite ... funcionário(s) além do responsável pela assinatura, e a equipe já está completa.",
+        message:
+          "O plano ... permite ... funcionário(s) além do responsável pela assinatura, e a equipe já está completa.",
         fix: "Remova da empresa quem não trabalha mais com você (convidados que nunca entraram também contam), ou peça ao responsável pela assinatura para mudar de plano em Menu › Painel da empresa › Assinatura. Vale também para reativar alguém removido.",
       },
     ],
@@ -207,27 +208,35 @@ export const gestao: Article[] = [
       "Abra Menu › Painel da empresa › Equipe.",
       "Quem não usa o sistema (faxineira, entregador, ajudante) também entra na equipe: clique em Cadastrar funcionário sem acesso e preencha o nome, a função, onde trabalha e como recebe (por mês ou por diária). Aparece em Sem acesso ao sistema.",
       "Quem não tem acesso também conta no limite de funcionários do plano.",
-      "Para anotar o salário, o dono clica em Salário e custos na pessoa (com ou sem acesso, inclusive ele mesmo) e em Lançar salário.",
-      "Em Adicionar custo entram os encargos e benefícios: FGTS, 13º, férias, vale-transporte, plano de saúde. Cada um pode ser em reais ou em porcentagem do salário. O de porcentagem muda sozinho quando o salário muda.",
+      "Para anotar quanto a pessoa custa, o dono clica em Salário e custos na pessoa (com ou sem acesso, inclusive ele mesmo). A mesma tela abre em Menu › Despesas, na loja, pelo botão Ver custos.",
+      "Tudo o que repete todo mês fica junto, em Custos fixos (todo mês): preencha o Salário e acrescente os encargos e benefícios pelos botões (FGTS, 13º salário, Férias, Vale-transporte, Vale-refeição, Plano de saúde) ou em Outro custo. Depois clique uma vez em Salvar custos fixos.",
+      "Cada custo pode ser Em R$ ou % do salário. O de porcentagem mostra quanto dá em reais e muda sozinho quando o salário muda.",
+      "O que você salva vale do mês escolhido no topo em diante; os meses anteriores não mudam. Para mudar um valor, troque no campo e salve de novo. Para um custo parar de contar, clique no X ao lado dele e salve. Desfazer volta ao que estava salvo.",
       "O sistema sugere algumas porcentagens, mas não faz folha de pagamento: confira com o seu contador.",
-      "Bônus ou hora extra de um mês só: em Vale para, escolha só naquele mês.",
+      "O que é pago num mês só (13º pago, bônus, horas extras, rescisão) fica à parte, em Pagamentos só deste mês › Lançar pagamento deste mês. Ele não repete nos outros meses. Se o 13º e as férias já estão nos custos fixos, não lance de novo quando pagar.",
       "Quem trabalha em uma loja só pesa no resultado dela. Quem trabalha em mais de uma loja vira custo da empresa. Se a pessoa ganhar ou perder uma loja, a mudança vale do mês atual em diante: os meses passados não mudam.",
       "Para quem tem acesso, a função e a forma de pagamento ficam no topo de Salário e custos. Para quem não tem, no lápis.",
       "Ao remover alguém, o salário conta até o mês da saída. Se a pessoa voltar, os meses em que esteve fora não contam.",
       "Para dar acesso ao sistema a quem não tinha, clique em Dar acesso e envie o convite: o salário e as diárias já anotados continuam.",
       "Removeu por engano? Marque Mostrar os removidos sem acesso e clique em Reativar.",
+      "Vale ou empréstimo para a pessoa: em Vales e empréstimos, no fim de Salário e custos. Não é despesa; o passo a passo está em Vales e empréstimos dos funcionários.",
     ],
     problems: [
       {
         message: "Este funcionário já tem salário neste mês. Mude o valor dele.",
-        fix: "Clique no lápis ao lado do salário e ponha o valor novo, escolhendo a partir de que mês vale.",
+        fix: "Troque o valor no campo Salário e clique em Salvar custos fixos.",
+      },
+      {
+        message: "Já existe ... neste mês. Mude o valor dela em vez de lançar de novo.",
+        fix: "Esse custo já está na lista dos custos fixos: mude o valor dele lá, em vez de acrescentar outro com o mesmo nome.",
       },
       {
         message: "Esta pessoa já saiu da equipe neste mês...",
         fix: "Os custos param no mês da saída. Escolha esse mês ou um anterior (a rescisão, por exemplo, entra no mês da saída).",
       },
       {
-        message: "O plano ... permite ... funcionário(s) além do responsável pela assinatura, e a equipe já está completa.",
+        message:
+          "O plano ... permite ... funcionário(s) além do responsável pela assinatura, e a equipe já está completa.",
         fix: "Quem não tem acesso também conta. Remova quem não trabalha mais com você ou mude de plano em Menu › Painel da empresa › Assinatura.",
       },
       {
@@ -235,7 +244,7 @@ export const gestao: Article[] = [
         fix: "O e-mail é de alguém que já está na equipe com salário anotado. Confira o e-mail do convite.",
       },
     ],
-    related: ["gestao-despesas", "gestao-diarias", "gestao-equipe"],
+    related: ["gestao-despesas", "gestao-diarias", "gestao-vales", "gestao-equipe"],
     keywords: [
       "salário",
       "fgts",
@@ -254,11 +263,11 @@ export const gestao: Article[] = [
     category: "gestao",
     title: "Diárias: pagar quem recebe por dia",
     purpose: "Anotar o que foi pago por dia de trabalho, para contar como despesa da loja.",
-    where: "Menu › Diárias (gerente) · Menu › Despesas › Diárias pagas (dono)",
+    where: "Menu › Diárias e vales (gerente) · Menu › Despesas › Diárias pagas (dono)",
     minRole: "MANAGER",
     audience: ["MANAGER", "OWNER"],
     steps: [
-      "Abra Menu › Diárias (para o dono, Menu › Despesas, no fim da página).",
+      "Abra Menu › Diárias e vales (para o dono, Menu › Despesas, no fim da página).",
       "Na primeira vez, clique em Diaristas › Cadastrar diarista: nome, função e o valor combinado da diária. A pessoa não precisa ter acesso ao sistema, mas conta no limite de funcionários do plano.",
       "Para lançar o pagamento, clique em Lançar diária, escolha quem trabalhou, o dia e o valor pago. O valor combinado já vem preenchido e dá para mudar.",
       "Se pagou com o dinheiro da gaveta, marque Paguei com dinheiro do caixa: o sistema lança a saída (sangria) no caixa aberto agora, para o fechamento bater. O caixa mostra só Pagamento de diária, sem o nome da pessoa.",
@@ -281,8 +290,59 @@ export const gestao: Article[] = [
         fix: "Lance a diária no dia em que a pessoa trabalhou ou depois.",
       },
     ],
-    related: ["gestao-despesas", "gestao-salarios", "caixa-sangria"],
+    related: ["gestao-despesas", "gestao-salarios", "gestao-vales", "caixa-sangria"],
     keywords: ["diária", "diarista", "freelancer", "ajudante", "pagamento por dia", "bico"],
+  },
+  {
+    id: "gestao-vales",
+    category: "gestao",
+    title: "Vales e empréstimos dos funcionários",
+    purpose:
+      "Anotar o dinheiro adiantado ou emprestado a quem trabalha na loja e acompanhar quanto cada um ainda deve.",
+    where:
+      "Menu › Diárias e vales (gerente) · Menu › Despesas › Vales e empréstimos (dono) · Equipe › Salário e custos (dono)",
+    minRole: "MANAGER",
+    audience: ["MANAGER", "OWNER"],
+    steps: [
+      "Abra Menu › Diárias e vales (para o dono, Menu › Despesas, no fim da página) e vá até Vales e empréstimos.",
+      "Clique em Lançar vale ou desconto, escolha a pessoa e, em O que foi, Vale (adiantamento do salário) ou Empréstimo. Informe o dia e o valor. Na observação dá para anotar o combinado, como desconta em 3 vezes.",
+      "Se o dinheiro saiu da gaveta, marque Saiu do dinheiro do caixa: o sistema lança a saída (sangria) no caixa aberto agora, para o fechamento bater. O caixa mostra só Vale de funcionário, sem o nome da pessoa.",
+      "Vale e empréstimo não são despesa: o custo da pessoa continua sendo o salário. Eles não mudam o lucro depois das despesas, só o quanto a pessoa deve.",
+      "Em Quem deve aparece cada pessoa com o saldo, somado em todas as lojas.",
+      "Quando descontar no salário, clique em Descontar ou devolver na pessoa: já vem Descontado no salário. Se ela devolveu em dinheiro, escolha Devolveu em dinheiro e marque Entrou no caixa. Usar tudo o que deve preenche o valor da dívida inteira.",
+      "O sistema não faz folha de pagamento: o desconto é só uma anotação, para você saber quanto falta. Ele não muda o salário anotado.",
+      "Não dá para descontar mais do que a pessoa deve.",
+      "O dono também vê e lança tudo na tela Salário e custos da pessoa, em Vales e empréstimos, com o saldo e os lançamentos de todas as lojas.",
+      "Lançou errado? Clique no X e confirme. O que tinha passado pelo caixa volta ao contrário. Para desfazer, marque Mostrar os cancelados e clique em Reativar.",
+    ],
+    problems: [
+      {
+        message: "O valor passa do que a pessoa deve (R$ ...).",
+        fix: "O desconto ou a devolução não pode ser maior que a dívida. Confira o saldo em Quem deve ou use Usar tudo o que deve.",
+      },
+      {
+        message:
+          "Este vale já foi descontado ou devolvido. Cancele antes o desconto ou a devolução.",
+        fix: "Cancelar o vale deixaria a pessoa com mais descontos do que vales. Cancele primeiro o desconto ou a devolução e depois o vale.",
+      },
+      {
+        message: "Saldo insuficiente em caixa.",
+        fix: "Não há dinheiro suficiente no caixa para a saída. Confira o saldo em Menu › Caixa, ou desmarque Saiu do dinheiro do caixa.",
+      },
+      {
+        message: "Funcionário não encontrado nesta loja.",
+        fix: "A pessoa não trabalha na loja escolhida. Na tela Salário e custos, escolha em Loja uma loja em que ela trabalha.",
+      },
+    ],
+    related: ["gestao-salarios", "gestao-diarias", "caixa-sangria"],
+    keywords: [
+      "vale",
+      "adiantamento",
+      "empréstimo",
+      "emprestimo",
+      "desconto no salário",
+      "dívida do funcionário",
+    ],
   },
   {
     id: "gestao-lojas",
@@ -306,7 +366,8 @@ export const gestao: Article[] = [
     ],
     problems: [
       {
-        message: "O plano ... permite ... loja(s). Para criar outra, exclua uma loja ou mude de plano.",
+        message:
+          "O plano ... permite ... loja(s). Para criar outra, exclua uma loja ou mude de plano.",
         fix: "Você atingiu o limite de lojas do plano (vale também para reativar uma loja excluída). Exclua outra loja ou, sendo o responsável pela assinatura, mude de plano em Menu › Painel da empresa › Assinatura.",
       },
       {
@@ -443,8 +504,7 @@ export const gestao: Article[] = [
     id: "gestao-notificacoes",
     category: "gestao",
     title: "Notificações e enquetes do sistema",
-    purpose:
-      "Ler os avisos e novidades que a equipe do sistema envia e responder às enquetes.",
+    purpose: "Ler os avisos e novidades que a equipe do sistema envia e responder às enquetes.",
     where: "Topo da tela › sino",
     minRole: null,
     audience: ["EMPLOYEE", "MANAGER", "OWNER"],

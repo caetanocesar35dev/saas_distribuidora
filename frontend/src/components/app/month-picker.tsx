@@ -8,11 +8,13 @@ import { addMonths, currentMonth, formatMonthTitle } from "@/lib/months";
 export function MonthPicker({
   month,
   onChange,
+  max = addMonths(currentMonth(), 1),
 }: {
   month: string;
   onChange: (month: string) => void;
+  /** Último mês que dá para escolher. */
+  max?: string;
 }) {
-  const max = addMonths(currentMonth(), 1);
   return (
     <div className="flex items-center gap-1" role="group" aria-label="Mês">
       <Button

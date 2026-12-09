@@ -14,6 +14,13 @@ test.describe("programa de indicação", () => {
     const page = await context.newPage();
     await page.goto("/cadastro?ref=distri-7k2");
     await expect(page.getByLabel("Código de indicação (opcional)")).toHaveValue("DISTRI-7K2");
+    // o link de cliente não marca a resposta; o do representante já vem marcado e dá para trocar
+    await expect(page.locator('input[name="discoverySource"]:checked')).toHaveCount(0);
+    await page.goto("/cadastro?ref=rafael-rep&via=representante");
+    await expect(page.getByRole("radio", { name: "Representante" })).toBeChecked();
+    await page.getByText("Instagram", { exact: true }).click();
+    await expect(page.getByRole("radio", { name: "Instagram" })).toBeChecked();
+    await expect(page.getByRole("radio", { name: "Representante" })).not.toBeChecked();
     await context.close();
   });
 
@@ -95,7 +102,7 @@ test.describe("programa de indicação", () => {
     const referred = await signupByApi(name, code);
     const plans = await backend<{ id: string; name: string }[]>("GET", "/plans");
     const basico = plans.find((p) => p.name === "Básico");
-    test.skip(!basico, "Rode o seed para criar os planos (npm run db:seed).");
+    test.skip(!basico, "Rode o seed para criar os planos (npm run db:seed:demo).");
     await backend("PATCH", `/platform/organizations/${referred.id}`, {
       token: accessTokenOf("admin"),
       body: { subscriptionStatus: "ACTIVE", planId: basico!.id },

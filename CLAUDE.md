@@ -134,7 +134,7 @@ os campos é a extensão do Prisma).
   por empresas):** `Plan.maxStores` e `Plan.maxEmployees`. Trial R$ 0 (3 lojas, 30 funcionários; só
   para o período de teste), Essencial R$ 99 (1 loja, 7), Básico R$ 179 (2 lojas, 15), Avançado R$ 249
   (3 lojas, 25), Profissional R$ 499 (10 lojas, 60) e Rede R$ 999 (30 lojas, 200; **nenhum plano
-  ilimitado**, decidido pelo usuário: arriscado demais). Ficam no seed (`syncPlans`, roda sempre e
+  ilimitado**, decidido pelo usuário: arriscado demais). Ficam no `db:seed:demo` (`syncPlans`, roda sempre e
   atualiza pelo nome) e se editam em Plataforma › Planos.
 - **1 empresa (CNPJ) por assinatura** (decidido pelo usuário, 2026-11-27): não existe mais "Nova
   empresa"; outro CNPJ precisa de outra conta. Isso também impede comerciantes diferentes de
@@ -236,6 +236,20 @@ os campos é a extensão do Prisma).
 - **O valor repete até mudar** (`ExpenseValue.month` = a partir de quando; 0 = encerrou; "só neste mês"
   não muda os outros) e a tela diz de que mês ele vem. Mudar hoje não altera os meses passados.
   Encargo em R$ ou **% do salário** (acompanha o salário). Não é folha de pagamento.
+- **Salário e custos numa tela só (pedido do usuário, 2026-12-09):** o salário e tudo o que repete todo
+  mês (FGTS, 13º, férias, VT, VR...) ficam em "Custos fixos (todo mês)", com um Salvar só
+  (`PUT /companies/:companyId/employees/:id/costs`, numa transação; regras da tela em
+  `lib/fixed-costs.ts`). À parte ficam os **pagamentos só deste mês** (13º pago, bônus, horas extras:
+  `ExpenseLine.oneOff`, que não valia no mês anterior e volta a 0 no seguinte).
+- **Vales e empréstimos (decidido pelo usuário, 2026-12-09):** `EmployeeAdvance` (tipos Vale, Empréstimo,
+  Descontado no salário, Devolveu em dinheiro). **Não é despesa** (não entra no resultado): o saldo
+  devedor = vales + empréstimos − descontos − devoluções, somado em todas as lojas, nunca negativo (baixa
+  maior que a dívida → 409; cancelar vale já descontado → 409). **Dono e gerente lançam**, na loja
+  (`/stores/:storeId/advances`, `@StoreRole(MANAGER)`; Menu › Diárias e vales do gerente, Despesas do
+  dono); o dono também na tela Salário e custos (`GET /companies/:id/employees/:id/advances`). A
+  devolução é **anotada à mão** (sem parcelas automáticas; não mexe no salário anotado). Dinheiro da
+  gaveta lança sangria/entrada sem o nome da pessoa ("Vale de funcionário"). Regras em
+  `src/expenses/advance-rules.ts`.
 - **Uma loja só: pesa nela; mais de uma: custo da empresa** (não pesa em nenhuma loja). A loja fica
   gravada em cada valor; toda mudança de acesso chama `syncEmployeePlacements` na mesma transação
   (`src/expenses/employee-costs.ts`). Quem saiu conta até o mês da saída.
@@ -246,6 +260,45 @@ os campos é a extensão do Prisma).
   várias. "Paguei com dinheiro do caixa" lança a sangria junto (sem o nome da pessoa, porque o atendente
   vê o caixa); cancelar devolve e reativar tira de novo. O gerente só altera diarista sem acesso e da
   loja dele. Detalhes em `docs/BANCO_DE_DADOS.md` §3.9.
+
+**Administradores da plataforma (decidido pelo usuário, 2026-12-02)**
+- Plataforma › Administradores (`/platform/admins`). Dar acesso, trocar o papel ou tirar o acesso exige
+  **PIN + código por e-mail**: o PIN é um só, em `PLATFORM_ADMIN_PIN` no `.env` (6 a 12 números, que **só
+  o usuário sabe**; sem ele a tela não deixa mudar nada), e o código de 6 números vai para o e-mail de
+  quem pede, vale **10 minutos**, uma vez e só para aquela mudança (guardada no backend; a confirmação
+  executa exatamente ela, conferindo as regras de novo). `AdminConfirmations`, em memória.
+- Limites por administrador, além do throttler: 5 PINs errados travam 15 min e avisam todos por e-mail,
+  5 erros cancelam o código, 5 códigos por hora. O DTO usa `adminEmail`, **nunca `email`** (o throttler
+  põe `body.email` na chave, e trocar o e-mail escaparia do limite).
+- **Conta principal protegida:** quem é `SUPERADMIN` há mais tempo, pelo histórico (não pela idade da
+  conta). Ninguém troca o papel nem tira o acesso dela, e ninguém muda o próprio acesso. Cada mudança
+  avisa todos os administradores. `setUserActive` recusa quem tem `platformRole` (409): senão seria um
+  jeito de tirar um administrador sem o PIN.
+- **Primeiro administrador:** `npm run db:seed` (`createFirstAdmin`, `src/platform/first-admin.ts`) cria só
+  ele, com `PLATFORM_ADMIN_NAME`/`_EMAIL`/`_PASSWORD` do `.env` (senha **temporária**, o usuário troca em
+  Minha conta; sem ela, mostra o link para criar), nunca com senha padrão no código, e só
+  enquanto não existe nenhum. Serve para produção. Demonstração é `db:seed:demo`, **nunca em produção**.
+- **Painel** (`/plataforma/painel`, a primeira tela; `GET /platform/analytics`): situação, estado e
+  cidade (cada distribuidora conta uma vez, pela loja mais antiga com endereço), conversão, receita
+  estimada, compras, origem, como conheceram, ranking de representantes e uso. O **suporte** recebe tudo menos dinheiro e
+  comissões (o backend nem manda). Da distribuidora, só dados da conta, a **última venda e quantas em 30
+  dias**: nunca valores, lucro nem clientes (Política de Privacidade). Contas em `analytics-rules.ts`.
+  **Filtro por mês e intervalo** (decidido pelo usuário, 2026-12-02; `from`/`to`, sem filtro = tudo):
+  situação, lugar, plano, origem, como conheceram e uso são das distribuidoras **cadastradas no período**;
+  primeiros pagamentos, compras, cancelamentos e vendas dos representantes contam pela **data em que
+  aconteceram**. Até 62 dias, gráfico por dia (`analytics-period.ts`).
+
+**Comprovante não fiscal (pedido do usuário, 2026-12-02)**
+- Da venda, do pagamento de fiado e do fechamento de caixa, impresso ou por WhatsApp. É **só frontend**
+  (a API não mudou): `lib/receipt.ts` monta as linhas e gera a página do cupom (`receiptHtml`, todo texto
+  por `escapeHtml`) e o texto do WhatsApp; `lib/print.ts` imprime num quadro escondido pelo navegador.
+  Sempre com "NÃO É DOCUMENTO FISCAL" e **nunca** custo nem lucro.
+- Troco e "Ainda deve" só na hora (não ficam gravados); "Ainda deve" só para quem vê a dívida total. Fiado
+  sai com linha de assinatura; venda cancelada sai marcada.
+- Preferências (bobina 80/58 mm, imprimir sozinho, página do tamanho do cupom) ficam no `localStorage`:
+  a impressora é de cada computador. Imprimir sozinho: PDV e fechamento de comanda (`?nova=1` na tela da
+  venda, tirado do endereço depois). Sem janela: Chrome com `--kiosk-printing` (artigo
+  `vendas-comprovante`). **Ainda não testado numa impressora de verdade.**
 
 **Código**
 - Bodies tipados com classe DTO (class-validator), nunca `any` ou `Dto & {...}` (isso
@@ -422,6 +475,11 @@ os campos é a extensão do Prisma).
   `src/common/utils/phone.ts`); editável em Minha conta. O endereço da primeira loja **não** é
   perguntado: vai em `storeAddress` com o que a consulta do CNPJ trouxe. No Início, o dono vê
   "Primeiros passos" (`GET /stores/:storeId/onboarding`: endereço, produtos, caixa, equipe).
+- **Como conheceu o sistema (decidido pelo usuário, 2026-12-02):** pergunta **obrigatória** do cadastro
+  (`Organization.discoverySource`; em Outro, o texto em `discoveryDetail`). As opções são fixas e ficam nos
+  dois lados: `backend/src/auth/discovery.ts` e `frontend/src/lib/discovery.ts`. O link do representante
+  (`&via=representante`) já vem com Representante marcado, e dá para trocar. Contas de antes: "Não
+  informado". É a **resposta** da pessoa; a origem (`bySource`) continua sendo o código usado.
 - **Endereço da loja é obrigatório** ao criar e editar (CEP, rua, número, bairro, cidade e UF;
   complemento, telefone e CNPJ opcionais), no `CreateStoreDto` e na tela. A primeira loja do
   cadastro é a exceção: pode ficar sem endereço se a consulta do CNPJ falhar.
@@ -495,19 +553,21 @@ npx prisma generate
 npm run build
 npm run lint                       # formata (Prettier) e confere; deve terminar sem erros
 npm test                           # todos os testes (unitários, de service e e2e)
-npm run db:seed                    # dados de demonstração (dev; não duplica)
+npm run db:seed                    # cria o 1º administrador (PLATFORM_ADMIN_NAME/EMAIL); serve para produção
+npm run db:seed:demo               # dados de demonstração (dev; não duplica; nunca em produção)
 npm run docs:api                   # regenera docs/API.md
-npm run mail:test -- dest@x.com    # envia de verdade os 10 e-mails de exemplo (confere o SMTP)
+npm run mail:test -- dest@x.com    # envia de verdade os 14 e-mails de exemplo (confere o SMTP)
 ```
 
 - **E-mail (configurado pelo usuário em 2026-10-30, Gmail com senha de app):** textos em
   `src/mail/templates.ts` (HTML de e-mail em tabelas com estilos inline + texto puro). E-mail novo:
   crie a função lá e use-a no `MailService`, no `FakeMailService` dos testes e no
-  `scripts/send-test-emails.ts`. Hoje são 8: redefinir senha, convite (duas versões: quem nunca entrou recebe o link para criar a
+  `scripts/send-test-emails.ts`. Hoje são 12: redefinir senha, convite (duas versões: quem nunca entrou recebe o link para criar a
   senha, mesmo convidado de novo; quem já usa o sistema recebe o login), lembretes da assinatura (3 e
   1 dia antes do fim do teste, carência acabando, e teste/carência terminou), boas-vindas, senha
   alterada, indicação confirmada, acesso ao portal do representante (as mesmas duas versões do
-  convite) e chave Pix do representante alterada. Os de pagamento ficam para o Asaas
+  convite), chave Pix do representante alterada, código para mexer nos administradores, acesso à
+  plataforma, mudança nos administradores e PIN errado muitas vezes. Os de pagamento ficam para o Asaas
   (`docs/a_fazer.md`, item 21).
 
 - `prisma migrate dev` **não funciona em sessão não interativa**. Para criar uma

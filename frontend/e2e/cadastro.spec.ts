@@ -63,6 +63,8 @@ test("cadastro de conta nova, administração da empresa e conta pessoal", async
   await expect(
     page.getByText("Para criar a conta, aceite os termos de uso e a política de privacidade."),
   ).toBeVisible();
+  // dizer como conheceu o sistema também é obrigatório
+  await expect(page.getByText("Diga como você conheceu o sistema.")).toBeVisible();
   expect(lookups).toEqual([]);
 
   // ---- CNPJ alfanumérico, digitado em minúsculas: a máscara corrige e a consulta preenche
@@ -74,6 +76,11 @@ test("cadastro de conta nova, administração da empresa e conta pessoal", async
   await expect(page.getByLabel("Nome fantasia (opcional)")).toHaveValue("Bebidas Nova");
   await expect(page.getByText(/preenchidos com a consulta pública do CNPJ/)).toBeVisible();
   expect(lookups).toEqual([document]);
+  // em Outro, é preciso escrever como
+  await page.getByText("Outro", { exact: true }).click();
+  await page.getByRole("button", { name: "Criar conta e começar" }).click();
+  await expect(page.getByText("Escreva como você conheceu o sistema.")).toBeVisible();
+  await page.getByLabel("Conte como").fill("Rádio da cidade");
   await page.getByRole("checkbox", { name: /Li e aceito os Termos de uso/ }).check();
   await page.getByRole("button", { name: "Criar conta e começar" }).click();
   await page.waitForURL(/\/loja\//, { timeout: 20_000 });

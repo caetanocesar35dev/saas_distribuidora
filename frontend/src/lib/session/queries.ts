@@ -18,18 +18,26 @@ export function useMe() {
 }
 
 /**
- * Empresas e lojas do usuário, com o papel em cada loja e o estado da assinatura. Recarrega ao
- * voltar para a aba e a cada 5 minutos: assim o acesso completo volta sozinho quando a
- * assinatura é regularizada.
+ * Empresas e lojas do usuário, com o papel em cada loja e o estado da assinatura. Nada avisa a tela
+ * quando a assinatura volta ao normal (em somente leitura os botões ficam apagados e nenhuma
+ * gravação é tentada), então, enquanto alguma conta estiver bloqueada, confere a cada 15 segundos e
+ * sempre ao voltar para a aba; com tudo liberado, a cada 5 minutos.
  */
 export function useMemberships() {
   return useQuery({
     queryKey: sessionKeys.memberships,
     queryFn: () => api.get<Membership[]>("/me/memberships"),
-    staleTime: 30_000,
-    refetchInterval: 5 * 60_000,
+    staleTime: (query) => (hasReadOnly(query.state.data) ? 0 : 30_000),
+    refetchInterval: (query) => (hasReadOnly(query.state.data) ? READ_ONLY_POLL_MS : 5 * 60_000),
     refetchOnWindowFocus: true,
   });
+}
+
+/** De quanto em quanto tempo a tela confere se a assinatura bloqueada voltou ao normal. */
+export const READ_ONLY_POLL_MS = 15_000;
+
+export function hasReadOnly(memberships: Membership[] | undefined): boolean {
+  return memberships?.some((m) => m.subscription.accessMode === "READ_ONLY") ?? false;
 }
 
 /** Para páginas abertas também sem login (Dúvidas): um 401 aqui só significa "visitante". */

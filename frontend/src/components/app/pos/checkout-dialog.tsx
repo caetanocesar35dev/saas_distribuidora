@@ -69,6 +69,8 @@ export interface CheckoutPayload {
   allowOverCreditLimit?: boolean;
   /** Atendente: gerente ou dono digitou o e-mail e a senha para autorizar passar do limite. */
   managerApproval?: ManagerApproval;
+  /** Dinheiro entregue pelo cliente: só para o troco no comprovante, não vai para a API. */
+  received?: number;
 }
 
 /**
@@ -215,6 +217,7 @@ export function CheckoutDialog({
             if (!valid || checkingCredit) return;
             void submit({
               paymentMethod: method,
+              received: method === "MONEY" ? received : undefined,
               channelId: askChannel ? channelId : undefined,
               discount: discountValue,
               customerId: customer?.id,

@@ -38,6 +38,7 @@ import {
   todayString,
 } from "@/lib/format";
 import { exemptionChanges, exemptionLabel } from "@/lib/exemption";
+import { discoveryLabel } from "@/lib/discovery";
 import { REFERRAL_STATUS_LABEL } from "@/lib/referral";
 import { StatusBadge } from "../organizations-view";
 
@@ -269,6 +270,15 @@ function OrganizationBody({ org }: { org: PlatformOrganization }) {
                 </>
               ) : (
                 "Ninguém (cadastro sem código)"
+              )}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-muted-foreground">Como conheceu o sistema</dt>
+            <dd className="font-medium">
+              {discoveryLabel(org.discoverySource)}
+              {org.discoveryDetail && (
+                <span className="font-normal text-muted-foreground">: {org.discoveryDetail}</span>
               )}
             </dd>
           </div>

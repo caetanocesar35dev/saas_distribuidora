@@ -442,6 +442,7 @@ function MemberCard({
               }
             : null
         }
+        stores={allStores}
         onClose={() => setShowCosts(false)}
       />
       <ConfirmDialog

@@ -357,6 +357,7 @@ describe('AuditLogService', () => {
         'cash-registers',
         'command-tabs',
         'daily-payments',
+        'employee-advances',
         'sales',
         'store-products',
       ]);

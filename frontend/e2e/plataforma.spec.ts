@@ -8,7 +8,8 @@ test("quem é da plataforma e não tem loja entra direto na área dela", async (
   await page.fill("#email", "admin@plataforma.com");
   await page.fill("#password", PASSWORD);
   await page.click("button[type=submit]");
-  await page.waitForURL(/\/plataforma\/organizacoes/, { timeout: 20_000 });
+  await page.waitForURL(/\/plataforma\/painel/, { timeout: 20_000 });
+  await page.getByRole("link", { name: "Organizações", exact: true }).click();
   // A lista é paginada e cada rodada do teste de cadastro cria mais uma organização: busca pelo
   // nome para a do seed não sair da primeira página.
   await page.getByLabel("Buscar organizações").fill("Distribuidora Exemplo");
@@ -106,12 +107,16 @@ test.describe("área da plataforma", () => {
     await expect(page.getByText("Plano excluído.")).toBeVisible();
   });
 
-  test("usuários: não deixa desativar a si mesmo", async ({ page }) => {
+  test("usuários: quem é da plataforma não é desativado por aqui (nem a si mesmo)", async ({
+    page,
+  }) => {
     await page.goto("/plataforma/usuarios");
     await page.getByPlaceholder("Nome ou e-mail").fill("admin@plataforma");
-    await page.getByRole("button", { name: "Desativar" }).first().click();
-    await page.getByRole("alertdialog").getByRole("button", { name: "Desativar" }).click();
-    await expect(page.getByText("Você não pode desativar o próprio usuário.")).toBeVisible();
+    // Sempre dentro da linha certa: um clique no primeiro "Desativar" da lista, antes de a busca
+    // filtrar, desativaria a conta de outra pessoa.
+    const row = page.getByRole("row", { name: /admin@plataforma\.com/ });
+    await expect(row.getByRole("link", { name: "Ver em Administradores" })).toBeVisible();
+    await expect(row.getByRole("button", { name: "Desativar" })).toHaveCount(0);
   });
 
   test("notificações: cria e aparece no sino", async ({ page }) => {

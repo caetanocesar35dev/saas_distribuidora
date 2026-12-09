@@ -1,7 +1,7 @@
 /**
  * Envia de verdade os e-mails do sistema (redefinição de senha, convite, lembrete de assinatura,
- * boas-vindas, senha alterada, indicação confirmada, portal do representante e chave Pix
- * alterada), com dados de exemplo, para conferir a configuração do SMTP e a aparência.
+ * boas-vindas, senha alterada, indicação confirmada, portal do representante, chave Pix alterada e
+ * administradores da plataforma), com dados de exemplo, para conferir a configuração do SMTP e a aparência.
  *
  *   npm run mail:test -- destino@exemplo.com
  *
@@ -102,6 +102,36 @@ async function main() {
     [
       'Chave Pix alterada',
       await mail.sendPixKeyChanged(to, 'Rafael Exemplo', '4321'),
+    ],
+    [
+      'Código para mexer nos administradores',
+      await mail.sendAdminCode(
+        to,
+        'Maria Exemplo',
+        '048213',
+        'dar acesso de Administrador a João Exemplo (joao@exemplo.com)',
+      ),
+    ],
+    [
+      'Acesso à plataforma',
+      await mail.sendAdminInvite(to, 'João Exemplo', 'Administrador', sample),
+    ],
+    [
+      'Mudança nos administradores',
+      await mail.sendAdminChanged(
+        to,
+        'Maria Exemplo',
+        'João Exemplo (joao@exemplo.com) agora tem acesso à plataforma como Administrador.',
+        'Maria Exemplo',
+      ),
+    ],
+    [
+      'PIN errado muitas vezes',
+      await mail.sendAdminPinLocked(
+        to,
+        'Maria Exemplo',
+        'João Exemplo (joao@exemplo.com)',
+      ),
     ],
   ] as const;
 

@@ -83,6 +83,7 @@ export const caixa: Article[] = [
     steps: [
       "Abra Menu › Caixa e clique em Fechar caixa.",
       "Confirme. O sistema mostra o saldo final e a tabela de vendas por forma de pagamento (dinheiro, PIX, cartões e fiado).",
+      "Para guardar o fechamento no papel, clique em Imprimir nessa tela (ou mais tarde, em Caixas anteriores, no botão Comprovante).",
       "Para conferir o dinheiro da gaveta, olhe o total em Dinheiro dessa tabela. O saldo do caixa soma todas as formas, sem separar.",
       "Depois de fechado, a próxima venda abre um caixa novo sozinha, com o saldo final deste.",
       "Esqueceu de fechar? O caixa fecha sozinho todo dia no horário da loja (padrão meia-noite; o dono muda em Painel da empresa › Lojas › Editar › Fechamento automático do caixa). Em Caixas anteriores ele aparece com a marca automático.",
@@ -97,7 +98,7 @@ export const caixa: Article[] = [
         fix: "Mesmo assim o caixa já aberto pode ser fechado normalmente. Só não dá para abrir outro até regularizar a assinatura.",
       },
     ],
-    related: ["caixa-anteriores", "assinatura-somente-leitura"],
+    related: ["caixa-anteriores", "vendas-comprovante", "assinatura-somente-leitura"],
     keywords: ["fechar caixa", "conferir", "fechamento", "resumo"],
   },
   {
@@ -111,10 +112,10 @@ export const caixa: Article[] = [
     steps: [
       "Abra Menu › Caixa e clique na aba Caixas anteriores.",
       "Clique em Ver detalhes na linha do dia que você quer.",
-      "O detalhe mostra os saldos, as movimentações e as vendas por forma de pagamento.",
+      "O detalhe mostra os saldos, as movimentações e as vendas por forma de pagamento. O botão Comprovante imprime o fechamento.",
       "Gerentes e donos têm o botão Histórico para ver quem alterou o caixa.",
     ],
-    related: ["caixa-fechar", "gestao-historico"],
+    related: ["caixa-fechar", "vendas-comprovante", "gestao-historico"],
     keywords: ["histórico de caixa", "fechamentos", "dias anteriores"],
   },
 ];

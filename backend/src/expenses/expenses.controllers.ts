@@ -27,6 +27,7 @@ import {
   CreateBillDto,
   CreateDailyPaymentDto,
   CreateDailyWorkerDto,
+  CreateEmployeeAdvanceDto,
   CreateEmployeeCostDto,
   CreateEmployeeDto,
   DeletedQuery,
@@ -34,10 +35,12 @@ import {
   MemberEmployeeDto,
   MonthQuery,
   RenameExpenseDto,
+  SaveFixedCostsDto,
   SetExpenseValueDto,
   UpdateDailyWorkerDto,
   UpdateEmployeeDto,
 } from './dto/expenses.dto';
+import { EmployeeAdvancesService } from './employee-advances.service';
 import { EmployeesService } from './employees.service';
 import { ExpensesService } from './expenses.service';
 import { ResultsService } from './results.service';
@@ -52,6 +55,7 @@ export class EmployeesController {
     private readonly employees: EmployeesService,
     private readonly expenses: ExpensesService,
     private readonly results: ResultsService,
+    private readonly advances_: EmployeeAdvancesService,
   ) {}
 
   @Get('employees')
@@ -119,6 +123,24 @@ export class EmployeesController {
     @Body() dto: CreateEmployeeCostDto,
   ) {
     return this.expenses.createEmployeeCost(tenant.companyId, id, dto);
+  }
+
+  /** Vales e empréstimos da pessoa em todas as lojas, com o saldo devedor. */
+  @CompanyOwner()
+  @Get('employees/:id/advances')
+  advances(@Tenant() tenant: CompanyTenant, @Param('id') id: string) {
+    return this.advances_.forEmployee(tenant.companyId, id);
+  }
+
+  /** Salário e custos fixos de uma vez (tela única). */
+  @CompanyOwner()
+  @Put('employees/:id/costs')
+  saveFixedCosts(
+    @Tenant() tenant: CompanyTenant,
+    @Param('id') id: string,
+    @Body() dto: SaveFixedCostsDto,
+  ) {
+    return this.expenses.saveFixedCosts(tenant.companyId, id, dto);
   }
 }
 
@@ -262,5 +284,41 @@ export class DailyPaymentsController {
   @Post('daily-payments/:id/restore')
   restore(@Tenant() tenant: StoreTenant, @Param('id') id: string) {
     return this.payments.restore(tenant.storeId, id);
+  }
+}
+
+/** Vales e empréstimos dos funcionários da loja: gerente ou dono (pedido do usuário, 2026-12-09). */
+@ApiTags('employee-advances')
+@ApiBearerAuth()
+@StoreRole(Role.MANAGER)
+@Controller('stores/:storeId')
+export class EmployeeAdvancesController {
+  constructor(private readonly advances: EmployeeAdvancesService) {}
+
+  /** Quem trabalha na loja, com o saldo devedor. */
+  @Get('advance-people')
+  people(@Tenant() tenant: StoreTenant) {
+    return this.advances.people(tenant.companyId, tenant.storeId);
+  }
+
+  @Get('advances')
+  list(@Tenant() tenant: StoreTenant, @Query() query: ListDailyPaymentsQuery) {
+    return this.advances.list(tenant.storeId, query);
+  }
+
+  @Post('advances')
+  create(@Tenant() tenant: StoreTenant, @Body() dto: CreateEmployeeAdvanceDto) {
+    return this.advances.create(tenant.companyId, tenant.storeId, dto);
+  }
+
+  @Delete('advances/:id')
+  remove(@Tenant() tenant: StoreTenant, @Param('id') id: string) {
+    return this.advances.remove(tenant.storeId, id);
+  }
+
+  @HttpCode(200)
+  @Post('advances/:id/restore')
+  restore(@Tenant() tenant: StoreTenant, @Param('id') id: string) {
+    return this.advances.restore(tenant.storeId, id);
   }
 }

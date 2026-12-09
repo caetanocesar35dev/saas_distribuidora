@@ -31,6 +31,7 @@ import { errorMessage } from "@/lib/api/client";
 import { useRepresentativePortal, useUpdatePixKey } from "@/lib/api/hooks/referrals";
 import type { RepresentativePortal } from "@/lib/api/types";
 import { formatDate, formatDateTime } from "@/lib/format";
+import { VIA_REPRESENTATIVE } from "@/lib/discovery";
 import { referralLink, whatsappShareUrl } from "@/lib/referral";
 import {
   commissionSituation,
@@ -67,7 +68,7 @@ function SituationCell({ situation }: { situation: Situation }) {
 
 function ShareCard({ data }: { data: RepresentativePortal }) {
   const origin = typeof window === "undefined" ? "" : window.location.origin;
-  const link = referralLink(origin, data.code);
+  const link = referralLink(origin, data.code, VIA_REPRESENTATIVE);
   const { discountPercent, discountMonths } = data.rules;
 
   return (
@@ -232,8 +233,8 @@ function PaymentCard({ data }: { data: RepresentativePortal }) {
     <section className="rounded-xl border bg-card p-5">
       <h2 className="font-semibold">Onde você recebe</h2>
       <p className="mt-1 text-sm text-muted-foreground">
-        A equipe da plataforma paga cada comissão por Pix, depois que a distribuidora paga. Quando
-        o Pix sai, a indicação aparece como Paga.
+        A equipe da plataforma paga cada comissão por Pix, depois que a distribuidora paga. Quando o
+        Pix sai, a indicação aparece como Paga.
       </p>
       <div className="mt-4 flex flex-wrap items-center gap-3 rounded-lg bg-muted px-4 py-3">
         <div className="min-w-0 flex-1">

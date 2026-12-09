@@ -63,7 +63,7 @@ export function resolveHome(
     m.stores.map((s) => ({ companyId: m.companyId, storeId: s.storeId })),
   );
   // Equipe da plataforma sem nenhuma loja entra direto na área da plataforma.
-  if (stores.length === 0 && platformRole) return "/plataforma/organizacoes";
+  if (stores.length === 0 && platformRole) return "/plataforma/painel";
   // Representante sem loja entra direto no portal (com loja, o portal fica no menu do usuário).
   if (stores.length === 0 && isRepresentative) return "/representante";
   if (stores.length === 1) return `/loja/${stores[0].storeId}`;

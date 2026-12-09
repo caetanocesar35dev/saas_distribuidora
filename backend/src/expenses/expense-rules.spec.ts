@@ -107,6 +107,29 @@ describe('regras das despesas do mês', () => {
       );
       expect(planned).toHaveLength(1);
     });
+
+    it('pagamento só deste mês é avulso; o fixo mudado só num mês continua fixo', () => {
+      const oneOff = bill(value('2026-12', 500), value('2027-01', 0));
+      expect(lineOf(oneOff, '2026-12')).toMatchObject({ oneOff: true });
+      const changed = bill(
+        value('2026-10', 300),
+        value('2026-12', 900),
+        value('2027-01', 300),
+      );
+      expect(lineOf(changed, '2026-12')).toMatchObject({ oneOff: false });
+      // acabou antes e voltou só neste mês: também é avulso
+      const back = bill(
+        value('2026-08', 300),
+        value('2026-10', 0),
+        value('2026-12', 500),
+        value('2027-01', 0),
+      );
+      expect(lineOf(back, '2026-12')).toMatchObject({ oneOff: true });
+      // fixo que começa neste mês e segue
+      expect(lineOf(bill(value('2026-12', 500)), '2026-12')).toMatchObject({
+        oneOff: false,
+      });
+    });
   });
 
   describe('custos do funcionário', () => {

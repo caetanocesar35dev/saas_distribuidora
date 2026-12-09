@@ -51,7 +51,7 @@ test.describe("portal do representante", () => {
     });
     const reps = await backend<RepRow[]>("GET", "/platform/representatives", { token: adminToken });
     const demo = reps.find((r) => r.code === DEMO_CODE);
-    test.skip(!demo, "Rode o seed para criar o representante de demonstração (npm run db:seed).");
+    test.skip(!demo, "Rode o seed para criar o representante de demonstração (npm run db:seed:demo).");
 
     try {
       await page.goto("/representante");

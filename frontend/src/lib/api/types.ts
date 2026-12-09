@@ -1,3 +1,5 @@
+import type { DiscoverySource } from "@/lib/discovery";
+
 /**
  * Contratos da API do backend. O Swagger do backend não descreve corpos nem respostas, então estes
  * tipos foram escritos a partir dos DTOs e dos services (backend/src/**). Datas chegam como texto
@@ -91,6 +93,9 @@ export interface SignupBody {
   acceptTerms: boolean;
   /** Celular (WhatsApp) do dono, obrigatório; só dígitos com DDD. */
   phone: string;
+  /** Como conheceu o sistema (obrigatório); `discoveryDetail` só em "OTHER". */
+  discoverySource: DiscoverySource;
+  discoveryDetail?: string;
   /** Código de indicação de um cliente ou representante (opcional; desconhecido → 400). */
   referralCode?: string;
   /** Endereço e telefone da primeira loja: o que a consulta pública do CNPJ trouxe (opcional). */
@@ -962,6 +967,8 @@ export interface ExpenseLine {
   /** Próximo mês com outro valor já informado. */
   nextChange: string | null;
   ended: boolean;
+  /** Pagamento só deste mês (13º pago, bônus); os outros são custos fixos. */
+  oneOff: boolean;
 }
 
 /** Despesa excluída, para reativar. */
@@ -989,6 +996,24 @@ export interface CreateBillBody extends ExpenseValueBody {
 export interface CreateEmployeeCostBody extends ExpenseValueBody {
   kind: "SALARY" | "EMPLOYEE_COST";
   name?: string;
+}
+
+/** Um custo fixo da tela única: com `id`, muda o valor; sem, cria pelo nome. */
+export interface FixedCostItem {
+  id?: string;
+  name?: string;
+  amount?: number;
+  percent?: number;
+}
+
+/** `PUT /employees/:id/costs`: salário e custos fixos de uma vez, do mês em diante. Só o que mudou. */
+export interface SaveFixedCostsBody {
+  month: string;
+  /** Ausente = não mexe; null = o salário acaba neste mês. */
+  salary?: number | null;
+  costs: FixedCostItem[];
+  /** Ids dos custos que deixam de contar do mês em diante. */
+  ended: string[];
 }
 
 export interface MonthSummary {
@@ -1083,6 +1108,54 @@ export interface DailyPaymentBody {
   paidFromCash?: boolean;
 }
 
+// ---- Vales e empréstimos (pedido do usuário, 2026-12-09) -------------------------------------
+
+/** Vale e empréstimo: a pessoa passa a dever. Desconto no salário e devolução: a dívida baixa. */
+export type EmployeeAdvanceKind = "ADVANCE" | "LOAN" | "SALARY_DEDUCTION" | "CASH_RETURN";
+
+export interface EmployeeAdvance {
+  id: string;
+  employeeId: string;
+  employeeName: string;
+  jobTitle: string | null;
+  storeId: string;
+  storeName: string;
+  kind: EmployeeAdvanceKind;
+  day: string;
+  amount: number;
+  note: string | null;
+  /** O dinheiro passou pela gaveta (sangria no vale, entrada na devolução). */
+  cash: boolean;
+  createdAt: string;
+  deletedAt: string | null;
+}
+
+/** Quem trabalha na loja, com quanto deve (somado em todas as lojas). */
+export interface AdvancePerson {
+  /** null = tem acesso e nada anotado ainda (o 1º vale cria o cadastro). */
+  employeeId: string | null;
+  membershipId: string | null;
+  name: string;
+  jobTitle: string | null;
+  balance: number;
+}
+
+/** `GET /companies/:id/employees/:id/advances` (só o dono). */
+export interface EmployeeAdvancesView {
+  balance: number;
+  entries: EmployeeAdvance[];
+}
+
+export interface EmployeeAdvanceBody {
+  employeeId?: string;
+  membershipId?: string;
+  kind: EmployeeAdvanceKind;
+  day: string;
+  amount: number;
+  note?: string | null;
+  cash?: boolean;
+}
+
 // ---- Histórico de alterações -----------------------------------------------------------------
 
 export type VersionAction = "CREATED" | "UPDATED" | "DELETED" | "RESTORED";
@@ -1116,7 +1189,8 @@ export type StoreAuditEntity =
   | "command-tabs"
   | "cash-registers"
   | "bottle-movements"
-  | "daily-payments";
+  | "daily-payments"
+  | "employee-advances";
 
 export type CompanyAuditEntity =
   | "products"
@@ -1249,6 +1323,9 @@ export interface PlatformOrganization {
     companyName: string;
     removedAt: string | null;
   }[];
+  /** Como conheceu o sistema; null = conta de antes da pergunta. */
+  discoverySource: string | null;
+  discoveryDetail: string | null;
   /** Código de indicação da organização (null = o responsável ainda não abriu "Indique e ganhe"). */
   referralCode: string | null;
   /** Quem indicou esta organização (null = se cadastrou sem código). */
@@ -1309,6 +1386,138 @@ export interface NotificationBody {
   pollOptions?: string[];
   pollEndsAt?: string;
   pollMultiple?: boolean;
+}
+
+// ---- Plataforma: administradores e painel ----------------------------------------------------
+
+export interface PlatformAdmin {
+  id: string;
+  name: string;
+  email: string;
+  isActive: boolean;
+  platformRole: PlatformRole;
+  createdAt: string;
+  /** Conta principal: o acesso dela é protegido. */
+  isPrimary: boolean;
+  /** Convidado que ainda não entrou. */
+  invited: boolean;
+}
+
+export interface PlatformAdmins {
+  /** false = falta PLATFORM_ADMIN_PIN no servidor: não dá para mudar nada. */
+  pinConfigured: boolean;
+  admins: PlatformAdmin[];
+}
+
+/** A mudança pedida (o PIN vai junto só no envio). */
+export type AdminChange =
+  | { action: "GRANT"; adminEmail: string; name: string; role: PlatformRole }
+  | { action: "CHANGE_ROLE"; userId: string; role: PlatformRole }
+  | { action: "REVOKE"; userId: string };
+
+export interface AdminChangePending {
+  id: string;
+  expiresAt: string;
+  /** Para onde o código foi ("ma***@gmail.com"). */
+  sentTo: string;
+  description: string;
+}
+
+export interface AdminChangeResult {
+  message: string;
+  passwordSetupSent: boolean;
+}
+
+export type AnalyticsStatus = SubscriptionStatus | "TRIAL_EXPIRED";
+export type AnalyticsSource = "REPRESENTATIVE" | "CUSTOMER" | "DIRECT";
+export type UsageBucket = "WEEK" | "MONTH" | "STOPPED" | "NEVER";
+
+export interface ConversionStats {
+  signups: number;
+  converted: number;
+  /** Ainda no teste (ou isentas sem compra). */
+  undecided: number;
+  /** % dos que já decidiram; null = ninguém ainda. */
+  rate: number | null;
+}
+
+export interface PlaceRow {
+  /** UF; null = sem endereço. */
+  state: string | null;
+  city?: string;
+  organizations: number;
+  paying: number;
+  stores: number;
+  share: number;
+}
+
+/** Painel da plataforma. Campos de dinheiro (`...InCents`, `money`) só vêm para o administrador. */
+export interface PlatformAnalytics {
+  period: { from: string | null; to: string | null; granularity: "DAY" | "MONTH" };
+  totals: {
+    /** Cadastradas no período. */
+    organizations: number;
+    /** De todas as datas. */
+    allOrganizations: number;
+    stores: number;
+    paying: number;
+    inTrial: number;
+    /** Pagaram pela 1ª vez no período (cadastradas em qualquer data). */
+    converted: number;
+    canceled: number;
+  };
+  conversion: ConversionStats;
+  money: { monthlyInCents: number; purchasesInCents: number; purchases: number } | null;
+  series: {
+    /** "AAAA-MM-DD" ou "AAAA-MM". */
+    bucket: string;
+    signups: number;
+    converted: number;
+    canceled: number;
+    purchasesInCents?: number;
+  }[];
+  byStatus: { status: AnalyticsStatus; count: number; share: number }[];
+  byState: PlaceRow[];
+  byCity: PlaceRow[];
+  byPlan: {
+    planId: string;
+    name: string;
+    paying: number;
+    purchased: number;
+    share: number;
+    monthlyInCents?: number;
+  }[];
+  /** Resposta do cadastro; null = conta de antes da pergunta. */
+  byDiscovery: (ConversionStats & { source: string | null; share: number })[];
+  discoveryOthers: { text: string; count: number }[];
+  bySource: (ConversionStats & { source: AnalyticsSource; share: number })[];
+  representatives: {
+    id: string;
+    name: string;
+    code: string;
+    removed: boolean;
+    signups: number;
+    rate: number | null;
+    sales: number;
+    bySubscription: number;
+    byPurchase: number;
+    monthlyInCents?: number;
+    purchasesInCents?: number;
+    commissionInCents?: number;
+  }[];
+  usage: {
+    total: number;
+    buckets: { bucket: UsageBucket; count: number; share: number }[];
+    inactive: {
+      organizationId: string;
+      name: string;
+      status: AnalyticsStatus;
+      createdAt: string;
+      lastSaleAt: string | null;
+      sales30d: number;
+      bucket: UsageBucket;
+    }[];
+  };
 }
 
 // ---- Indicação e descontos -------------------------------------------------------------------

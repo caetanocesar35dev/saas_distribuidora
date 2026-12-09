@@ -1,6 +1,7 @@
 "use client";
 
 import { SearchIcon } from "lucide-react";
+import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/app/confirm-dialog";
@@ -118,13 +119,23 @@ export function UsersView() {
                       )}
                     </TableCell>
                     <TableCell className="text-right">
-                      <PlatformActionButton
-                        variant="outline"
-                        size="sm"
-                        onClick={() => setToggling(user)}
-                      >
-                        {user.isActive ? "Desativar" : "Ativar"}
-                      </PlatformActionButton>
+                      {/* Quem tem acesso à plataforma muda só em Administradores (PIN e código). */}
+                      {user.platformRole ? (
+                        <Link
+                          href="/plataforma/administradores"
+                          className="text-sm text-primary hover:underline"
+                        >
+                          Ver em Administradores
+                        </Link>
+                      ) : (
+                        <PlatformActionButton
+                          variant="outline"
+                          size="sm"
+                          onClick={() => setToggling(user)}
+                        >
+                          {user.isActive ? "Desativar" : "Ativar"}
+                        </PlatformActionButton>
+                      )}
                     </TableCell>
                   </TableRow>
                 ))}

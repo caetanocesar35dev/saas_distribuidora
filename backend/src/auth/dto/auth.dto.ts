@@ -1,4 +1,5 @@
 import { Transform, Type } from 'class-transformer';
+import { DISCOVERY_SOURCES, type DiscoverySource } from '../discovery';
 import {
   MOBILE_MESSAGE,
   MOBILE_REGEX,
@@ -17,6 +18,7 @@ import {
 import {
   Equals,
   IsEmail,
+  IsIn,
   IsNotEmpty,
   IsOptional,
   IsString,
@@ -25,6 +27,7 @@ import {
   Matches,
   MaxLength,
   MinLength,
+  ValidateIf,
   ValidateNested,
 } from 'class-validator';
 
@@ -121,6 +124,18 @@ export class SignupDto {
   @IsString({ message: MOBILE_MESSAGE })
   @Matches(MOBILE_REGEX, { message: MOBILE_MESSAGE })
   phone: string;
+
+  /** Como conheceu o sistema: obrigatório (decidido pelo usuário, 2026-12-02). */
+  @IsIn(DISCOVERY_SOURCES, { message: 'Diga como você conheceu o sistema.' })
+  discoverySource: DiscoverySource;
+
+  /** Só em "Outro": o que a pessoa escreveu. */
+  @ValidateIf((dto: SignupDto) => dto.discoverySource === 'OTHER')
+  @Transform(trim)
+  @IsString()
+  @IsNotEmpty({ message: 'Escreva como você conheceu o sistema.' })
+  @MaxLength(120)
+  discoveryDetail?: string;
 
   /**
    * Endereço e telefone da primeira loja, opcionais. A tela preenche com o que a consulta pública

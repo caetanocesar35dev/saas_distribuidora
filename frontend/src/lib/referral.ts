@@ -22,9 +22,10 @@ export function normalizeReferralCode(value: string): string {
     .toUpperCase();
 }
 
-/** Link de cadastro que já preenche o código. */
-export function referralLink(origin: string, code: string): string {
-  return `${origin.replace(/\/$/, "")}/cadastro?ref=${encodeURIComponent(code)}`;
+/** Link de cadastro que já preenche o código. `via` marca a resposta de como conheceu o sistema. */
+export function referralLink(origin: string, code: string, via?: string): string {
+  const link = `${origin.replace(/\/$/, "")}/cadastro?ref=${encodeURIComponent(code)}`;
+  return via ? `${link}&via=${encodeURIComponent(via)}` : link;
 }
 
 /** Mensagem pronta para mandar no WhatsApp. */

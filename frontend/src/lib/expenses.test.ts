@@ -19,6 +19,7 @@ const line = (extra: Partial<ExpenseLine> = {}): ExpenseLine => ({
   percent: null,
   nextChange: null,
   ended: false,
+  oneOff: false,
   ...extra,
 });
 

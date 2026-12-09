@@ -56,7 +56,7 @@ export class AuthService {
     return this.config.get('BCRYPT_ROUNDS', { infer: true });
   }
 
-  private hashPassword(password: string): Promise<string> {
+  hashPassword(password: string): Promise<string> {
     return bcrypt.hash(password, this.rounds);
   }
 
@@ -155,6 +155,9 @@ export class AuthService {
             trialEndsAt,
             billingEmail: dto.email,
             billingDocument: cnpj,
+            discoverySource: dto.discoverySource,
+            discoveryDetail:
+              dto.discoverySource === 'OTHER' ? dto.discoveryDetail : null,
           },
         });
         const company = await tx.company.create({

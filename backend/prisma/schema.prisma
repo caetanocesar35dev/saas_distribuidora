@@ -276,6 +276,12 @@ model Organization {
   /// abre "Indique e ganhe". Único também em relação aos códigos dos representantes.
   referralCode String? @unique
 
+  /// Como conheceu o sistema, respondido no cadastro (códigos em src/auth/discovery.ts). null = conta
+  /// de antes da pergunta (2026-12-02).
+  discoverySource String?
+  /// O que a pessoa escreveu em "Outro".
+  discoveryDetail String?
+
   companies     Company[]
   billingEvents BillingEvent[]
   referredBy    Referral?              @relation("ReferralReferred")
@@ -367,10 +373,11 @@ model Store {
   paymentsReceived   CustomerPayment[]           @relation("PaymentsReceivedAtStore")
   paymentAllocations CustomerPaymentAllocation[] @relation("PaymentAllocationsForStore")
 
-  employees     Employee[]
-  expenses      Expense[]
-  expenseValues ExpenseValue[]
-  dailyPayments DailyPayment[]
+  employees        Employee[]
+  expenses         Expense[]
+  expenseValues    ExpenseValue[]
+  dailyPayments    DailyPayment[]
+  employeeAdvances EmployeeAdvance[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -842,8 +849,9 @@ model CashMovement {
   description    String?
   createdAt      DateTime     @default(now())
 
-  cashRegister CashRegister  @relation(fields: [cashRegisterId], references: [id], onDelete: Restrict)
-  dailyPayment DailyPayment?
+  cashRegister    CashRegister     @relation(fields: [cashRegisterId], references: [id], onDelete: Restrict)
+  dailyPayment    DailyPayment?
+  employeeAdvance EmployeeAdvance?
 
   // Auditoria
   modifierId       String?
@@ -1301,11 +1309,12 @@ model Employee {
   /// Só de quem não tem acesso: a loja em que trabalha. null = mais de uma (custo da empresa).
   storeId      String?
 
-  company       Company        @relation(fields: [companyId], references: [id], onDelete: Restrict)
-  membership    Membership?    @relation(fields: [membershipId], references: [id], onDelete: Restrict)
-  store         Store?         @relation(fields: [storeId], references: [id], onDelete: Restrict)
-  expenses      Expense[]
-  dailyPayments DailyPayment[]
+  company          Company           @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  membership       Membership?       @relation(fields: [membershipId], references: [id], onDelete: Restrict)
+  store            Store?            @relation(fields: [storeId], references: [id], onDelete: Restrict)
+  expenses         Expense[]
+  dailyPayments    DailyPayment[]
+  employeeAdvances EmployeeAdvance[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -1405,6 +1414,45 @@ model DailyPayment {
   @@map("tb_daily_payments")
 }
 
+/// Tipo do lançamento de vale ou empréstimo ao funcionário.
+enum EmployeeAdvanceKind {
+  ADVANCE // vale (adiantamento do salário): a pessoa passa a dever
+  LOAN // empréstimo: a pessoa passa a dever
+  SALARY_DEDUCTION // descontado no salário: a dívida baixa
+  CASH_RETURN // devolveu em dinheiro: a dívida baixa
+}
+
+/// Vales e empréstimos ao funcionário e o que voltou (pedido do usuário, 2026-12-09). NÃO é despesa
+/// (o custo continua sendo o salário): o saldo devedor é a soma de ADVANCE e LOAN menos
+/// SALARY_DEDUCTION e CASH_RETURN, e não é gravado. Lança o dono ou o gerente, na loja; o dinheiro
+/// que passa pela gaveta gera o movimento de caixa (`cashMovementId`).
+model EmployeeAdvance {
+  id             String              @id @default(uuid())
+  employeeId     String
+  storeId        String
+  kind           EmployeeAdvanceKind
+  day            DateTime            @db.Date
+  amount         Float
+  note           String?
+  cashMovementId String?             @unique
+
+  employee     Employee      @relation(fields: [employeeId], references: [id], onDelete: Restrict)
+  store        Store         @relation(fields: [storeId], references: [id], onDelete: Restrict)
+  cashMovement CashMovement? @relation(fields: [cashMovementId], references: [id], onDelete: Restrict)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Auditoria
+  modifierId       String?
+  modifiedEndpoint String?
+  deletedAt        DateTime?
+
+  @@index([storeId, day])
+  @@index([employeeId])
+  @@map("tb_employee_advances")
+}
+
 // ============================================================
 // HISTÓRICO DE AUDITORIA (th_*) — escrito SOMENTE pelo trigger fc_auditoria
 // ============================================================
@@ -1491,6 +1539,8 @@ model OrganizationHistory {
   billingSubscriptionId     String?
   billingPixAuthorizationId String?
   referralCode              String?
+  discoverySource           String?
+  discoveryDetail           String?
   createdAt                 DateTime
 
   modifierId       String?
@@ -2255,4 +2305,26 @@ model DailyPaymentHistory {
 
   @@index([id, historyEnd], map: "ix_th_daily_payment_history_vigente")
   @@map("th_daily_payment_history")
+}
+
+model EmployeeAdvanceHistory {
+  historyId      String              @id @default(dbgenerated("(gen_random_uuid())::text"))
+  id             String
+  employeeId     String
+  storeId        String
+  kind           EmployeeAdvanceKind
+  day            DateTime            @db.Date
+  amount         Float
+  note           String?
+  cashMovementId String?
+  createdAt      DateTime
+
+  modifierId       String?
+  modifiedEndpoint String?
+  deletedAt        DateTime?
+  historyStart     DateTime
+  historyEnd       DateTime?
+
+  @@index([id, historyEnd], map: "ix_th_employee_advance_history_vigente")
+  @@map("th_employee_advance_history")
 }

@@ -23,7 +23,7 @@ test.describe("troca de plano pelo dono", () => {
     const originalPlanId = orgs.find((o) => o.id === company.organizationId)!.plan.id;
     const plans = await backend<PlanRow[]>("GET", "/plans");
     const basico = plans.find((p) => p.name === "Básico");
-    test.skip(!basico, "Rode o seed para criar os planos (npm run db:seed).");
+    test.skip(!basico, "Rode o seed para criar os planos (npm run db:seed:demo).");
 
     try {
       await page.goto(`/empresa/${company.companyId}/assinatura`);
@@ -70,7 +70,7 @@ test.describe("troca de plano pelo dono", () => {
       "/plans",
     );
     const basico = plans.find((p) => p.name === "Básico");
-    test.skip(!basico?.purchasePriceInCents, "Rode o seed para pôr os preços únicos (npm run db:seed).");
+    test.skip(!basico?.purchasePriceInCents, "Rode o seed para pôr os preços únicos (npm run db:seed:demo).");
 
     await page.goto(`/empresa/${company.companyId}/assinatura`);
     const section = page.locator("section").filter({
@@ -109,7 +109,7 @@ test.describe("compras na plataforma", () => {
       "/plans",
     );
     const basico = plans.find((p) => p.name === "Básico" && p.purchasePriceInCents);
-    test.skip(!basico, "Rode o seed para pôr os preços únicos (npm run db:seed).");
+    test.skip(!basico, "Rode o seed para pôr os preços únicos (npm run db:seed:demo).");
     await backend("POST", `/organizations/${company.organizationId}/purchase`, {
       token: company.token,
       body: { planId: basico!.id },
@@ -131,7 +131,7 @@ test.describe("compras na plataforma", () => {
       (PlanRow & { subscriptionCommissionInCents: number; purchaseCommissionInCents: number })[]
     >("GET", "/platform/plans", { token });
     const basico = plans.find((p) => p.name === "Básico");
-    test.skip(!basico, "Rode o seed para criar os planos (npm run db:seed).");
+    test.skip(!basico, "Rode o seed para criar os planos (npm run db:seed:demo).");
     const original = basico!.subscriptionCommissionInCents;
 
     try {

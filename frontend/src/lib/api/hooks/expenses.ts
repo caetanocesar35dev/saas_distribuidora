@@ -3,6 +3,10 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { companyApi, storeApi } from "@/lib/api/client";
 import type {
+  AdvancePerson,
+  EmployeeAdvance,
+  EmployeeAdvanceBody,
+  EmployeeAdvancesView,
   CompanyResult,
   CreateBillBody,
   CreateEmployeeCostBody,
@@ -17,6 +21,7 @@ import type {
   ExpenseValueBody,
   MemberEmployeeBody,
   MessageResponse,
+  SaveFixedCostsBody,
   StoreResult,
 } from "@/lib/api/types";
 import { adminKeys } from "./admin";
@@ -82,8 +87,7 @@ export function useCreateBill(companyId: string, storeId: string) {
 export function useDeletedBills(companyId: string, storeId: string, enabled: boolean) {
   return useQuery({
     queryKey: expenseKeys.deletedBills(storeId),
-    queryFn: () =>
-      companyApi(companyId).get<DeletedExpense[]>(`/stores/${storeId}/bills/deleted`),
+    queryFn: () => companyApi(companyId).get<DeletedExpense[]>(`/stores/${storeId}/bills/deleted`),
     enabled,
   });
 }
@@ -157,8 +161,7 @@ export function useDeleteEmployee(companyId: string) {
 export function useRestoreEmployee(companyId: string) {
   const refresh = useRefresh();
   return useMutation({
-    mutationFn: (id: string) =>
-      companyApi(companyId).post<Employee>(`/employees/${id}/restore`),
+    mutationFn: (id: string) => companyApi(companyId).post<Employee>(`/employees/${id}/restore`),
     onSuccess: () => refresh(companyId),
   });
 }
@@ -209,9 +212,31 @@ export function useAddEmployeeCost(companyId: string) {
     }) => {
       const api = companyApi(companyId);
       const id =
-        employeeId ??
-        (await api.put<Employee>(`/members/${membershipId}/employee`, {})).id;
+        employeeId ?? (await api.put<Employee>(`/members/${membershipId}/employee`, {})).id;
       await api.post<MessageResponse>(`/employees/${id}/costs`, body);
+      return { employeeId: id };
+    },
+    onSuccess: () => refresh(companyId),
+  });
+}
+
+/** Salário e custos fixos de uma vez (tela única). Quem tem acesso e nada anotado ganha o cadastro. */
+export function useSaveFixedCosts(companyId: string) {
+  const refresh = useRefresh();
+  return useMutation({
+    mutationFn: async ({
+      employeeId,
+      membershipId,
+      body,
+    }: {
+      employeeId: string | null;
+      membershipId: string | null;
+      body: SaveFixedCostsBody;
+    }) => {
+      const api = companyApi(companyId);
+      const id =
+        employeeId ?? (await api.put<Employee>(`/members/${membershipId}/employee`, {})).id;
+      await api.put<MessageResponse>(`/employees/${id}/costs`, body);
       return { employeeId: id };
     },
     onSuccess: () => refresh(companyId),
@@ -251,8 +276,7 @@ export function useDeleteDailyWorker(storeId: string, companyId: string) {
 export function useRestoreDailyWorker(storeId: string, companyId: string) {
   const refresh = useRefresh();
   return useMutation({
-    mutationFn: (id: string) =>
-      storeApi(storeId).post<Employee>(`/daily-workers/${id}/restore`),
+    mutationFn: (id: string) => storeApi(storeId).post<Employee>(`/daily-workers/${id}/restore`),
     onSuccess: () => refresh(companyId),
   });
 }
@@ -300,5 +324,84 @@ export function useRestoreDailyPayment(storeId: string) {
     mutationFn: (id: string) =>
       storeApi(storeId).post<MessageResponse>(`/daily-payments/${id}/restore`),
     onSuccess: refresh,
+  });
+}
+
+// ---- Vales e empréstimos (gerente ou dono) ---------------------------------------------------
+
+export const advanceKeys = {
+  all: ["advances"] as const,
+  people: (storeId: string) => ["advances", "people", storeId] as const,
+  list: (storeId: string, month: string, deleted: boolean) =>
+    ["advances", "list", storeId, month, deleted] as const,
+  employee: (employeeId: string) => ["advances", "employee", employeeId] as const,
+};
+
+export function useAdvancePeople(storeId: string, enabled = true) {
+  return useQuery({
+    queryKey: advanceKeys.people(storeId),
+    queryFn: () => storeApi(storeId).get<AdvancePerson[]>("/advance-people"),
+    enabled,
+  });
+}
+
+export function useAdvances(storeId: string, month: string, deleted = false, enabled = true) {
+  return useQuery({
+    queryKey: advanceKeys.list(storeId, month, deleted),
+    queryFn: () =>
+      storeApi(storeId).get<EmployeeAdvance[]>("/advances", {
+        month,
+        deleted: deleted || undefined,
+      }),
+    enabled,
+  });
+}
+
+/** Tudo de uma pessoa, em todas as lojas (só o dono). */
+export function useEmployeeAdvances(companyId: string, employeeId: string | null) {
+  return useQuery({
+    queryKey: advanceKeys.employee(employeeId ?? ""),
+    queryFn: () =>
+      companyApi(companyId).get<EmployeeAdvancesView>(`/employees/${employeeId}/advances`),
+    enabled: employeeId !== null,
+  });
+}
+
+/** Recarrega os vales, o caixa da loja e (no 1º vale de quem tem acesso) a equipe e os custos. */
+function useRefreshAdvances() {
+  const client = useQueryClient();
+  const refresh = useRefresh();
+  return (storeId: string) =>
+    Promise.all([
+      refresh(),
+      client.invalidateQueries({ queryKey: advanceKeys.all }),
+      client.invalidateQueries({ queryKey: cashKeys.all(storeId) }),
+    ]);
+}
+
+export function useCreateAdvance() {
+  const refresh = useRefreshAdvances();
+  return useMutation({
+    mutationFn: ({ storeId, body }: { storeId: string; body: EmployeeAdvanceBody }) =>
+      storeApi(storeId).post<EmployeeAdvance>("/advances", body),
+    onSuccess: (_, { storeId }) => refresh(storeId),
+  });
+}
+
+export function useCancelAdvance() {
+  const refresh = useRefreshAdvances();
+  return useMutation({
+    mutationFn: ({ storeId, id }: { storeId: string; id: string }) =>
+      storeApi(storeId).delete<MessageResponse>(`/advances/${id}`),
+    onSuccess: (_, { storeId }) => refresh(storeId),
+  });
+}
+
+export function useRestoreAdvance() {
+  const refresh = useRefreshAdvances();
+  return useMutation({
+    mutationFn: ({ storeId, id }: { storeId: string; id: string }) =>
+      storeApi(storeId).post<MessageResponse>(`/advances/${id}/restore`),
+    onSuccess: (_, { storeId }) => refresh(storeId),
   });
 }

@@ -17,6 +17,10 @@ describe("indicação", () => {
     expect(referralLink("https://app.com/", "DISTRI-7K2")).toBe(
       "https://app.com/cadastro?ref=DISTRI-7K2",
     );
+    // o link do representante já marca a resposta de como conheceu o sistema
+    expect(referralLink("https://app.com", "RAFAEL-REP", "representante")).toBe(
+      "https://app.com/cadastro?ref=RAFAEL-REP&via=representante",
+    );
   });
 
   it("monta a mensagem e o link do WhatsApp", () => {

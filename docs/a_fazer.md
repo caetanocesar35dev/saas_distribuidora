@@ -137,8 +137,12 @@ Compras).
    empresa** (soma de todas as lojas); acima dele, o **atendente é bloqueado** e gerente/dono
    veem o aviso e podem confirmar a venda. O backend confere. **Feito (2026-10-21):** campo no
    cadastro do cliente, cartão "Limite de crédito" no detalhe e aviso no PDV e na comanda.
-8. [ ] **Comprovante imprimível ou por WhatsApp** da venda, do pagamento de fiado e do fechamento
-   de caixa (não fiscal).
+8. [x] **Comprovante imprimível ou por WhatsApp** da venda, do pagamento de fiado e do fechamento
+   de caixa (não fiscal). **Feito (2026-12-02):** botões Imprimir e WhatsApp ao concluir a venda, ao
+   receber fiado e ao fechar o caixa, e Comprovante (segunda via) na venda, nos pagamentos do cliente e
+   em Caixas anteriores. Bobina de 80 ou 58 mm e impressão sozinha por computador (engrenagem). Só
+   frontend, sem mudança no banco. **Falta:** testar numa impressora de cupom de verdade (o usuário vai
+   comprar; sugestão: Elgin i9).
 9. [ ] **Relatórios com exportação e area do contador** (CSV/Excel): vendas por período e por produto, produtos mais
    vendidos e lista de devedores.
 10. [ ] **Transferência de estoque entre lojas.** Hoje só dá para fazer como saída numa loja e
@@ -260,7 +264,7 @@ Compras).
       é recusado.
     **Feito (2026-10-30):** Assinatura › Planos (cartões com preço e limites; o que não cabe fica
     apagado com o motivo), rota `PATCH /organizations/:id/plan` (liberada em somente leitura) e o
-    seed com os cinco planos (`npm run db:seed` atualiza um banco que já tem o seed; o antigo "Pro"
+    seed com os cinco planos (hoje `npm run db:seed:demo` atualiza um banco que já tem o seed; o antigo "Pro"
     virou "Rede"). Sem mudança no banco. **Revisto em 2026-11-27** (item 32): os limites passaram a
     ser lojas e funcionários, com uma só empresa por assinatura, e os preços mudaram.
 
@@ -346,7 +350,7 @@ Compras).
     - O "teste terminou" e o "carência terminou" passam a levar o botão direto para pagar.
     **Talvez depois:** resumo semanal para o dono (faturamento, fiado em aberto, estoque baixo),
     só se os primeiros clientes quiserem.
-21. [ ] revisar termos de uso e privacidade
+21. [x] revisar termos de uso e privacidade
 22. [x] adicionar whatsapp e instagram
 23. [x] ao convidar uma pessoa, ter a opcao de dar acesso a todas as lojas de uma vez. **Feito
     (2026-11-06):** em Equipe › Convidar pessoa, com 2 lojas ou mais, aparece "Todas as lojas (N)",
@@ -368,7 +372,7 @@ Compras).
     - Opcional: um ícone próprio (`app/icon.svg`) para aparecer ao lado do site no Google, e o
       título principal da apresentação citar "sistema para distribuidora de bebidas" (hoje só o
       título da aba e a imagem citam).
-25. [ ] CACHE
+25. [x] CACHE
 26. [x] votacao nas notificacoes e marcar todas como lidas. **Feito (2026-11-18):**
     - **Marcar todas:** `POST /me/notifications/read-all` (só as publicadas e não expiradas; as já
       lidas mantêm a data) e o botão "Marcar todas como lidas" na tela Notificações e no sino.
@@ -481,6 +485,31 @@ Compras).
           pagamento, despesa da empresa que não é de nenhuma loja (contador) e gráfico do lucro final
           mês a mês.
 
-          36. [ ] melhorar a minha area de admin (e poder criar outros admins)
+          36. [x] melhorar a minha area de admin (e poder criar outros admins)
+              **Feito (2026-12-02).** Plataforma › Administradores (PIN + código por e-mail) e Plataforma ›
+              Painel, com gráficos. Sem mudança no banco.
+              **Decidido pelo usuário (2026-12-02):**
+              - O sócio é administrador **igual** ao usuário; a conta do administrador **mais antigo fica
+                protegida** (ninguém a desativa nem tira o papel dela).
+              - Criar administrador, trocar o papel ou tirar o acesso de um exige **PIN** (um só, no `.env`,
+                que só o usuário sabe) **e código por e-mail** (6 dígitos, 10 minutos), com throttler.
+              - Dashboard: distribuidoras por situação, estado e cidade, receita, conversão, representantes
+                e origem. De cada distribuidora, só a **última venda e quantas vendas em 30 dias** (nunca
+                faturamento, lucro nem clientes; entra na Política de Privacidade). O **Suporte** vê, menos
+                dinheiro e comissões. Estados em **barras com %** (mapa do Brasil depois).
+              **Falta você:** preencher `PLATFORM_ADMIN_PIN` no `backend/.env` e reiniciar o backend.
+              **Primeiro administrador (decidido pelo usuário, 2026-12-02):** `npm run db:seed` agora cria **só**
+              ele, com `PLATFORM_ADMIN_NAME`, `PLATFORM_ADMIN_EMAIL` e `PLATFORM_ADMIN_PASSWORD` (senha
+              temporária, trocada depois em Minha conta) do `.env`. Sem a senha, mostra o
+              link para criar a senha), e serve para produção. Os dados de demonstração foram para
+              `npm run db:seed:demo`, que nunca roda em produção. Os **planos** o administrador cria em
+              Plataforma › Planos (inclusive o de teste, R$ 0); até existir um, o cadastro responde "Nenhum
+              plano disponível para o cadastro".
+              **Filtro e pergunta do cadastro (pedido do usuário, 2026-12-02). Feito.** O Painel filtra por um
+              mês, por intervalo de datas, pelos últimos 3, 6 ou 12 meses e por este ano. O cadastro pergunta
+              como a pessoa conheceu o sistema (**obrigatória**, decidido pelo usuário), e o Painel mostra as
+              respostas com a conversão de cada uma. Migration `20261202100000_organization_discovery`
+              (aprovada pelo usuário). Os links de representante copiados antes disso continuam valendo, mas
+              não marcam a resposta sozinhos.
 
-
+37- nota fiscal do dono da distribuidora por email
