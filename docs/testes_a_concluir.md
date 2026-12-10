@@ -97,37 +97,37 @@ Logins do seed, todos com a senha `123456`: `dono@exemplo.com`, `gerente@exemplo
 
 ## 10a. Indicação e descontos
 
-- [ ] Como dono (`dono@exemplo.com`), abrir Menu do usuário › Indique e ganhe: aparecem o código, o
+- [x] Como dono (`dono@exemplo.com`), abrir Menu do usuário › Indique e ganhe: aparecem o código, o
   link e os botões Compartilhar no WhatsApp (abre o WhatsApp com a mensagem pronta), Copiar link e
   Copiar código. Como gerente, o item não aparece no menu.
-- [ ] Abrir o link copiado numa janela anônima: o cadastro abre com o código já preenchido. Criar a
+- [x] Abrir o link copiado numa janela anônima: o cadastro abre com o código já preenchido. Criar a
   conta (nova) com ele.
-- [ ] Digitar um código que não existe no cadastro: aparece "Código de indicação não encontrado." e
+- [x] Digitar um código que não existe no cadastro: aparece "Código de indicação não encontrado." e
   a conta não é criada.
-- [ ] Na conta nova (a indicada), aparece o selo verde "-20%" ao lado do sino; clicando, mostra 2
+- [x] Na conta nova (a indicada), aparece o selo verde "-20%" ao lado do sino; clicando, mostra 2
   meses com 20% de desconto.
-- [ ] De volta ao dono, em Indique e ganhe › Quem você indicou: a conta nova aparece como "Aguardando
+- [x] De volta ao dono, em Indique e ganhe › Quem você indicou: a conta nova aparece como "Aguardando
   o 1º pagamento", e o dono ainda não ganhou desconto.
-- [ ] Como `admin@plataforma.com`, em Organizações, abrir a conta nova (a seção Indicação mostra
+- [x] Como `admin@plataforma.com`, em Organizações, abrir a conta nova (a seção Indicação mostra
   quem indicou) e pôr a Situação em Ativa. A indicação vira "Confirmada" e o dono ganha 2 meses
   (o selo aparece para ele).
-- [ ] Em Plataforma › Representantes, cadastrar um representante (telefone, chave Pix, código
+- [x] Em Plataforma › Representantes, cadastrar um representante (telefone, chave Pix, código
   próprio). Tentar repetir o código de um cliente ou de outro representante: é recusado.
-- [ ] Criar uma conta com o código do representante, escolher (ou pôr pela plataforma) o plano
+- [x] Criar uma conta com o código do representante, escolher (ou pôr pela plataforma) o plano
   Profissional e pôr em Ativa: em Plataforma › Indicações, a comissão aparece com o valor de
   "Comissão quando assina" do Profissional (em Plataforma › Comissões; começa em R$ 249,50), "A
   pagar · assinatura do Profissional". Clicar em Pix enviado: passa para "Pago em ..." e para Já pago
   no painel.
-- [ ] **Portal do representante:** em Representantes, coluna Portal, clicar em Convidar, informar
+- [x] **Portal do representante:** em Representantes, coluna Portal, clicar em Convidar, informar
   um e-mail seu e enviar. A coluna mostra "Convite enviado". Chega o e-mail "Seu acesso ao portal do
   representante" com o botão para criar a senha; criar a senha e entrar: cai direto em
   `/representante`, com o código, o link, os totais e as distribuidoras que usaram o código (só nome,
   data e situação, sem CNPJ nem contato). Em Representantes, a coluna passa para "Ativo".
-- [ ] No portal, Trocar chave Pix com a senha errada: aparece "Senha incorreta." e nada muda. Com a
+- [x] No portal, Trocar chave Pix com a senha errada: aparece "Senha incorreta." e nada muda. Com a
   senha certa: a chave muda, chega o e-mail "Sua chave Pix foi alterada" (só com o fim da chave) e,
   como `admin@plataforma.com`, a chave aparece com "Trocada pelo representante em ..." em
   Representantes e no "Pix enviado" de Indicações. Editar a chave pela plataforma apaga o aviso.
-- [ ] Tirar acesso (coluna Portal) com o portal aberto em outra janela: ao recarregar, ele mostra
+- [x] Tirar acesso (coluna Portal) com o portal aberto em outra janela: ao recarregar, ele mostra
   "Área restrita". Convidar de novo devolve o acesso. Excluir o representante também fecha o portal;
   reativar devolve. Pelo seed, dá para entrar direto com `representante@exemplo.com` (senha do
   seed).
@@ -137,7 +137,7 @@ Logins do seed, todos com a senha `123456`: `dono@exemplo.com`, `gerente@exemplo
   comissão já paga não pode ser cancelada.
 - [ ] Conferir o painel de Indicações: totais, representantes, clientes que mais indicam e
   organizações com desconto a usar; filtros da lista (situação, origem, representante, comissão).
-- [ ] Excluir o representante e tentar criar uma conta com o código dele: aparece "Código de
+- [x] Excluir o representante e tentar criar uma conta com o código dele: aparece "Código de
   indicação não encontrado." Depois, marcar "Mostrar os representantes excluídos", Reativar e criar
   a conta de novo com o mesmo código: agora é aceito.
 

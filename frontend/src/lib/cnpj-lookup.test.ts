@@ -69,6 +69,18 @@ describe("parseCnpjResponse", () => {
         },
       }),
     ).toMatchObject({ nomeFantasia: null, zipCode: null, phone: null, state: "EX" });
+    // Celular antigo (8 dígitos) e fixo começando por 1: a API recusaria, então fica sem telefone.
+    for (const telefone1 of ["99585599", "12345678"])
+      expect(
+        parseCnpjResponse({ razao_social: "X SA", estabelecimento: { ddd1: "31", telefone1 } })
+          ?.phone,
+      ).toBeNull();
+    expect(
+      parseCnpjResponse({
+        razao_social: "X SA",
+        estabelecimento: { ddd1: "31", telefone1: "995855990" },
+      })?.phone,
+    ).toBe("(31) 99585-5990");
     expect(
       parseCnpjResponse({ razao_social: "X SA", estabelecimento: { estado: { sigla: "XXX" } } })
         ?.state,

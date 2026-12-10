@@ -513,3 +513,4 @@ Compras).
               não marcam a resposta sozinhos.
 
 37- nota fiscal do dono da distribuidora por email
+38 - resetar senha caso pessoa tenha esquecido, e tambem tenha perdido acesso ao email

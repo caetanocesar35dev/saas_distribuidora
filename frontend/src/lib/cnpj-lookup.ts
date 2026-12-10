@@ -1,4 +1,4 @@
-import { formatPhone, isValidCnpj, normalizeCnpj, onlyDigits } from "@/lib/format";
+import { formatPhone, isValidCnpj, isValidPhone, normalizeCnpj, onlyDigits } from "@/lib/format";
 
 /**
  * Consulta pública de CNPJ (CNPJ.ws, gratuita, sem chave). É chamada direto do navegador (a API
@@ -61,7 +61,9 @@ export function parseCnpjResponse(body: unknown): CnpjData | null {
   return {
     razaoSocial,
     nomeFantasia: text(e.nome_fantasia),
-    phone: phone.length === 10 || phone.length === 11 ? formatPhone(phone) : null,
+    // Mesma regra do backend: a Receita às vezes traz número antigo (celular com 8 dígitos), que
+    // a API recusaria e travaria o cadastro. Fora do formato, a loja fica sem telefone.
+    phone: isValidPhone(phone) ? formatPhone(phone) : null,
     zipCode: cep.length === 8 ? `${cep.slice(0, 5)}-${cep.slice(5)}` : null,
     street: fit(street || null, 200),
     number: fit(text(e.numero), 20),

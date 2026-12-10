@@ -23,9 +23,14 @@ export function PixKeyInfo({
         {pixKey}
       </p>
       {recent && changedAt && (
-        <p className="mt-0.5 flex items-center gap-1 text-xs font-medium text-amber-700 dark:text-amber-400">
-          <TriangleAlertIcon className="size-3.5 shrink-0" />
-          Trocada pelo representante em {formatDateTime(changedAt)}
+        <p className="mt-1 flex items-start gap-1 text-xs leading-snug font-medium text-amber-700 dark:text-amber-400">
+          <TriangleAlertIcon className="mt-px size-3.5 shrink-0" />
+          {/* Em duas linhas: numa linha só, o aviso invadia a coluna ao lado (Código). */}
+          <span className="min-w-0">
+            Trocada pelo representante
+            <br />
+            em {formatDateTime(changedAt)}
+          </span>
         </p>
       )}
     </div>
