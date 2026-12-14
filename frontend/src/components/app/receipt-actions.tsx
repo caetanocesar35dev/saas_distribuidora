@@ -1,7 +1,8 @@
 "use client";
 
-import { MessageCircleIcon, PrinterIcon, ReceiptTextIcon, SettingsIcon } from "lucide-react";
+import { PrinterIcon, ReceiptTextIcon, SettingsIcon } from "lucide-react";
 import { useState } from "react";
+import { WHATSAPP_BUTTON, WhatsAppIcon } from "@/components/app/contact-channels";
 import { FormField } from "@/components/app/form";
 import { SelectField } from "@/components/app/inputs";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -22,6 +23,7 @@ import {
   type PrintSettings,
 } from "@/lib/print";
 import { receiptHtml, receiptWhatsappUrl, type Receipt, type ReceiptStore } from "@/lib/receipt";
+import { cn } from "@/lib/utils";
 
 /** Preferências de impressão deste computador. */
 function PrintSettingsDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
@@ -82,7 +84,8 @@ function PrintSettingsForm({ onClose }: { onClose: () => void }) {
         <span>
           Página do tamanho do cupom
           <span className="block text-xs text-muted-foreground">
-            Desmarque se o cupom sair cortado ou em branco: aí vale o papel configurado na impressora.
+            Desmarque se o cupom sair cortado ou em branco: aí vale o papel configurado na
+            impressora.
           </span>
         </span>
       </label>
@@ -122,9 +125,9 @@ export function ReceiptButtons({
           href={receiptWhatsappUrl(receipt, phone)}
           target="_blank"
           rel="noopener noreferrer"
-          className={buttonVariants({ variant: "outline" })}
+          className={cn(buttonVariants(), WHATSAPP_BUTTON)}
         >
-          <MessageCircleIcon /> WhatsApp
+          <WhatsAppIcon /> WhatsApp
         </a>
       )}
       <Button

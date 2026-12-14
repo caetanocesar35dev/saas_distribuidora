@@ -18,7 +18,7 @@ import { Input } from "@/components/ui/input";
 import { useDebounced } from "@/hooks/use-debounced";
 import { useCustomers, useSaveCustomer } from "@/lib/api/hooks/customers";
 import type { Customer } from "@/lib/api/types";
-import { formatPhone } from "@/lib/format";
+import { formatPhone, maskPhone, onlyDigits, optionalPhoneError } from "@/lib/format";
 
 export interface PickedCustomer {
   id: string;
@@ -39,14 +39,21 @@ function NewCustomerForm({
   const save = useSaveCustomer(companyId);
   const [name, setName] = useState(initialName);
   const [phone, setPhone] = useState("");
+  // O aviso de telefone incompleto só aparece depois de sair do campo (ou ao tentar salvar).
+  const [phoneTouched, setPhoneTouched] = useState(false);
+  const phoneError = optionalPhoneError(phone);
 
   return (
     <form
       className="space-y-3"
       onSubmit={(e) => {
         e.preventDefault();
+        if (phoneError) {
+          setPhoneTouched(true);
+          return;
+        }
         save.mutate(
-          { body: { name: name.trim(), phone: phone.trim() || undefined } },
+          { body: { name: name.trim(), phone: onlyDigits(phone) || undefined } },
           {
             onSuccess: (customer) => {
               toast.success(`${customer.name} cadastrado.`);
@@ -59,12 +66,18 @@ function NewCustomerForm({
       <FormField label="Nome do cliente" htmlFor="nc-name">
         <Input id="nc-name" value={name} onChange={(e) => setName(e.target.value)} autoFocus />
       </FormField>
-      <FormField label="Telefone (opcional)" htmlFor="nc-phone">
+      <FormField
+        label="Telefone (opcional)"
+        htmlFor="nc-phone"
+        error={phoneTouched ? phoneError : undefined}
+      >
         <Input
           id="nc-phone"
           inputMode="tel"
+          placeholder="(81) 99999-0000"
           value={phone}
-          onChange={(e) => setPhone(e.target.value)}
+          onChange={(e) => setPhone(maskPhone(e.target.value))}
+          onBlur={() => setPhoneTouched(true)}
         />
       </FormField>
       <DialogFooter>

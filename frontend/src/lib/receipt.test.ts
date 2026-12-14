@@ -152,7 +152,11 @@ describe("comprovante da venda", () => {
       sale({ paymentMethod: "CREDIT_STORE", customer: { id: "c", name: "Bar do Zé", phone: null } }),
       store,
     );
-    expect(fiado.lines.some((l) => l.kind === "signature")).toBe(true);
+    // Embaixo da linha não vai o nome do cliente: quem assina pode ser outra pessoa.
+    expect(fiado.lines.find((l) => l.kind === "signature")).toEqual({
+      kind: "signature",
+      label: "Assinatura do cliente",
+    });
     expect(receiptHtml(fiado, 80)).toContain('class="sign"');
     const canceled = saleReceipt(
       sale({ paymentMethod: "CREDIT_STORE", status: "CANCELED" }),

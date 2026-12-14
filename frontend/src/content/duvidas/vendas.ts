@@ -175,7 +175,7 @@ export const vendas: Article[] = [
       "O comprovante não é nota fiscal: ele diz isso no fim do papel. Serve para o cliente conferir o que levou e o que pagou.",
       "Ao concluir a venda, clique em Imprimir ou em WhatsApp. Em dinheiro, se você digitou o valor recebido, o comprovante traz o troco.",
       "No WhatsApp, se o cliente da venda tem telefone, já abre a conversa dele. Senão, escolha o contato. O texto vai pronto: é só enviar.",
-      "Venda no fiado sai com uma linha para o cliente assinar. Guarde esse papel.",
+      "Venda no fiado sai com uma linha para o cliente assinar. O nome do cliente aparece no topo do cupom, e embaixo da linha fica só Assinatura do cliente, porque quem assina pode ser outra pessoa (o cliente é o Bar do Zé, quem assina é o Roberto). Guarde esse papel.",
       "Segunda via: abra Menu › Histórico de vendas, a venda e clique em Comprovante. A tela mostra como vai sair no papel. Venda cancelada sai marcada.",
       "Pagamento de fiado: ao receber, aparecem Imprimir e WhatsApp, com o troco e quanto o cliente ainda deve (para quem pode ver a dívida inteira). Segunda via: no cliente, em Pagamentos recebidos, clique em Comprovante (sem o que falta, porque a dívida já mudou).",
       "Fechamento de caixa: ao fechar, clique em Imprimir. Depois, em Menu › Caixa › Caixas anteriores, abra o caixa e clique em Comprovante. Sai com linha para o responsável assinar.",

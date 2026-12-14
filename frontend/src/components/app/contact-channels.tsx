@@ -1,11 +1,14 @@
 import type { SVGProps } from "react";
-import {
-  INSTAGRAM_HANDLE,
-  INSTAGRAM_URL,
-  WHATSAPP_DISPLAY,
-  whatsappUrl,
-} from "@/content/contact";
+import { INSTAGRAM_HANDLE, INSTAGRAM_URL, WHATSAPP_DISPLAY, whatsappUrl } from "@/content/contact";
 import { cn } from "@/lib/utils";
+
+/**
+ * Cor dos botões que abrem o WhatsApp (somar ao `buttonVariants()` padrão, nunca ao outline). É um
+ * verde mais escuro que o da marca (#25D366) porque o texto branco nele mal se lê; este passa no
+ * contraste mínimo de leitura (4,5:1).
+ */
+export const WHATSAPP_BUTTON =
+  "bg-emerald-700 text-white hover:bg-emerald-800 focus-visible:border-emerald-700 focus-visible:ring-emerald-700/40 dark:bg-emerald-700 dark:hover:bg-emerald-600";
 
 // A biblioteca de ícones não traz marcas: os dois logos ficam aqui.
 

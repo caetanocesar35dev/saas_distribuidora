@@ -289,6 +289,16 @@ describe('Serviços de clientes e fiado', () => {
         ),
       );
       expect(updated).toMatchObject({ name: 'Novo', phone: '81911112222' });
+
+      // Texto vazio apaga o telefone; ausente não mexe.
+      const kept = await as(() =>
+        customers.update(w.company.id, c.id, { name: 'Novo' }, 'EMPLOYEE'),
+      );
+      expect(kept.phone).toBe('81911112222');
+      const cleared = await as(() =>
+        customers.update(w.company.id, c.id, { phone: '' }, 'EMPLOYEE'),
+      );
+      expect(cleared.phone).toBeNull();
     });
 
     it('exclui por soft delete e restaura', async () => {

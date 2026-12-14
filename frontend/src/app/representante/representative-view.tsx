@@ -1,10 +1,10 @@
 "use client";
 
-import { KeyRoundIcon, MessageCircleIcon } from "lucide-react";
+import { KeyRoundIcon } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { EmptyState, Money, PageHeader, QueryBoundary, StatCard } from "@/components/app/common";
-import { WhatsAppIcon } from "@/components/app/contact-channels";
+import { WHATSAPP_BUTTON, WhatsAppIcon } from "@/components/app/contact-channels";
 import { CopyButton } from "@/components/app/copy-button";
 import { FormField } from "@/components/app/form";
 import { PasswordInput } from "@/components/app/inputs";
@@ -93,8 +93,9 @@ function ShareCard({ data }: { data: RepresentativePortal }) {
             />
           }
           nativeButton={false}
+          className={WHATSAPP_BUTTON}
         >
-          <MessageCircleIcon /> Divulgar no WhatsApp
+          <WhatsAppIcon /> Divulgar no WhatsApp
         </Button>
         <CopyButton text={link} label="Link" />
         <CopyButton text={data.code} label="Código" />

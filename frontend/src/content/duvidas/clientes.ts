@@ -11,7 +11,7 @@ export const clientes: Article[] = [
     audience: ["EMPLOYEE"],
     steps: [
       "Abra Menu › Clientes e fiado e clique em Novo cliente.",
-      "Digite o nome e, se quiser, o telefone. Gerentes e donos também podem definir o Limite de crédito no fiado.",
+      "Digite o nome e, se quiser, o telefone com DDD (os parênteses e o traço entram sozinhos, como (81) 99999-0000; vale fixo ou celular). Para apagar o telefone, edite o cliente e deixe o campo vazio. Gerentes e donos também podem definir o Limite de crédito no fiado.",
       "Se quiser, preencha o Endereço (opcional): digite o CEP e o sistema busca rua, bairro, cidade e UF sozinho; você completa o número e o complemento. O que você já digitou não é trocado; ao editar e trocar o CEP, o endereço salvo passa a ser o do CEP novo. Se o CEP não for encontrado ou a consulta estiver fora do ar, preencha à mão. Salve.",
       "Para achar alguém, use a busca por nome ou telefone. A lista já mostra quanto cada cliente deve no fiado.",
       "Para mudar os dados, abra o cliente e clique em Editar.",

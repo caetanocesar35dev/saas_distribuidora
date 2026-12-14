@@ -202,6 +202,12 @@ export function maskPhone(value: string): string {
 export const isValidPhone = (value: string) =>
   /^[1-9]{2}(?:[2-8]\d{7}|9\d{8})$/.test(onlyDigits(value));
 
+/** Erro do telefone opcional (cliente): vazio vale; incompleto ou inválido, não. */
+export const optionalPhoneError = (value: string): string | undefined =>
+  onlyDigits(value) === "" || isValidPhone(value)
+    ? undefined
+    : "Telefone incompleto. Digite o DDD e o número, como (81) 99999-0000.";
+
 /** Sigla de estado enquanto digita: só letras, maiúsculas, até 2. */
 export const maskUf = (value: string) =>
   value

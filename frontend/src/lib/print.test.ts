@@ -17,7 +17,14 @@ describe("preferências de impressão", () => {
   });
 
   it("página do tamanho do cupom, com folga e mínimo", () => {
-    expect(pageHeightMm(0)).toBe(40);
-    expect(pageHeightMm(378)).toBe(105); // 378 px ≈ 100 mm + 4
+    expect(pageHeightMm(378, 80)).toBe(105); // 378 px ≈ 100 mm + 4
+    expect(pageHeightMm(1000, 58)).toBe(269);
+  });
+
+  it("cupom curto nunca vira página deitada (mais larga que alta)", () => {
+    // O recibo de fiado (~70 mm) saía em paisagem numa bobina de 80 mm.
+    expect(pageHeightMm(0, 80)).toBe(90);
+    expect(pageHeightMm(265, 80)).toBeGreaterThan(80);
+    expect(pageHeightMm(0, 58)).toBe(68);
   });
 });

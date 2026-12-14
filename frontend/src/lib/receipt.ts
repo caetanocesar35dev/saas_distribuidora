@@ -194,7 +194,9 @@ export function saleReceipt(
     lines.push(
       divider,
       center("Comprei e vou pagar depois o valor acima.", { small: true }),
-      { kind: "signature", label: sale.customer?.name ?? "Assinatura do cliente" },
+      // Sem o nome do cliente: quem assina pode não ser ele (o cliente "Bar do Zé", quem assina é o
+      // Roberto). O nome já está no topo, em "Cliente:".
+      { kind: "signature", label: "Assinatura do cliente" },
     );
   }
   lines.push(...footer("Obrigado pela preferência!"));

@@ -57,9 +57,13 @@ export function savePrintSettings(settings: PrintSettings) {
 
 const PX_PER_MM = 96 / 25.4;
 
-/** Altura da página para o conteúdo (px), em mm, com uma folga para a guilhotina. */
-export function pageHeightMm(contentPx: number): number {
-  return Math.max(40, Math.ceil(contentPx / PX_PER_MM) + 4);
+/**
+ * Altura da página para o conteúdo (px), em mm, com uma folga para a guilhotina. Nunca menor que a
+ * largura da bobina: página mais larga que alta o navegador trata como paisagem e imprime o cupom
+ * deitado (acontecia com o recibo de fiado, que é curto).
+ */
+export function pageHeightMm(contentPx: number, widthMm: number): number {
+  return Math.max(widthMm + 10, Math.ceil(contentPx / PX_PER_MM) + 4);
 }
 
 /** Abre a impressão só do cupom, num quadro escondido (a tela do sistema não sai no papel). */
@@ -82,7 +86,7 @@ export function printReceipt(receipt: Receipt, settings: PrintSettings = loadPri
     if (!win || !doc) return frame.remove();
     if (settings.fitPage) {
       const style = doc.createElement("style");
-      style.textContent = `@page { size: ${settings.width}mm ${pageHeightMm(doc.body.scrollHeight)}mm; margin: 0; }`;
+      style.textContent = `@page { size: ${settings.width}mm ${pageHeightMm(doc.body.scrollHeight, settings.width)}mm; margin: 0; }`;
       doc.head.appendChild(style);
     }
     const cleanUp = () => frame.remove();

@@ -27,6 +27,7 @@ import {
   maskUf,
   normalizeCnpj,
   moneyToInput,
+  optionalPhoneError,
   parseMoney,
   profitHint,
   revenueHint,
@@ -145,6 +146,13 @@ describe("telefone e UF da loja", () => {
     expect(maskPhone("8133334444")).toBe("(81) 3333-4444");
     expect(maskPhone("81999990000")).toBe("(81) 99999-0000");
     expect(maskPhone("(81) 99999-0000 ramal 2")).toBe("(81) 99999-0000");
+  });
+
+  it("telefone opcional do cliente: vazio vale, incompleto não", () => {
+    expect(optionalPhoneError("")).toBeUndefined();
+    expect(optionalPhoneError("(81) 99999-0000")).toBeUndefined();
+    expect(optionalPhoneError("(81) 3333-4444")).toBeUndefined();
+    expect(optionalPhoneError("(81) 9999")).toMatch(/incompleto/);
   });
 
   it("valida fixo (10 dígitos) e celular (11, com 9 depois do DDD)", () => {

@@ -14,16 +14,12 @@ import { Brand } from "@/components/app/brand";
 import {
   ContactChannels,
   InstagramIcon,
+  WHATSAPP_BUTTON,
   WhatsAppIcon,
 } from "@/components/app/contact-channels";
 import { LinkButton } from "@/components/app/link-button";
 import { buttonVariants } from "@/components/ui/button";
-import {
-  INSTAGRAM_URL,
-  LIFETIME_MESSAGE,
-  SALES_MESSAGE,
-  whatsappUrl,
-} from "@/content/contact";
+import { INSTAGRAM_URL, LIFETIME_MESSAGE, SALES_MESSAGE, whatsappUrl } from "@/content/contact";
 import type { Plan } from "@/lib/api/types";
 import { formatCents } from "@/lib/format";
 import { planLimits } from "@/lib/plans";
@@ -173,9 +169,7 @@ function ProductIllustration() {
 
       <div className="mt-3 rounded-xl border bg-card px-4 py-3 text-sm shadow-lg shadow-primary/10 sm:absolute sm:-bottom-6 sm:-left-8 sm:mt-0 sm:w-64">
         <p className="font-medium">Última venda no fiado: R$ 28,00</p>
-        <p className="mt-0.5 text-xs text-muted-foreground">
-          2 litrões · 2 cascos para devolver
-        </p>
+        <p className="mt-0.5 text-xs text-muted-foreground">2 litrões · 2 cascos para devolver</p>
       </div>
       <figcaption className="sr-only">
         Ilustração com dados de exemplo: a dívida e os vasilhames de um cliente, separados por loja.
@@ -189,7 +183,12 @@ function Plans({ plans }: { plans: Plan[] }) {
     return (
       <p className="mt-8 rounded-xl border bg-card p-6 text-center text-sm text-muted-foreground">
         Fale com a gente pelo{" "}
-        <a href={WHATSAPP} target="_blank" rel="noopener noreferrer" className="text-primary underline">
+        <a
+          href={WHATSAPP}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="text-primary underline"
+        >
           WhatsApp
         </a>{" "}
         para conhecer os planos e os preços.
@@ -209,7 +208,10 @@ function Plans({ plans }: { plans: Plan[] }) {
           </p>
           {plan.purchasePriceInCents ? (
             <p className="mt-1 text-sm">
-              ou <span className="font-semibold tabular-nums">{formatCents(plan.purchasePriceInCents)}</span>{" "}
+              ou{" "}
+              <span className="font-semibold tabular-nums">
+                {formatCents(plan.purchasePriceInCents)}
+              </span>{" "}
               <span className="text-muted-foreground">uma vez, para sempre</span>
             </p>
           ) : null}
@@ -277,8 +279,8 @@ export function LandingPage({ plans }: { plans: Plan[] }) {
                 Saiba quem deve, em dinheiro e em vasilhame
               </h1>
               <p className="mt-5 max-w-xl text-lg text-pretty text-muted-foreground">
-                Vendas, caixa, estoque e comandas num sistema só, com o que o PDV comum não controla:
-                o fiado de cada cliente e os cascos que ainda não voltaram, loja por loja.
+                Vendas, caixa, estoque e comandas num sistema só, com o que o PDV comum não
+                controla: o fiado de cada cliente e os cascos que ainda não voltaram, loja por loja.
               </p>
               <div className="mt-8 flex flex-col gap-3 sm:flex-row">
                 <LinkButton href={SIGNUP} size="lg" className="w-full sm:w-auto">
@@ -288,7 +290,11 @@ export function LandingPage({ plans }: { plans: Plan[] }) {
                   href={WHATSAPP}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className={cn(buttonVariants({ variant: "outline", size: "lg" }), "w-full sm:w-auto")}
+                  className={cn(
+                    buttonVariants({ size: "lg" }),
+                    WHATSAPP_BUTTON,
+                    "w-full sm:w-auto",
+                  )}
                 >
                   <WhatsAppIcon /> Falar no WhatsApp
                 </a>
@@ -351,8 +357,8 @@ export function LandingPage({ plans }: { plans: Plan[] }) {
           <div className="mx-auto max-w-6xl px-4 sm:px-6">
             <h2 className="text-3xl font-semibold tracking-tight">Planos</h2>
             <p className="mt-3 text-muted-foreground">
-              Todos com os mesmos recursos. O que muda é o número de lojas e de funcionários. Os 14 dias
-              grátis valem para qualquer um.
+              Todos com os mesmos recursos. O que muda é o número de lojas e de funcionários. Os 14
+              dias grátis valem para qualquer um.
             </p>
             <Plans plans={plans} />
             <div className="mt-6 flex flex-col gap-3 rounded-xl border bg-card px-4 py-4 text-sm sm:flex-row sm:items-center sm:justify-between">
@@ -366,7 +372,7 @@ export function LandingPage({ plans }: { plans: Plan[] }) {
                 href={whatsappUrl(LIFETIME_MESSAGE)}
                 target="_blank"
                 rel="noopener noreferrer"
-                className={cn(buttonVariants({ variant: "outline" }), "shrink-0")}
+                className={cn(buttonVariants(), WHATSAPP_BUTTON, "shrink-0")}
               >
                 <WhatsAppIcon /> Falar no WhatsApp
               </a>
@@ -444,7 +450,7 @@ export function LandingPage({ plans }: { plans: Plan[] }) {
         rel="noopener noreferrer"
         aria-label="Falar no WhatsApp"
         title="Falar no WhatsApp"
-        className="fixed right-4 bottom-4 z-40 flex size-14 items-center justify-center rounded-full bg-emerald-600 text-white shadow-lg transition-colors hover:bg-emerald-700"
+        className="fixed right-4 bottom-4 z-40 flex size-14 items-center justify-center rounded-full bg-emerald-700 text-white shadow-lg transition-colors hover:bg-emerald-800"
       >
         <WhatsAppIcon className="size-7" />
       </a>

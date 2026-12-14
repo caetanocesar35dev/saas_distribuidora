@@ -514,3 +514,4 @@ Compras).
 
 37- nota fiscal do dono da distribuidora por email
 38 - resetar senha caso pessoa tenha esquecido, e tambem tenha perdido acesso ao email
+39 - adiiconar pin no banco?
