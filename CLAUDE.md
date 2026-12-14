@@ -183,8 +183,10 @@ os campos é a extensão do Prisma).
   sistema; a plataforma o cadastra em Plataforma › Representantes com contato e chave Pix e pode
   liberar o **portal do representante**, ver abaixo). O código só é informado **no cadastro**
   (`referralCode`; o link `/cadastro?ref=` já preenche) e é único entre clientes e representantes.
-- Quem se cadastra com qualquer código ganha **20% por 2 meses** depois do trial. O cliente que
-  indicou ganha o mesmo, **acumulando até 12 meses**; o representante ganha uma comissão em
+- Quem se cadastra com qualquer código ganha **30% na 1ª mensalidade** depois do trial, e o cliente que
+  indicou ganha o mesmo (**30% em 1 mensalidade** por indicação paga), **acumulando até 12
+  mensalidades** (decidido pelo usuário, 2026-12-14; antes eram 20% por 2 meses para os dois, que
+  continuam valendo para quem já tinha ganhado); o representante ganha uma comissão em
   dinheiro de **valor fixo por plano** (decidido pelo usuário, 2026-11-27; substitui o percentual por
   representante): `Plan.subscriptionCommissionInCents` quando o indicado assina e
   `Plan.purchaseCommissionInCents` quando ele compra o sistema, iguais para todos os representantes
@@ -445,6 +447,30 @@ os campos é a extensão do Prisma).
   `InviteMemberDto`) e `frontend/src/lib/format.ts` (`PersonNameInput` descarta o que não vale ao
   digitar ou colar). Nome de loja, empresa, produto e cliente **pode** ter número.
 
+**Senha forte (decidido pelo usuário, 2026-12-14)**
+- Toda senha **nova** precisa de no mínimo 8 caracteres (máximo 72, limite do bcrypt), **uma letra
+  maiúscula, um número e um caractere especial** (qualquer coisa que não seja letra, número ou espaço).
+  Vale no cadastro, no link do e-mail (criar a senha do convite ou do portal e redefinir), em Minha conta
+  e na `PLATFORM_ADMIN_PASSWORD` do primeiro administrador.
+- **Não** vale no login nem onde se confirma a senha atual (troca de senha, autorização do gerente,
+  chave Pix do representante): as contas de antes da regra continuam entrando, e as do `db:seed:demo`
+  seguem com a senha de demonstração.
+- Regra única em `backend/src/common/utils/password.ts` (`@IsNewPassword()` nos DTOs, mensagem dizendo o
+  que falta) e `frontend/src/lib/password.ts` (`newPasswordField` no Zod e a lista `PasswordRules` embaixo
+  do campo, que marca cada item enquanto a pessoa digita). Mudou um, mude o outro.
+
+**Senha redefinida pela plataforma (decidido pelo usuário, 2026-12-14)**
+- Para quem esqueceu a senha **e** perdeu o acesso ao e-mail (o "Esqueci a senha" não serve). Plataforma ›
+  Usuários › Redefinir senha, **administrador e suporte** (`/platform/password-resets`). Confirma com
+  um **código por e-mail** para quem pede (10 minutos, uma vez, só para aquele usuário; **sem PIN**), na
+  mesma `AdminConfirmations`, em instância própria (`PASSWORD_RESET_CONFIRMATIONS`).
+- A senha vira a provisória **`SenhaDistribuidora123!`** (`PLATFORM_RESET_PASSWORD` no backend e no
+  `frontend/src/lib/password.ts`), as sessões são encerradas e a pessoa recebe um aviso por e-mail **sem**
+  a senha. Conta da plataforma, a própria conta e conta desativada são recusadas (409).
+- **Troca obrigatória no 1º acesso:** `User.mustChangePassword`. Até criar uma nova, o `AuthGuard` responde
+  403 `PASSWORD_CHANGE_REQUIRED` fora das rotas `@AllowPendingPasswordChange()` (`GET /me`, troca de senha
+  e sair de todos os lugares); o frontend leva a `/trocar-senha`. A troca recusa a senha igual à atual.
+
 **Caixa que abre e fecha sozinho (decidido pelo usuário)**
 - Nenhuma operação exige abrir o caixa à mão: venda (inclusive antiga), fechamento de comanda,
   recebimento de fiado, cancelamento e entrada/sangria chamam `ensureOpenCash`
@@ -556,18 +582,19 @@ npm test                           # todos os testes (unitários, de service e e
 npm run db:seed                    # cria o 1º administrador (PLATFORM_ADMIN_NAME/EMAIL); serve para produção
 npm run db:seed:demo               # dados de demonstração (dev; não duplica; nunca em produção)
 npm run docs:api                   # regenera docs/API.md
-npm run mail:test -- dest@x.com    # envia de verdade os 14 e-mails de exemplo (confere o SMTP)
+npm run mail:test -- dest@x.com    # envia de verdade os 16 e-mails de exemplo (confere o SMTP)
 ```
 
 - **E-mail (configurado pelo usuário em 2026-10-30, Gmail com senha de app):** textos em
   `src/mail/templates.ts` (HTML de e-mail em tabelas com estilos inline + texto puro). E-mail novo:
   crie a função lá e use-a no `MailService`, no `FakeMailService` dos testes e no
-  `scripts/send-test-emails.ts`. Hoje são 12: redefinir senha, convite (duas versões: quem nunca entrou recebe o link para criar a
+  `scripts/send-test-emails.ts`. Hoje são 14: redefinir senha, convite (duas versões: quem nunca entrou recebe o link para criar a
   senha, mesmo convidado de novo; quem já usa o sistema recebe o login), lembretes da assinatura (3 e
   1 dia antes do fim do teste, carência acabando, e teste/carência terminou), boas-vindas, senha
   alterada, indicação confirmada, acesso ao portal do representante (as mesmas duas versões do
   convite), chave Pix do representante alterada, código para mexer nos administradores, acesso à
-  plataforma, mudança nos administradores e PIN errado muitas vezes. Os de pagamento ficam para o Asaas
+  plataforma, mudança nos administradores, PIN errado muitas vezes, código para redefinir a senha de um
+  usuário e senha redefinida pelo suporte. Os de pagamento ficam para o Asaas
   (`docs/a_fazer.md`, item 21).
 
 - `prisma migrate dev` **não funciona em sessão não interativa**. Para criar uma

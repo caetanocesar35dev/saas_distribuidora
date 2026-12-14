@@ -303,7 +303,7 @@ automáticos, sem nenhum endpoint de negócio ainda.
    - Planos (⚠️ nomes, preços e limites: sugerir `Trial`, `Básico` e `Pro`, para o
      usuário confirmar no relatório).
    - 1 Organization (`TRIAL`), 1 Company, 2 Stores.
-   - 3 Users (senha `123456` com bcrypt): um OWNER nas duas lojas, um MANAGER só na
+   - 3 Users (senha `Senha123!` com bcrypt): um OWNER nas duas lojas, um MANAGER só na
      Store A, um EMPLOYEE só na Store B.
    - 1 SUPERADMIN da plataforma.
    - Produtos/StoreProducts (pelo menos um com vasilhame), 1 BottleType com estoque nas
@@ -889,13 +889,13 @@ versões, com autor, endpoint e diff; um usuário de outra company recebe 404.
        `tb_sales_representatives`, `tb_referrals` e `tb_subscription_discounts` (ver
        `docs/BANCO_DE_DADOS.md` §3.8).
      - Cadastro: `SignupDto.referralCode` (opcional; código desconhecido → 400). Grava a indicação
-       `PENDING` e o desconto de quem se cadastrou (20% por 2 meses depois do trial), na mesma
+       `PENDING` e o desconto de quem se cadastrou (20% por 2 meses depois do trial; 30% na 1ª mensalidade desde 2026-12-14), na mesma
        transação do cadastro.
      - `GET /organizations/:organizationId/referral` (responsável pela assinatura): cria o código na
        primeira chamada (`PREFIXO-XXX` com o começo do nome) e devolve indicações feitas e descontos.
      - Confirmação: `confirmReferral` roda quando `PATCH /platform/organizations/:id` põe
        `subscriptionStatus: ACTIVE` (= pagou a 1ª mensalidade, até a Fase 10). Cliente que indicou:
-       2 meses de 20%, acumulando até 12 meses a usar. Representante: `commissionInCents` =
+       2 meses de 20% (1 mês de 30% desde 2026-12-14), acumulando até 12 meses a usar. Representante: `commissionInCents` =
        preço do plano atual do indicado × `commissionPercent`. Chamar de novo não duplica.
      - Plataforma: `/platform/representatives` (CRUD, `?deleted=true`, `restore`),
        `GET /platform/referrals` (filtros: situação, origem, representante, comissão, busca),

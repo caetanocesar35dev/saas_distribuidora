@@ -162,10 +162,13 @@ describe('primeiro administrador (npm run db:seed)', () => {
       );
     });
 
-    it('menos de 8 caracteres é recusada', async () => {
+    it('senha fraca é recusada, dizendo o que falta', async () => {
       await expect(run('Dono', 'dono@sistema.com', '1234567')).rejects.toThrow(
         /PLATFORM_ADMIN_PASSWORD/,
       );
+      await expect(
+        run('Dono', 'dono@sistema.com', 'temporaria1'),
+      ).rejects.toThrow(/uma letra maiúscula e um caractere especial/);
     });
   });
 });

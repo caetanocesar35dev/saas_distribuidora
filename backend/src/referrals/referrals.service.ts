@@ -16,9 +16,7 @@ import { isReferralCodeTaken } from './referral-rewards';
 import {
   buildReferralCode,
   normalizeReferralCode,
-  REFERRAL_DISCOUNT_MONTHS,
-  REFERRAL_DISCOUNT_PERCENT,
-  REFERRAL_MAX_MONTHS,
+  REFERRAL_RULES,
   referralTotals,
   remainingMonths,
 } from './referral-rules';
@@ -76,12 +74,6 @@ const REFERRAL_SELECT = {
   referrerOrganization: { select: { id: true, name: true } },
   representative: { select: { id: true, name: true, code: true } },
 } satisfies Prisma.ReferralSelect;
-
-const RULES = {
-  discountPercent: REFERRAL_DISCOUNT_PERCENT,
-  discountMonths: REFERRAL_DISCOUNT_MONTHS,
-  maxMonths: REFERRAL_MAX_MONTHS,
-};
 
 /**
  * Programa de indicação (decisão do usuário, 2026-10-30): a tela "Indique e ganhe" do responsável
@@ -143,7 +135,7 @@ export class ReferralsService {
 
     return {
       code,
-      rules: RULES,
+      rules: REFERRAL_RULES,
       remainingMonths: remainingMonths(discounts),
       referredBy,
       referrals: made.map((r) => ({
@@ -639,7 +631,7 @@ export class ReferralsService {
     const count = (fn: (r: (typeof referrals)[number]) => boolean) =>
       referrals.filter(fn).length;
     return {
-      rules: RULES,
+      rules: REFERRAL_RULES,
       totals: {
         all: referrals.length,
         pending: count((r) => r.status === 'PENDING'),

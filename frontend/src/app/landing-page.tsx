@@ -379,7 +379,7 @@ export function LandingPage({ plans }: { plans: Plan[] }) {
             </div>
             <p className="mt-3 rounded-xl bg-primary/10 px-4 py-3 text-sm">
               <strong className="font-semibold">Foi indicado por alguém?</strong> Cadastre-se com o
-              código de indicação e ganhe 20% de desconto nos 2 primeiros meses depois do teste.
+              código de indicação e ganhe 30% de desconto na primeira mensalidade depois do teste.
             </p>
           </div>
         </section>

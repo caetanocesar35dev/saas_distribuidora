@@ -281,7 +281,7 @@ describe('PurchasesService (comprar o plano, sem mensalidade)', () => {
         where: { organizationId: referrer.organization.id },
       });
       expect(discounts).toEqual([
-        expect.objectContaining({ reason: 'REFERRER', months: 2 }),
+        expect.objectContaining({ reason: 'REFERRER', percent: 30, months: 1 }),
       ]);
       expect(
         ctx.mail

@@ -32,6 +32,7 @@ export const PRIVATE_PATHS = [
   "/indique",
   "/notificacoes",
   "/redefinir-senha",
+  "/trocar-senha",
   "/esqueci-a-senha",
 ];
 

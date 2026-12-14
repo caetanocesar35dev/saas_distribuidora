@@ -137,19 +137,22 @@ enum DiscountReason {
 
 /// Usuário do sistema (login). Não tem papel fixo — o papel é definido por loja via MembershipStore.
 model User {
-  id              String        @id @default(uuid())
-  name            String
-  email           String        @unique
-  passwordHash    String
-  platformRole    PlatformRole? // null = usuário comum (dono/funcionário de alguma distribuidora)
-  isActive        Boolean       @default(true)
+  id                 String        @id @default(uuid())
+  name               String
+  email              String        @unique
+  passwordHash       String
+  platformRole       PlatformRole? // null = usuário comum (dono/funcionário de alguma distribuidora)
+  isActive           Boolean       @default(true)
   /// Celular (WhatsApp) da pessoa, só dígitos com DDD (ex.: 81999990000). Obrigatório no cadastro
   /// público; null em contas antigas, por convite ou do seed.
-  phone           String?
+  phone              String?
   // Aceite dos termos de uso e da política de privacidade (LGPD), gravado no cadastro público.
   // null = conta criada antes da exigência, por convite ou pelo seed.
-  termsAcceptedAt DateTime?
-  termsVersion    String?
+  termsAcceptedAt    DateTime?
+  termsVersion       String?
+  /// A plataforma redefiniu a senha (pessoa sem acesso ao e-mail): só usa o sistema depois de criar
+  /// uma senha nova (decidido pelo usuário, 2026-12-14).
+  mustChangePassword Boolean       @default(false)
 
   memberships Membership[]
 
@@ -1461,16 +1464,17 @@ model EmployeeAdvance {
 // A coluna "id" (ou a PK composta) aqui é a referência lógica ao registro original.
 
 model UserHistory {
-  historyId       String        @id @default(dbgenerated("(gen_random_uuid())::text"))
-  id              String
-  name            String
-  email           String
-  platformRole    PlatformRole?
-  isActive        Boolean
-  phone           String?
-  createdAt       DateTime
-  termsAcceptedAt DateTime?
-  termsVersion    String?
+  historyId          String        @id @default(dbgenerated("(gen_random_uuid())::text"))
+  id                 String
+  name               String
+  email              String
+  platformRole       PlatformRole?
+  isActive           Boolean
+  phone              String?
+  createdAt          DateTime
+  termsAcceptedAt    DateTime?
+  termsVersion       String?
+  mustChangePassword Boolean       @default(false)
   // passwordHash fica fora do histórico de propósito (segurança)
 
   modifierId       String?

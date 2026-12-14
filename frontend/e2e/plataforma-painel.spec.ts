@@ -89,6 +89,26 @@ test.describe("painel e administradores da plataforma", () => {
     await expect(row).toBeVisible();
     await expect(row.getByText("Administrador", { exact: true })).toBeVisible();
     await expect(row.getByRole("button", { name: "Desativar" })).toHaveCount(0);
+    // a senha de quem é da plataforma também não é redefinida por aqui
+    await expect(row.getByRole("button", { name: "Redefinir senha" })).toHaveCount(0);
+  });
+
+  test("em Usuários, redefinir a senha explica o passo a passo antes de mandar o código", async ({
+    page,
+  }) => {
+    const errors = trackPageErrors(page);
+    await page.goto("/plataforma/usuarios");
+    await page.getByLabel("Buscar usuários").fill("funcionario@exemplo.com");
+    const row = page.getByRole("row", { name: /funcionario@exemplo.com/ });
+    await row.getByRole("button", { name: "Redefinir senha" }).click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog.getByText(/Redefinir a senha de/)).toBeVisible();
+    await expect(dialog.getByText(/perdeu o acesso ao e-mail/)).toBeVisible();
+    await expect(dialog.getByText(/obrigada a criar uma senha nova/)).toBeVisible();
+    // Não manda o código: ele iria por e-mail de verdade (o fluxo inteiro é testado no backend).
+    await dialog.getByRole("button", { name: "Cancelar" }).click();
+    await expect(dialog).toHaveCount(0);
+    expect(errors).toEqual([]);
   });
 });
 

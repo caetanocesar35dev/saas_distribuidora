@@ -1,5 +1,6 @@
 import type { ReferralRules, RepresentativeReferral } from "@/lib/api/types";
 import { formatDate } from "@/lib/format";
+import { referredDiscountText } from "@/lib/referral";
 
 /**
  * Portal do representante (pedido do usuário, 2026-11-27): textos da situação de cada indicação e
@@ -53,8 +54,7 @@ export function representativeMessage(link: string, code: string, rules: Referra
   return (
     "Conheça o Minha Distribuidora Online, sistema para distribuidora de bebidas controlar " +
     "vendas, caixa, estoque, fiado e vasilhames. Cadastre-se pelo link, teste de graça e ganhe " +
-    `${rules.discountPercent}% de desconto nos ${rules.discountMonths} primeiros meses: ${link} ` +
-    `(código ${code}).`
+    `${referredDiscountText(rules)}: ${link} (código ${code}).`
   );
 }
 

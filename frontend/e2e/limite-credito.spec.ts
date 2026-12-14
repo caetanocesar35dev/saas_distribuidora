@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { backend, seedCompany } from "./api";
+import { backend, PASSWORD, seedCompany } from "./api";
 import { ensureCashOpen, goToStore, openStore, trackPageErrors } from "./helpers";
 import { accessTokenOf, STATE } from "./session";
 
@@ -96,7 +96,7 @@ test.describe("limite de crédito no fiado", () => {
     await expect(checkout.getByText("E-mail ou senha do gerente incorretos.")).toBeVisible();
     await checkout.getByRole("button", { name: "Autorização do gerente" }).click();
     await aviso.getByLabel("E-mail do gerente ou dono").fill("dono@exemplo.com");
-    await aviso.getByLabel("Senha").fill("123456");
+    await aviso.getByLabel("Senha").fill(PASSWORD);
     await aviso.getByRole("button", { name: "Autorizar e vender" }).click();
     await expect(page.getByText("Venda concluída")).toBeVisible();
 

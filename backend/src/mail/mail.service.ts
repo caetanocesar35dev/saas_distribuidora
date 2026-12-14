@@ -9,6 +9,8 @@ import {
   adminPinLockedEmail,
   inviteEmail,
   passwordChangedEmail,
+  passwordResetByPlatformEmail,
+  passwordResetCodeEmail,
   passwordResetEmail,
   pixKeyChangedEmail,
   referralRewardEmail,
@@ -173,6 +175,32 @@ export class MailService {
     return this.send({
       to,
       ...adminCodeEmail(name, code, description, this.url('/esqueci-a-senha')),
+    });
+  }
+
+  /** Código de 10 minutos para a plataforma redefinir a senha de um usuário. */
+  sendPasswordResetCode(
+    to: string,
+    name: string,
+    code: string,
+    description: string,
+  ) {
+    return this.send({
+      to,
+      ...passwordResetCodeEmail(
+        name,
+        code,
+        description,
+        this.url('/esqueci-a-senha'),
+      ),
+    });
+  }
+
+  /** Aviso ao usuário: a plataforma redefiniu a senha dele. */
+  sendPasswordResetByPlatform(to: string, name: string) {
+    return this.send({
+      to,
+      ...passwordResetByPlatformEmail(name, this.url('/login')),
     });
   }
 

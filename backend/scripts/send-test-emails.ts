@@ -1,7 +1,7 @@
 /**
  * Envia de verdade os e-mails do sistema (redefinição de senha, convite, lembrete de assinatura,
- * boas-vindas, senha alterada, indicação confirmada, portal do representante, chave Pix alterada e
- * administradores da plataforma), com dados de exemplo, para conferir a configuração do SMTP e a aparência.
+ * boas-vindas, senha alterada, indicação confirmada, portal do representante, chave Pix alterada,
+ * administradores da plataforma e senha redefinida pelo suporte), com dados de exemplo, para conferir a configuração do SMTP e a aparência.
  *
  *   npm run mail:test -- destino@exemplo.com
  *
@@ -124,6 +124,19 @@ async function main() {
         'João Exemplo (joao@exemplo.com) agora tem acesso à plataforma como Administrador.',
         'Maria Exemplo',
       ),
+    ],
+    [
+      'Código para redefinir uma senha',
+      await mail.sendPasswordResetCode(
+        to,
+        'Maria Exemplo',
+        '731905',
+        'redefinir a senha de Ana Exemplo (ana@exemplo.com)',
+      ),
+    ],
+    [
+      'Senha redefinida pelo suporte',
+      await mail.sendPasswordResetByPlatform(to, 'Ana Exemplo'),
     ],
     [
       'PIN errado muitas vezes',

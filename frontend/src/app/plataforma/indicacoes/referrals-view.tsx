@@ -41,7 +41,7 @@ import {
 } from "@/lib/api/hooks/referrals";
 import type { PlatformReferral, ReferralStatus, ReferralSummary } from "@/lib/api/types";
 import { formatCents, formatDate, formatInt } from "@/lib/format";
-import { REFERRAL_STATUS_LABEL } from "@/lib/referral";
+import { REFERRAL_STATUS_LABEL, referredDiscountText, referrerDiscountText } from "@/lib/referral";
 import { StatusBadge } from "../organizacoes/organizations-view";
 
 const ALL = "all";
@@ -53,12 +53,19 @@ function ReferralStatusBadge({ status }: { status: ReferralStatus }) {
 }
 
 const orgLink = (id: string, name: string) => (
-  <Link href={`/plataforma/organizacoes/${id}`} className="font-medium text-primary hover:underline">
+  <Link
+    href={`/plataforma/organizacoes/${id}`}
+    className="font-medium text-primary hover:underline"
+  >
     {name}
   </Link>
 );
 
-function Panel({ title, description, children }: {
+function Panel({
+  title,
+  description,
+  children,
+}: {
   title: string;
   description?: string;
   children: React.ReactNode;
@@ -102,8 +109,8 @@ function SummaryPanels({ summary }: { summary: ReferralSummary }) {
         />
       </div>
       <p className="-mt-5 text-xs text-muted-foreground">
-        Regras: quem se cadastra com código ganha {rules.discountPercent}% por {rules.discountMonths}{" "}
-        meses; o cliente que indicou ganha o mesmo quando o indicado paga pela 1ª vez, assinando ou
+        Regras: quem se cadastra com código ganha {referredDiscountText(rules)}; o cliente que
+        indicou ganha {referrerDiscountText(rules)} quando o indicado paga pela 1ª vez, assinando ou
         comprando o sistema (acumula até {rules.maxMonths} meses). O representante ganha a comissão
         fixa do plano, de assinatura ou de compra, definida em{" "}
         <Link href="/plataforma/comissoes" className="text-primary hover:underline">
@@ -118,7 +125,10 @@ function SummaryPanels({ summary }: { summary: ReferralSummary }) {
             <EmptyState
               title="Nenhum representante"
               action={
-                <Link href="/plataforma/representantes" className="text-sm text-primary hover:underline">
+                <Link
+                  href="/plataforma/representantes"
+                  className="text-sm text-primary hover:underline"
+                >
                   Cadastrar representante
                 </Link>
               }
@@ -319,7 +329,8 @@ function ReferralList() {
     search: debounced.trim() || undefined,
     status: status === ALL ? undefined : (status as ReferralStatus),
     source: source === ALL ? undefined : (source as PlatformReferralsQuery["source"]),
-    commission: commission === ALL ? undefined : (commission as PlatformReferralsQuery["commission"]),
+    commission:
+      commission === ALL ? undefined : (commission as PlatformReferralsQuery["commission"]),
     representativeId: representativeId === ALL ? undefined : representativeId,
   });
 
@@ -436,9 +447,7 @@ function ReferralList() {
                         Cadastro {formatDate(r.createdAt)}
                         {r.confirmedAt ? ` · pagou ${formatDate(r.confirmedAt)}` : ""}
                       </p>
-                      {r.note && (
-                        <p className="max-w-56 text-xs text-muted-foreground">{r.note}</p>
-                      )}
+                      {r.note && <p className="max-w-56 text-xs text-muted-foreground">{r.note}</p>}
                     </TableCell>
                     <TableCell>
                       <CommissionCell referral={r} />
@@ -499,7 +508,11 @@ function ReferralList() {
             />
           </div>
         )}
-        <FormField label="Observação (opcional)" htmlFor="pay-note" hint="Ex.: id da transação Pix.">
+        <FormField
+          label="Observação (opcional)"
+          htmlFor="pay-note"
+          hint="Ex.: id da transação Pix."
+        >
           <Input
             id="pay-note"
             maxLength={300}

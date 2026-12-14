@@ -53,8 +53,8 @@ test("cadastro de conta nova, administração da empresa e conta pessoal", async
   await page.getByLabel("E-mail").fill(email);
   await page.getByLabel("Celular (WhatsApp)").fill("81999990000");
   await expect(page.getByLabel("Celular (WhatsApp)")).toHaveValue("(81) 99999-0000");
-  await page.getByLabel("Senha", { exact: true }).fill("senha1234");
-  await page.getByLabel("Repita a senha").fill("senha1234");
+  await page.getByLabel("Senha", { exact: true }).fill("Senha@1234");
+  await page.getByLabel("Repita a senha").fill("Senha@1234");
   await page.getByLabel("CNPJ").fill("11.111.111/1111-11");
   await page.getByLabel("Nome da primeira loja").fill("Loja Matriz");
   await page.getByRole("button", { name: "Criar conta e começar" }).click();
@@ -120,9 +120,9 @@ test("cadastro de conta nova, administração da empresa e conta pessoal", async
   await page.getByRole("button", { name: "Salvar dados" }).click();
   await expect(page.getByText("Dados atualizados.")).toBeVisible();
 
-  await page.getByLabel("Senha atual").fill("senha1234");
-  await page.getByLabel("Nova senha", { exact: true }).fill("outrasenha99");
-  await page.getByLabel("Repita a nova senha").fill("outrasenha99");
+  await page.getByLabel("Senha atual").fill("Senha@1234");
+  await page.getByLabel("Nova senha", { exact: true }).fill("Outra#senha99");
+  await page.getByLabel("Repita a nova senha").fill("Outra#senha99");
   await page.getByRole("button", { name: "Trocar senha" }).click();
   await expect(page.getByText(/Senha alterada/)).toBeVisible();
 
@@ -135,7 +135,7 @@ test("cadastro de conta nova, administração da empresa e conta pessoal", async
   await page.getByRole("menuitem", { name: "Sair", exact: true }).click();
   await page.waitForURL(/\/login/);
   await page.fill("#email", email);
-  await page.fill("#password", "outrasenha99");
+  await page.fill("#password", "Outra#senha99");
   await page.click("button[type=submit]");
   // agora são duas lojas: a seleção de loja aparece
   await page.waitForURL(/\/(loja|selecionar)/, { timeout: 20_000 });

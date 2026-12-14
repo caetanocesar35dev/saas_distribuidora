@@ -2,19 +2,32 @@ import { randomInt } from 'node:crypto';
 
 /**
  * Regras do programa de indicação (decisão do usuário, 2026-10-30):
- *  - quem se cadastra com um código ganha REFERRAL_DISCOUNT_PERCENT de desconto por
- *    REFERRAL_DISCOUNT_MONTHS meses depois do trial;
- *  - o cliente que indicou ganha o mesmo desconto, mas só quando o indicado paga pela 1ª vez (a 1ª
- *    mensalidade ou a compra do sistema); os descontos se acumulam (um período depois do outro) até
- *    REFERRAL_MAX_MONTHS meses a usar;
+ *  - quem se cadastra com um código ganha REFERRED_DISCOUNT_PERCENT de desconto por
+ *    REFERRED_DISCOUNT_MONTHS meses depois do trial;
+ *  - o cliente que indicou ganha REFERRER_DISCOUNT_PERCENT por REFERRER_DISCOUNT_MONTHS meses, mas só
+ *    quando o indicado paga pela 1ª vez (a 1ª mensalidade ou a compra do sistema); os descontos se
+ *    acumulam (um período depois do outro) até REFERRAL_MAX_MONTHS meses a usar;
+ *  - os dois são 30% em 1 mensalidade desde 2026-12-14 (decidido pelo usuário; antes eram 20% por 2
+ *    meses, que continuam valendo para quem já tinha ganhado);
  *  - o representante (não usa o sistema) ganha uma comissão em dinheiro, uma vez, também só quando o
  *    indicado paga: o valor fixo do plano (decidido pelo usuário, 2026-11-27), um para assinatura e
  *    outro para compra (`commissionFor`), editados em Plataforma › Comissões. Ele acompanha as
  *    indicações e mantém a chave Pix no portal do representante (`representative-portal.service.ts`).
  */
-export const REFERRAL_DISCOUNT_PERCENT = 20;
-export const REFERRAL_DISCOUNT_MONTHS = 2;
+export const REFERRED_DISCOUNT_PERCENT = 30;
+export const REFERRED_DISCOUNT_MONTHS = 1;
+export const REFERRER_DISCOUNT_PERCENT = 30;
+export const REFERRER_DISCOUNT_MONTHS = 1;
 export const REFERRAL_MAX_MONTHS = 12;
+
+/** As regras que as telas mostram (indique e ganhe, portal do representante, plataforma). */
+export const REFERRAL_RULES = {
+  referredPercent: REFERRED_DISCOUNT_PERCENT,
+  referredMonths: REFERRED_DISCOUNT_MONTHS,
+  referrerPercent: REFERRER_DISCOUNT_PERCENT,
+  referrerMonths: REFERRER_DISCOUNT_MONTHS,
+  maxMonths: REFERRAL_MAX_MONTHS,
+};
 
 /** Letras e números sem os que se confundem (0/O, 1/I/L). */
 const ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
@@ -61,7 +74,7 @@ export function remainingMonths(
 export function referrerMonthsToGrant(currentRemaining: number): number {
   return Math.max(
     0,
-    Math.min(REFERRAL_DISCOUNT_MONTHS, REFERRAL_MAX_MONTHS - currentRemaining),
+    Math.min(REFERRER_DISCOUNT_MONTHS, REFERRAL_MAX_MONTHS - currentRemaining),
   );
 }
 

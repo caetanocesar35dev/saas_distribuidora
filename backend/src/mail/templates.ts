@@ -341,6 +341,51 @@ export function adminCodeEmail(
   });
 }
 
+/** Código de 10 minutos para a plataforma redefinir a senha de um usuário (item 38 do a_fazer). */
+export function passwordResetCodeEmail(
+  name: string,
+  code: string,
+  description: string,
+  url: string,
+): EmailContent {
+  return render({
+    subject: `Código para redefinir uma senha - ${APP_NAME}`,
+    preheader: 'Confirme a redefinição de senha pedida na plataforma.',
+    title: 'Confirme a redefinição de senha',
+    name,
+    paragraphs: [
+      `Você pediu para ${description}.`,
+      `Código de confirmação: ${code}`,
+      'O código vale por 10 minutos, serve uma vez e só para esta redefinição.',
+    ],
+    button: { label: 'Não fui eu: redefinir a minha senha', url },
+    note: 'Não passe este código para ninguém. Se você não pediu, alguém entrou na sua conta: redefina a sua senha agora e avise os outros administradores.',
+    reason:
+      'Você recebeu este e-mail porque tem acesso à plataforma e uma redefinição de senha precisa da sua confirmação.',
+  });
+}
+
+/** Aviso ao usuário: a plataforma redefiniu a senha dele (ele cria uma nova no próximo acesso). */
+export function passwordResetByPlatformEmail(
+  name: string,
+  url: string,
+): EmailContent {
+  return render({
+    subject: `Sua senha foi redefinida pelo suporte - ${APP_NAME}`,
+    preheader: 'O suporte redefiniu a senha da sua conta.',
+    title: 'Sua senha foi redefinida pelo suporte',
+    name,
+    paragraphs: [
+      'A pedido, o suporte redefiniu a senha da sua conta, e as sessões abertas foram encerradas.',
+      'A senha provisória foi passada pelo suporte. No primeiro acesso, o sistema pede para você criar uma senha nova.',
+    ],
+    button: { label: 'Entrar no sistema', url },
+    note: 'Se você não pediu isso ao suporte, fale com a gente agora pelo WhatsApp.',
+    reason:
+      'Você recebeu este e-mail porque a senha desta conta foi redefinida. É um aviso de segurança.',
+  });
+}
+
 /** Acesso à plataforma: link para criar a senha ou, se a pessoa já usa o sistema, o login. */
 export function adminInviteEmail(
   name: string,

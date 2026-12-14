@@ -2,7 +2,11 @@ import { Body, Controller, HttpCode, Post, Req } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import type { Request } from 'express';
-import { CurrentUser, Public } from '../common/decorators/access.decorators';
+import {
+  AllowPendingPasswordChange,
+  CurrentUser,
+  Public,
+} from '../common/decorators/access.decorators';
 import type { AuthUser } from '../common/decorators/access.decorators';
 import { AuthService } from './auth.service';
 import {
@@ -60,6 +64,7 @@ export class AuthController {
   }
 
   @ApiBearerAuth()
+  @AllowPendingPasswordChange()
   @HttpCode(200)
   @Post('logout-all')
   logoutAll(@CurrentUser() user: AuthUser) {
@@ -83,6 +88,7 @@ export class AuthController {
   }
 
   @ApiBearerAuth()
+  @AllowPendingPasswordChange()
   @HttpCode(200)
   @Throttle({ default: { limit: 10, ttl: HOUR } })
   @Post('change-password')

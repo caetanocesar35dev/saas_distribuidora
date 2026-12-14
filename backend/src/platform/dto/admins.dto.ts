@@ -63,6 +63,12 @@ export class RequestAdminChangeDto {
   role?: PlatformRole;
 }
 
+/** A plataforma pede para redefinir a senha de um usuário (manda o código ao administrador). */
+export class RequestPasswordResetDto {
+  @IsUUID('all', { message: 'Usuário inválido.' })
+  userId: string;
+}
+
 export class ConfirmAdminChangeDto {
   @Transform(trim)
   @Matches(/^\d{6}$/, { message: 'O código tem 6 números.' })

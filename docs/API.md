@@ -5,7 +5,7 @@
 > rotas, mas ainda não descreve os corpos nem as respostas: para isso, veja os DTOs (`src/**/dto/*.ts`) e
 > os services. O frontend mantém esses contratos em `frontend/src/lib/api/types.ts`.
 
-Total: **185 rotas**. Todas começam com `/api`.
+Total: **187 rotas**. Todas começam com `/api`.
 
 ## Como ler
 
@@ -260,6 +260,8 @@ Total: **185 rotas**. Todas começam com `/api`.
 | GET | `/api/platform/organizations` | Plataforma: SUPPORT ou SUPERADMIN | — |
 | GET | `/api/platform/organizations/:id` | Plataforma: SUPPORT ou SUPERADMIN | — |
 | PATCH | `/api/platform/organizations/:id` | Plataforma: SUPERADMIN | — |
+| POST | `/api/platform/password-resets` | Plataforma: SUPPORT ou SUPERADMIN | — |
+| POST | `/api/platform/password-resets/:id/confirm` | Plataforma: SUPPORT ou SUPERADMIN | — |
 | GET | `/api/platform/plans` | Plataforma: SUPPORT ou SUPERADMIN | — |
 | POST | `/api/platform/plans` | Plataforma: SUPERADMIN | — |
 | DELETE | `/api/platform/plans/:id` | Plataforma: SUPERADMIN | — |

@@ -44,7 +44,7 @@ import { ReferralsService } from '../src/referrals/referrals.service';
 import { CommandTabsService } from '../src/sales/command-tabs.service';
 import { SalesService } from '../src/sales/sales.service';
 
-const PASSWORD = 'Demo@1234';
+const PASSWORD = 'Senha123!';
 const TZ = 'America/Sao_Paulo';
 const DAY = 86_400_000;
 

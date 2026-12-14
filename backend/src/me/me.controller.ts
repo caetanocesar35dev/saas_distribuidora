@@ -1,7 +1,10 @@
 import { Body, Controller, Get, Patch } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { UpdateProfileDto } from '../auth/dto/auth.dto';
-import { CurrentUser } from '../common/decorators/access.decorators';
+import {
+  AllowPendingPasswordChange,
+  CurrentUser,
+} from '../common/decorators/access.decorators';
 import type { AuthUser } from '../common/decorators/access.decorators';
 import { MeService } from './me.service';
 
@@ -11,6 +14,7 @@ import { MeService } from './me.service';
 export class MeController {
   constructor(private readonly me: MeService) {}
 
+  @AllowPendingPasswordChange()
   @Get()
   profile(@CurrentUser() user: AuthUser) {
     return this.me.profile(user.id);

@@ -18,7 +18,7 @@ npm run dev                  # http://localhost:3000
 
 O backend precisa estar de pé (`npm run dev` em `backend/`, porta 3001). Para ter dados:
 `npm run db:seed:demo` em `backend/` e entre com `dono@exemplo.com`, `gerente@exemplo.com`,
-`funcionario@exemplo.com` ou `admin@plataforma.com` (senha `123456`).
+`funcionario@exemplo.com` ou `admin@plataforma.com` (senha `Senha123!`).
 
 | Comando | O que faz |
 |---|---|

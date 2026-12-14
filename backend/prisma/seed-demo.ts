@@ -33,7 +33,7 @@ import { PrismaService } from '../src/prisma/prisma.service';
 import { SalesService } from '../src/sales/sales.service';
 
 const DEMO_CNPJ = buildCnpj('123456780001');
-const PASSWORD = process.env.SEED_PASSWORD ?? '123456';
+const PASSWORD = process.env.SEED_PASSWORD ?? 'Senha123!';
 const EMAILS = {
   superadmin: 'admin@plataforma.com',
   owner: 'dono@exemplo.com',

@@ -15,6 +15,12 @@ Compras).
 - [ ] **CNPJ** de quem opera o sistema. Conferir com um contador o tipo de empresa, a atividade
   (CNAE de software ou de serviço pela internet, por exemplo 6203-1/00 ou 6311-9/00) e o regime de
   impostos (o MEI tem limite de faturamento por ano e nem toda atividade de software é permitida).
+  **Decidido pelo usuário (2026-12-14):** começar com **MEI** nos primeiros clientes, ciente do risco
+  (venda de software não está na lista do MEI; desenquadramento pode ser retroativo), e **passar para
+  ME** quando a receita pagar o contador. Enquanto for MEI: acompanhar o faturamento do ano contra o
+  limite (a compra do sistema, de até ~R$ 36 mil, estoura rápido) e guardar os comprovantes de tudo.
+  **Ao passar para ME:** perguntar ao contador sobre regularizar o período do MEI por denúncia
+  espontânea (pagar a diferença antes de qualquer fiscalização, sem a multa de ofício de 75%).
 - [ ] **Conta bancária no nome do CNPJ**, para sacar o que o Asaas receber.
 - [ ] **Nota fiscal de serviço** a cada pagamento: decidir com o contador se o Asaas emite sozinho
   (ele emite ligado à prefeitura) ou se o contador emite.
@@ -286,7 +292,9 @@ Compras).
       **representante** (não usa o sistema) indica um potencial cliente e recebe dinheiro por Pix,
       pago à mão pela plataforma.
     - Desconto **percentual** (20% por 2 meses depois do trial), **acumula** (até 12 meses); quem
-      é indicado por representante também ganha. A comissão do representante é **proporcional ao
+      é indicado por representante também ganha. **Mudou em 2026-12-14** (decidido pelo usuário,
+      item 40): quem se cadastra com código ganha 30% só na 1ª mensalidade; quem indica também
+      ganha 30% em 1 mensalidade por indicação paga. A comissão do representante é **proporcional ao
       plano** que o indicado assinar (para incentivar planos maiores). **Mudou em 2026-11-27**
       (decidido pelo usuário): virou valor fixo por plano, um de assinatura e outro de compra, em
       Plataforma › Comissões (ver item 31).
@@ -513,5 +521,17 @@ Compras).
               não marcam a resposta sozinhos.
 
 37- nota fiscal do dono da distribuidora por email
-38 - resetar senha caso pessoa tenha esquecido, e tambem tenha perdido acesso ao email
-39 - adiiconar pin no banco?
+38 - resetar senha caso pessoa tenha esquecido, e tambem tenha perdido acesso ao email (com email de confirmacao no admin)
+    - **Feito em 2026-12-14.** Plataforma › Usuários › Redefinir senha (administrador e suporte, decidido
+      pelo usuário). Confirma só com o código mandado ao e-mail de quem pede (sem PIN). A senha vira
+      `SenhaDistribuidora123!` e a pessoa é obrigada a criar uma nova no primeiro acesso (coluna
+      `User.mustChangePassword`, migration `20261214100000_user_must_change_password`, aprovada pelo
+      usuário; tela `/trocar-senha`). Regras no `CLAUDE.md` ("Senha redefinida pela plataforma").
+39 - pensar em comissao melhores, sem cair em golpes
+40-  remover os dois meses de 20% de desconto, e colocar 30% no primeiro mes
+    - **Feito em 2026-12-14.** Quem se cadastra com código ganha **30% na 1ª mensalidade** depois do
+      teste (`REFERRED_DISCOUNT_*` em `backend/src/referrals/referral-rules.ts`). Quem indica também
+      ganha 30% em 1 mensalidade (`REFERRER_DISCOUNT_*`). Quem já tinha ganhado desconto fica com os 2
+      meses de 20% que ganhou. As regras da API passaram a trazer os dois descontos (`referredPercent`,
+      `referredMonths`, `referrerPercent`, `referrerMonths`), e as telas, a página de apresentação e a
+      Central de Dúvidas foram atualizadas.

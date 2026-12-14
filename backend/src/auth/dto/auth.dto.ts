@@ -9,6 +9,7 @@ import {
   PERSON_NAME_MESSAGE,
   PERSON_NAME_REGEX,
 } from '../../common/utils/person-name';
+import { IsNewPassword } from '../../common/utils/password';
 import {
   PHONE_MESSAGE,
   PHONE_REGEX,
@@ -26,7 +27,6 @@ import {
   Length,
   Matches,
   MaxLength,
-  MinLength,
   ValidateIf,
   ValidateNested,
 } from 'class-validator';
@@ -82,9 +82,7 @@ export class SignupDto {
   @IsEmail({}, { message: 'E-mail inválido.' })
   email: string;
 
-  @IsString()
-  @MinLength(8, { message: 'A senha deve ter no mínimo 8 caracteres.' })
-  @MaxLength(72)
+  @IsNewPassword()
   password: string;
 
   @IsString()
@@ -186,9 +184,7 @@ export class ResetPasswordDto {
   @IsNotEmpty()
   token: string;
 
-  @IsString()
-  @MinLength(8, { message: 'A senha deve ter no mínimo 8 caracteres.' })
-  @MaxLength(72)
+  @IsNewPassword()
   newPassword: string;
 }
 
@@ -196,11 +192,10 @@ export class ChangePasswordDto {
   @IsString()
   @IsNotEmpty()
   @MaxLength(72)
+  /** A senha atual não passa pela regra nova: pode ser de antes dela. */
   currentPassword: string;
 
-  @IsString()
-  @MinLength(8, { message: 'A senha deve ter no mínimo 8 caracteres.' })
-  @MaxLength(72)
+  @IsNewPassword()
   newPassword: string;
 }
 

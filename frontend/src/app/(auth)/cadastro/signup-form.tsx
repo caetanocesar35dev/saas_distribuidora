@@ -9,6 +9,7 @@ import { Controller, useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
 import { FormField } from "@/components/app/form";
 import { PasswordInput, PersonNameInput } from "@/components/app/inputs";
+import { PasswordRules } from "@/components/app/password-rules";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -30,6 +31,7 @@ import {
 } from "@/lib/format";
 import { DISCOVERY_OPTIONS, discoveryFromLink, type DiscoverySource } from "@/lib/discovery";
 import { planLimits } from "@/lib/plans";
+import { newPasswordField } from "@/lib/password";
 import { normalizeReferralCode } from "@/lib/referral";
 import { resolveHome } from "@/lib/session/last-selection";
 import { sessionKeys } from "@/lib/session/queries";
@@ -64,10 +66,7 @@ const schema = z
       .refine(isValidPersonName, PERSON_NAME_MESSAGE),
     email: z.email("Informe um e-mail válido."),
     phone: z.string().refine(isValidMobile, "Informe um celular válido com DDD."),
-    password: z
-      .string()
-      .min(8, "A senha deve ter no mínimo 8 caracteres.")
-      .max(72, "A senha deve ter no máximo 72 caracteres."),
+    password: newPasswordField,
     confirm: z.string(),
     cnpj: z.string().refine(isValidCnpj, "CNPJ inválido."),
     razaoSocial: z.string().trim().min(1, "Informe a razão social.").max(200),
@@ -126,6 +125,7 @@ export function SignupForm() {
     },
   });
   const discoverySource = useWatch({ control, name: "discoverySource" });
+  const password = useWatch({ control, name: "password" }) ?? "";
   const cnpjLookup = useCnpjAutofill({
     get: (name) => getValues(name),
     set: (name, value) => setValue(name, value, { shouldDirty: true, shouldValidate: true }),
@@ -216,12 +216,12 @@ export function SignupForm() {
             )}
           />
         </FormField>
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid items-start gap-4 sm:grid-cols-2">
           <FormField
             label="Senha"
             htmlFor="password"
             error={errors.password?.message}
-            hint="Mínimo de 8 caracteres."
+            hint={<PasswordRules password={password} />}
           >
             <PasswordInput
               id="password"
@@ -415,7 +415,7 @@ export function SignupForm() {
         label="Código de indicação (opcional)"
         htmlFor="referralCode"
         error={errors.referralCode?.message}
-        hint="Foi indicado por alguém? Com o código, você ganha desconto nos primeiros meses depois do teste. Só dá para informar agora, no cadastro."
+        hint="Foi indicado por alguém? Com o código, você ganha 30% de desconto na primeira mensalidade depois do teste. Só dá para informar agora, no cadastro."
       >
         <Input
           id="referralCode"

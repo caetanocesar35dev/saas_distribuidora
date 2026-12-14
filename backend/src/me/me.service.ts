@@ -27,6 +27,7 @@ const PROFILE_SELECT = {
   email: true,
   phone: true,
   platformRole: true,
+  mustChangePassword: true,
   createdAt: true,
 } as const;
 

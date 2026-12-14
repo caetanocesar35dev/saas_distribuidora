@@ -43,13 +43,13 @@ export const acesso: Article[] = [
     audience: ["OWNER"],
     steps: [
       "Na página inicial, clique em Teste grátis (ou em Criar conta, na tela de entrada).",
-      "Preencha seu nome (só letras: números e símbolos não entram no campo), o e-mail, o celular (WhatsApp, obrigatório: é por onde o suporte e os avisos da assinatura falam com você) e uma senha de pelo menos 8 caracteres.",
+      "Preencha seu nome (só letras: números e símbolos não entram no campo), o e-mail, o celular (WhatsApp, obrigatório: é por onde o suporte e os avisos da assinatura falam com você) e uma senha de pelo menos 8 caracteres, com uma letra maiúscula, um número e um caractere especial (como ! @ # $ %); a lista embaixo do campo vai marcando o que já está certo.",
       "Digite o CNPJ da distribuidora. Ele pode ter letras e números (CNPJ alfanumérico); a pontuação entra sozinha.",
       "Ao completar o CNPJ, o sistema busca os dados públicos da empresa e preenche a razão social e o nome fantasia. Confira e corrija se precisar. O que você já tiver digitado não é trocado.",
       "Se a busca não encontrar a empresa ou estiver fora do ar, preencha a razão social e o nome fantasia você mesmo.",
       "Informe o nome da primeira loja e escolha o plano. O endereço e o telefone da loja vêm da consulta do CNPJ e aparecem abaixo do nome; você pode mudar depois em Painel da empresa › Lojas.",
       "Responda como você conheceu o sistema: clique em uma das opções. Em Outro, escreva como. Quem abriu o link de um representante já encontra Representante marcado e pode trocar.",
-      "Foi indicado por alguém? Digite o código em Código de indicação (quem abriu um link de indicação já encontra o código preenchido). Você ganha desconto nos primeiros meses depois do teste. Só dá para informar o código agora, no cadastro.",
+      "Foi indicado por alguém? Digite o código em Código de indicação (quem abriu um link de indicação já encontra o código preenchido). Você ganha 30% de desconto na primeira mensalidade depois do teste. Só dá para informar o código agora, no cadastro.",
       "Leia os Termos de uso e a Política de privacidade (os links abrem em outra aba) e marque Li e aceito. Sem esse aceite a conta não é criada.",
       "Clique em Criar conta e começar.",
     ],
@@ -109,7 +109,7 @@ export const acesso: Article[] = [
       'Na tela de entrar, clique em "Esqueci a senha".',
       "Digite o e-mail da sua conta e clique em Enviar link.",
       "Abra o e-mail que chegou (veja também a caixa de spam) e clique no link.",
-      "Digite a senha nova duas vezes e salve. Depois é só entrar.",
+      "Digite a senha nova duas vezes e salve. Ela precisa ter pelo menos 8 caracteres, com uma letra maiúscula, um número e um caractere especial (como ! @ # $ %); a lista embaixo do campo vai marcando o que já está certo. Depois é só entrar.",
     ],
     problems: [
       {
@@ -133,6 +133,7 @@ export const acesso: Article[] = [
       "Confira se digitou o e-mail exatamente como foi cadastrado.",
       'Peça o link de novo em "Esqueci a senha". Cada pedido gera um link novo e o anterior deixa de valer.',
       "Se continuar sem chegar, peça ao dono para conferir o seu e-mail em Menu › Empresa › Equipe.",
+      "Perdeu o acesso ao e-mail da conta (não consegue mais abrir a caixa de entrada)? Fale com o suporte pelo WhatsApp. Depois de confirmar que é você, o suporte redefine a senha e passa uma senha provisória.",
     ],
     problems: [
       {
@@ -140,8 +141,35 @@ export const acesso: Article[] = [
         fix: "É a resposta padrão, igual para qualquer e-mail, por segurança. Ela não confirma se o e-mail existe.",
       },
     ],
-    related: ["acesso-esqueci-senha"],
-    keywords: ["email", "spam", "link"],
+    related: ["acesso-esqueci-senha", "acesso-senha-provisoria"],
+    keywords: ["email", "spam", "link", "perdi o e-mail"],
+  },
+  {
+    id: "acesso-senha-provisoria",
+    category: "acesso",
+    title: "Recebi uma senha provisória do suporte",
+    purpose: "Entrar com a senha que o suporte passou e criar a sua senha nova.",
+    where: "Tela inicial › Entrar",
+    minRole: null,
+    audience: ["EMPLOYEE", "MANAGER", "OWNER"],
+    steps: [
+      "Quem esqueceu a senha e também perdeu o acesso ao e-mail pede ajuda ao suporte pelo WhatsApp. O suporte confirma que é você, redefine a senha e passa uma senha provisória.",
+      "Na tela de entrar, digite o seu e-mail e a senha provisória.",
+      "O sistema abre direto a tela Crie uma senha nova. Enquanto você não criar, nenhuma outra tela abre.",
+      "Digite a senha nova duas vezes, com pelo menos 8 caracteres, uma letra maiúscula, um número e um caractere especial, e clique em Salvar e entrar. A senha provisória deixa de valer na hora.",
+    ],
+    problems: [
+      {
+        message: "Crie uma senha diferente da que o suporte passou.",
+        fix: "A senha provisória é a mesma para todo mundo que pede ajuda, por isso não pode continuar. Escolha uma senha só sua.",
+      },
+      {
+        message: "E-mail ou senha incorretos.",
+        fix: "Confira se digitou a senha provisória exatamente como o suporte passou, com as letras maiúsculas e o ponto de exclamação.",
+      },
+    ],
+    related: ["acesso-esqueci-senha", "acesso-entrar"],
+    keywords: ["senha provisória", "suporte", "perdi o e-mail", "trocar senha"],
   },
   {
     id: "acesso-convite",
@@ -153,7 +181,7 @@ export const acesso: Article[] = [
     audience: ["EMPLOYEE", "MANAGER"],
     steps: [
       "Abra o e-mail do convite e clique no link.",
-      "Escolha uma senha com pelo menos 8 caracteres e repita.",
+      "Escolha uma senha com pelo menos 8 caracteres, com uma letra maiúscula, um número e um caractere especial (como ! @ # $ %); a lista embaixo do campo vai marcando o que já está certo. Repita a senha.",
       "Salve e vá para Entrar, usando o mesmo e-mail que recebeu o convite.",
       "Se você já tinha conta, o convite só libera o acesso à nova empresa: entre normalmente.",
     ],
@@ -199,7 +227,7 @@ export const acesso: Article[] = [
     steps: [
       "Clique no círculo com as suas iniciais, no canto do topo, e escolha Minha conta.",
       "Para mudar o nome ou o celular (WhatsApp), edite os campos e clique em Salvar dados. Deixe o celular em branco para apagá-lo.",
-      "Para trocar a senha, digite a atual e a nova duas vezes. Você continua conectado neste aparelho e é desconectado dos outros.",
+      "Para trocar a senha, digite a atual e a nova duas vezes. A nova precisa ter pelo menos 8 caracteres, com uma letra maiúscula, um número e um caractere especial (como ! @ # $ %); a lista embaixo do campo vai marcando o que já está certo (a atual pode ser de antes dessa regra). Você continua conectado neste aparelho e é desconectado dos outros.",
       "Para sair de todos os aparelhos (por exemplo, se perdeu o celular), clique em Sair de todos os aparelhos.",
     ],
     problems: [

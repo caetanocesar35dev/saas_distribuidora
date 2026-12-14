@@ -24,7 +24,9 @@ export function FormField({
     <div className={cn("space-y-1.5", className)}>
       <Label htmlFor={htmlFor}>{label}</Label>
       {children}
-      {hint && !error && <p className="text-xs text-muted-foreground">{hint}</p>}
+      {/* div, não p: a dica pode ser uma lista (ex.: o que a senha precisa ter), e lista dentro de
+          parágrafo quebra a hidratação da página. */}
+      {hint && !error && <div className="text-xs text-muted-foreground">{hint}</div>}
       {error && (
         <p role="alert" className="text-xs text-destructive">
           {error}

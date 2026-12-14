@@ -6,13 +6,7 @@ import {
 import * as bcrypt from 'bcryptjs';
 import { MailService } from '../mail/mail.service';
 import { PrismaService } from '../prisma/prisma.service';
-import {
-  pixKeyEnding,
-  REFERRAL_DISCOUNT_MONTHS,
-  REFERRAL_DISCOUNT_PERCENT,
-  REFERRAL_MAX_MONTHS,
-  referralTotals,
-} from './referral-rules';
+import { pixKeyEnding, REFERRAL_RULES, referralTotals } from './referral-rules';
 import { UpdatePixKeyDto } from './referrals.dto';
 
 /**
@@ -71,11 +65,7 @@ export class RepresentativePortalService {
     const referrals = rep.referrals.filter((r) => r.deletedAt === null);
     return {
       // o que quem se cadastra pelo código ganha (vai na mensagem de divulgação)
-      rules: {
-        discountPercent: REFERRAL_DISCOUNT_PERCENT,
-        discountMonths: REFERRAL_DISCOUNT_MONTHS,
-        maxMonths: REFERRAL_MAX_MONTHS,
-      },
+      rules: REFERRAL_RULES,
       id: rep.id,
       name: rep.name,
       code: rep.code,

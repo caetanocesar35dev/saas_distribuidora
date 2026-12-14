@@ -15,7 +15,7 @@ export const representante: Article[] = [
     steps: [
       "O acesso é liberado pela equipe da plataforma: você recebe um e-mail com o link para criar a sua senha (vale 7 dias). Depois, entre pela tela de entrada com o seu e-mail e a senha.",
       "No alto aparecem os totais: quantas distribuidoras se cadastraram com o seu código, quantas já pagaram, quanto você tem a receber e quanto já recebeu.",
-      "Em Seu código ficam o código e o link de cadastro. Use Divulgar no WhatsApp para mandar a mensagem pronta, ou copie o link e o código. Quem se cadastra pelo link já encontra Representante marcado em como conheceu o sistema e entra com o código preenchido e ganha desconto nos primeiros meses depois do teste grátis.",
+      "Em Seu código ficam o código e o link de cadastro. Use Divulgar no WhatsApp para mandar a mensagem pronta, ou copie o link e o código. Quem se cadastra pelo link já encontra Representante marcado em como conheceu o sistema e entra com o código preenchido e ganha 30% de desconto na primeira mensalidade depois do teste grátis.",
       "Em Distribuidoras que usaram o seu código aparece cada cadastro, com a situação: Em teste grátis (até quando), Teste acabou, ainda não pagou, Assinou ou Comprou o sistema (com o plano) e Cancelada.",
       "A comissão vale quando a distribuidora paga pela primeira vez: a 1ª mensalidade ou a compra do sistema. É uma só por distribuidora, com o valor do plano que ela escolheu. Ela aparece como A receber e, quando a plataforma manda o Pix, como Paga (com a data).",
       "Em Onde você recebe fica a sua chave Pix. Para trocar, clique em Trocar chave Pix, digite a chave nova e a sua senha. Você recebe um e-mail avisando da troca, e as próximas comissões vão para a chave nova.",

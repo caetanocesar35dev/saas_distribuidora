@@ -116,6 +116,17 @@ export const RepresentativeOnly = () => SetMetadata(REPRESENTATIVE_KEY, true);
 /** Rota que continua funcionando com a assinatura em somente leitura (lista fechada). */
 export const AllowWhenReadOnly = () => SetMetadata(ALLOW_READ_ONLY_KEY, true);
 
+export const ALLOW_PENDING_PASSWORD_KEY = 'allowPendingPassword';
+/** Mensagem e código do 403 de quem precisa trocar a senha (o frontend leva à tela da troca). */
+export const PASSWORD_CHANGE_REQUIRED = 'PASSWORD_CHANGE_REQUIRED';
+
+/**
+ * Rota liberada para quem teve a senha redefinida pela plataforma e ainda não criou uma nova
+ * (`User.mustChangePassword`). Lista fechada: o perfil, trocar a senha e sair de todos os lugares.
+ */
+export const AllowPendingPasswordChange = () =>
+  SetMetadata(ALLOW_PENDING_PASSWORD_KEY, true);
+
 // ---- Decorators de parâmetro -------------------------------------------------------------------
 
 export const CurrentUser = createParamDecorator(

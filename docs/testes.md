@@ -3,7 +3,7 @@
 Roteiro de testes manuais do sistema. Separado do [a_fazer.md](a_fazer.md) em 2026-10-30.
 Os que ainda faltam estão em [testes_a_concluir.md](testes_a_concluir.md); teste novo entra nos dois.
 
-Logins do seed (`npm run db:seed:demo` em `backend/`), todos com a senha `123456`:
+Logins do seed (`npm run db:seed:demo` em `backend/`), todos com a senha `Senha123!`:
 `dono@exemplo.com`, `gerente@exemplo.com`, `funcionario@exemplo.com` e `admin@plataforma.com`.
 Em desenvolvimento, os links de e-mail (redefinir senha, convite) aparecem no log do backend.
 
@@ -314,12 +314,12 @@ Em desenvolvimento, os links de e-mail (redefinir senha, convite) aparecem no lo
   conta (nova) com ele.
 - [ ] Digitar um código que não existe no cadastro: aparece "Código de indicação não encontrado." e
   a conta não é criada.
-- [ ] Na conta nova (a indicada), aparece o selo verde "-20%" ao lado do sino; clicando, mostra 2
-  meses com 20% de desconto.
+- [ ] Na conta nova (a indicada), aparece o selo verde "-30%" ao lado do sino; clicando, mostra 1
+  mês com 30% de desconto.
 - [ ] De volta ao dono, em Indique e ganhe › Quem você indicou: a conta nova aparece como "Aguardando
   o 1º pagamento", e o dono ainda não ganhou desconto.
 - [ ] Como `admin@plataforma.com`, em Organizações, abrir a conta nova (a seção Indicação mostra
-  quem indicou) e pôr a Situação em Ativa. A indicação vira "Confirmada" e o dono ganha 2 meses
+  quem indicou) e pôr a Situação em Ativa. A indicação vira "Confirmada" e o dono ganha 1 mês com 30%
   (o selo aparece para ele).
 - [ ] Em Plataforma › Representantes, cadastrar um representante (telefone, chave Pix, código
   próprio). Tentar repetir o código de um cliente ou de outro representante: é recusado.
@@ -350,6 +350,20 @@ Em desenvolvimento, os links de e-mail (redefinir senha, convite) aparecem no lo
 - [ ] Excluir o representante e tentar criar uma conta com o código dele: aparece "Código de
   indicação não encontrado." Depois, marcar "Mostrar os representantes excluídos", Reativar e criar
   a conta de novo com o mesmo código: agora é aceito.
+- [ ] Desconto novo (2026-12-14): cadastrar uma conta com o código do dono. Na conta nova, o selo ao
+  lado do sino mostra "-30%" e "1 mês com 30% de desconto". Pôr a conta nova em Ativa na plataforma:
+  o dono ganha 1 mês com 30% (selo "-30%"). A mensagem do WhatsApp em Indique e ganhe e no portal do
+  representante diz "30% de desconto na primeira mensalidade".
+
+- [ ] Senha redefinida pela plataforma (2026-12-14): como `admin@plataforma.com` (ou um suporte), em
+  Plataforma › Usuários, buscar uma conta de teste e clicar em Redefinir senha › Enviar o código para o meu
+  e-mail. Digitar o código (em desenvolvimento ele aparece no log do backend): a tela mostra o e-mail e a
+  senha `SenhaDistribuidora123!`, e a linha ganha o selo "Senha provisória". A conta recebe o e-mail "Sua
+  senha foi redefinida pelo suporte", sem a senha.
+- [ ] Entrar com a senha provisória: abre direto "Crie uma senha nova" e nenhuma outra tela abre (digitar
+  `/selecionar` no endereço volta para ela). Tentar salvar `SenhaDistribuidora123!`: é recusada. Salvar uma
+  senha forte: entra no sistema, e a senha provisória não entra mais.
+- [ ] Na linha de `admin@plataforma.com` não aparece Redefinir senha; numa conta desativada também não.
 
 ## 10b. Página de apresentação e contato
 
@@ -464,7 +478,7 @@ dois últimos só com a impressora.
 - [x] Usar no celular e no tablet, principalmente o PDV.
 - [x] Botão "?" de várias telas: cada um abre o artigo certo da Central de Dúvidas.
 - [x] testar emails, especialmente de redefinir senha
-- [ ] Rodar `npm run mail:test -- seu@email.com` em `backend/` e conferir os 14 e-mails no Gmail e no
+- [ ] Rodar `npm run mail:test -- seu@email.com` em `backend/` e conferir os 16 e-mails no Gmail e no
   celular (boas-vindas, senha alterada, indicação confirmada, portal do representante e chave Pix são novos;
   o convite e o acesso ao portal vêm nas duas versões).
 - [x] Criar uma conta com um e-mail real: chega o de boas-vindas com a data do fim do teste.
@@ -481,4 +495,4 @@ dois últimos só com a impressora.
   3 dias e esperar as 9h do dia seguinte, ou conferir o texto pelo `mail:test`. Chega "Seu período
   de teste termina em 3 dias" (e, com 1 dia, o de amanhã).
 - [ ] Indicação: com um e-mail real no dono que indicou, pôr o indicado em Ativa na plataforma: chega
-  "Você ganhou 2 meses com 20% de desconto".
+  "Você ganhou 1 mês com 30% de desconto".

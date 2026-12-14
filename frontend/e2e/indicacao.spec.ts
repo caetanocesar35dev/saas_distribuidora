@@ -67,11 +67,12 @@ test.describe("programa de indicação", () => {
       `/organizations/${company.organizationId}/referral`,
       { token: company.token },
     );
-    expect(after.remainingMonths).toBe(Math.min(before.remainingMonths + 2, 12));
+    expect(after.remainingMonths).toBe(Math.min(before.remainingMonths + 1, 12));
 
     // ---- o selo de desconto ao lado do sino
     await page.getByRole("button", { name: "Desconto na mensalidade" }).click();
-    await expect(page.getByText(/meses? com 20% de desconto/).first()).toBeVisible();
+    // quem já tinha meses de 20% (regra antiga) vê os dois: "... com 20% e 1 mês com 30% de desconto"
+    await expect(page.getByText(/(mês|meses) com (20|30)%/).first()).toBeVisible();
 
     expect(errors).toEqual([]);
     await owner.close();
@@ -128,7 +129,10 @@ test.describe("programa de indicação", () => {
     // ---- limpa: o representante sai (o código deixa de valer)
     await page.goto("/plataforma/representantes");
     await page.getByRole("button", { name: `Excluir ${repName}` }).click();
-    await page.getByRole("alertdialog").getByRole("button", { name: "Excluir representante" }).click();
+    await page
+      .getByRole("alertdialog")
+      .getByRole("button", { name: "Excluir representante" })
+      .click();
     await expect(page.getByText("Representante excluído.")).toBeVisible();
 
     expect(errors).toEqual([]);

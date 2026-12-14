@@ -5,9 +5,10 @@ import {
   commissionFor,
   isValidReferralCode,
   normalizeReferralCode,
-  REFERRAL_DISCOUNT_MONTHS,
-  REFERRAL_DISCOUNT_PERCENT,
   REFERRAL_MAX_MONTHS,
+  REFERRED_DISCOUNT_MONTHS,
+  REFERRED_DISCOUNT_PERCENT,
+  REFERRER_DISCOUNT_PERCENT,
   referrerMonthsToGrant,
   remainingMonths,
 } from './referral-rules';
@@ -79,8 +80,8 @@ export async function registerSignupReferral(
       organizationId: referredOrganizationId,
       referralId: referral.id,
       reason: 'REFERRED',
-      percent: REFERRAL_DISCOUNT_PERCENT,
-      months: REFERRAL_DISCOUNT_MONTHS,
+      percent: REFERRED_DISCOUNT_PERCENT,
+      months: REFERRED_DISCOUNT_MONTHS,
     },
   });
   return referral;
@@ -146,7 +147,7 @@ export async function confirmReferral(
           organizationId: referrerId,
           referralId: referral.id,
           reason: 'REFERRER',
-          percent: REFERRAL_DISCOUNT_PERCENT,
+          percent: REFERRER_DISCOUNT_PERCENT,
           months,
         },
       });
@@ -205,6 +206,6 @@ export async function notifyReferrer(
     owner.name,
     referral.referredOrganization.name,
     grantedMonths,
-    REFERRAL_DISCOUNT_PERCENT,
+    REFERRER_DISCOUNT_PERCENT,
   );
 }

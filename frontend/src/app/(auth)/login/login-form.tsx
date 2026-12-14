@@ -14,6 +14,7 @@ import { Input } from "@/components/ui/input";
 import { api, errorMessage, publicApi } from "@/lib/api/client";
 import type { AuthResponse, Membership, Profile } from "@/lib/api/types";
 import { safeNextPath } from "@/lib/format";
+import { CHANGE_PASSWORD_PATH } from "@/lib/password";
 import { resolveHome } from "@/lib/session/last-selection";
 import { sessionKeys } from "@/lib/session/queries";
 
@@ -39,8 +40,13 @@ export function LoginForm() {
     mutationFn: (values: Values) => publicApi.post<AuthResponse>("/auth/login", values),
     meta: { silent: true },
     onSuccess: async ({ user }) => {
-      // Já com a sessão nos cookies, descobre para onde ir (loja única, última loja ou seleção).
       client.clear();
+      // Senha redefinida pela plataforma: antes de tudo, a pessoa cria uma senha nova.
+      if (user.mustChangePassword) {
+        router.replace(CHANGE_PASSWORD_PATH);
+        return;
+      }
+      // Já com a sessão nos cookies, descobre para onde ir (loja única, última loja ou seleção).
       const [memberships, profile] = await Promise.all([
         client.fetchQuery({
           queryKey: sessionKeys.memberships,

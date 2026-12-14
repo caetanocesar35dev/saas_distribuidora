@@ -250,6 +250,12 @@ describe('Autenticação e conta (e2e)', () => {
         .post('/api/auth/signup')
         .send(signupBody({ password: 'curta' }))
         .expect(400);
+      // 8 caracteres não bastam: falta maiúscula e caractere especial (regra de 2026-12-14)
+      const weak = await t.http
+        .post('/api/auth/signup')
+        .send(signupBody({ password: 'senha1234' }))
+        .expect(400);
+      expect(JSON.stringify(weak.body)).toContain('uma letra maiúscula');
     });
 
     it('cadastro com e-mail repetido responde 409 e CNPJ inválido 400', async () => {

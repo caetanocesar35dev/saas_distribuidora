@@ -120,7 +120,14 @@ export const plataforma: Article[] = [
       },
     ],
     related: ["plataforma-planos", "plataforma-organizacoes", "plataforma-comissoes"],
-    keywords: ["compra", "pagamento único", "vitalícia", "pedido", "sem mensalidade", "confirmar pagamento"],
+    keywords: [
+      "compra",
+      "pagamento único",
+      "vitalícia",
+      "pedido",
+      "sem mensalidade",
+      "confirmar pagamento",
+    ],
   },
   {
     id: "plataforma-comissoes",
@@ -148,13 +155,22 @@ export const plataforma: Article[] = [
       },
     ],
     related: ["plataforma-indicacoes", "plataforma-compras", "plataforma-planos"],
-    keywords: ["comissão", "representante", "valor fixo", "indicação", "assinatura", "compra", "pix"],
+    keywords: [
+      "comissão",
+      "representante",
+      "valor fixo",
+      "indicação",
+      "assinatura",
+      "compra",
+      "pix",
+    ],
   },
   {
     id: "plataforma-painel",
     category: "plataforma",
     title: "Painel da plataforma",
-    purpose: "Ver quantas distribuidoras usam o sistema, onde estão, quanto rendem e quem as trouxe.",
+    purpose:
+      "Ver quantas distribuidoras usam o sistema, onde estão, quanto rendem e quem as trouxe.",
     where: "Menu do usuário › Área da plataforma › Painel",
     minRole: null,
     who: "Equipe da plataforma (o suporte vê tudo, menos dinheiro e comissões)",
@@ -253,32 +269,48 @@ export const plataforma: Article[] = [
     id: "plataforma-usuarios",
     category: "plataforma",
     title: "Usuários",
-    purpose: "Ver todas as contas do sistema e ativar ou desativar uma conta.",
+    purpose:
+      "Ver todas as contas do sistema, ativar ou desativar uma conta e redefinir a senha de quem perdeu o acesso ao e-mail.",
     where: "Menu do usuário › Área da plataforma › Usuários",
     minRole: null,
-    who: "Equipe da plataforma (só o administrador altera)",
+    who: "Equipe da plataforma (só o administrador ativa e desativa; o suporte também redefine a senha)",
     audience: [],
     steps: [
       "Abra Área da plataforma › Usuários e busque por nome ou e-mail.",
       "Para bloquear uma conta, clique em Desativar. A pessoa não entra mais e as sessões dela são encerradas na hora, em todas as empresas.",
       "Para liberar de novo, clique em Ativar.",
       "Quem tem acesso à plataforma (administrador ou suporte) não é desativado aqui: a linha leva para Administradores, onde a mudança pede o PIN e o código.",
+      "Redefinir senha é só para quem esqueceu a senha e também perdeu o acesso ao e-mail. Quem ainda recebe e-mails usa Esqueci a senha na tela de entrar. Antes, confirme que é mesmo a pessoa, por exemplo pelo WhatsApp do cadastro.",
+      "Clique em Redefinir senha na linha da pessoa e em Enviar o código para o meu e-mail. Digite o código de 6 números que chegou no seu e-mail (vale 10 minutos) e clique em Redefinir a senha.",
+      "A tela mostra o e-mail e a senha provisória (SenhaDistribuidora123!). Passe para a pessoa. As sessões dela são encerradas e ela recebe um aviso por e-mail, sem a senha.",
+      "Ao entrar com a senha provisória, a pessoa é obrigada a criar uma senha nova antes de usar o sistema. Até lá, a linha mostra o selo Senha provisória.",
     ],
     problems: [
       {
         message: "Você não pode desativar o próprio usuário.",
         fix: "Peça a outro administrador da plataforma.",
       },
+      {
+        message: "Esta conta tem acesso à plataforma: a senha dela não é redefinida por aqui.",
+        fix: "Contas da equipe da plataforma não têm a senha redefinida pela tela. Para a sua própria senha, use Minha conta ou Esqueci a senha.",
+      },
+      {
+        message: "Esta conta está desativada. Ative o usuário antes de redefinir a senha.",
+        fix: "Clique em Ativar na linha da pessoa e depois em Redefinir senha.",
+      },
+      {
+        message: "Este código não vale mais. Peça outro para continuar.",
+        fix: "O código vale 10 minutos e uma vez só. Feche a janela e clique de novo em Redefinir senha.",
+      },
     ],
-    related: ["plataforma-administradores"],
-    keywords: ["desativar", "bloquear", "conta", "usuário"],
+    related: ["plataforma-administradores", "acesso-senha-provisoria"],
+    keywords: ["desativar", "bloquear", "conta", "usuário", "redefinir senha", "senha provisória"],
   },
   {
     id: "plataforma-notificacoes",
     category: "plataforma",
     title: "Notificações e enquetes para os usuários",
-    purpose:
-      "Enviar avisos, novidades e enquetes que aparecem no sino de todos os usuários.",
+    purpose: "Enviar avisos, novidades e enquetes que aparecem no sino de todos os usuários.",
     where: "Menu do usuário › Área da plataforma › Notificações",
     minRole: null,
     who: "Equipe da plataforma (só o administrador altera)",
@@ -317,8 +349,7 @@ export const plataforma: Article[] = [
     title: "Indicações, representantes e comissões",
     purpose:
       "Acompanhar quem indicou quem, cadastrar representantes, pagar as comissões e ver os descontos dos clientes.",
-    where:
-      "Menu do usuário › Área da plataforma › Indicações (painel) e Representantes (cadastro)",
+    where: "Menu do usuário › Área da plataforma › Indicações (painel) e Representantes (cadastro)",
     minRole: null,
     who: "Equipe da plataforma: o administrador consulta e altera; o suporte só consulta",
     audience: [],
@@ -326,8 +357,8 @@ export const plataforma: Article[] = [
       "Há dois jeitos de indicar: um cliente (responsável pela assinatura) indica pelo código dele, em Indique e ganhe; um representante (não usa o sistema) indica com o código que você cadastra para ele.",
       "Para cadastrar um representante, abra Representantes › Novo representante: nome, telefone, chave Pix e, se quiser, um código próprio (ex.: JOAO-REP). Sem código, o sistema cria um.",
       "Quanto o representante ganha não é do cadastro dele: é um valor fixo por plano, igual para todos, definido em Comissões (um valor para quando o indicado assina e outro para quando ele compra o sistema).",
-      "Quem se cadastra com qualquer código ganha 20% de desconto nos 2 primeiros meses depois do teste. A recompensa de quem indicou só vale quando o indicado paga pela primeira vez: a 1ª mensalidade ou a compra do sistema. É uma só por indicação.",
-      'Enquanto não existe o pagamento automático, "pagou" é quando você põe a situação da organização em Ativa (Organizações › Abrir › Ajustar a assinatura) ou confirma a compra em Compras. Nesse momento a indicação vira Confirmada: o cliente que indicou ganha 2 meses de desconto (acumulando até 12) e o representante, a comissão do plano (de assinatura, do plano atual; ou de compra, do plano comprado). A coluna Comissão mostra o valor, se veio de assinatura ou de compra e o plano.',
+      "Quem se cadastra com qualquer código ganha 30% de desconto na primeira mensalidade depois do teste. A recompensa de quem indicou só vale quando o indicado paga pela primeira vez: a 1ª mensalidade ou a compra do sistema. É uma só por indicação.",
+      'Enquanto não existe o pagamento automático, "pagou" é quando você põe a situação da organização em Ativa (Organizações › Abrir › Ajustar a assinatura) ou confirma a compra em Compras. Nesse momento a indicação vira Confirmada: o cliente que indicou ganha 30% de desconto em 1 mensalidade (acumulando até 12) e o representante, a comissão do plano (de assinatura, do plano atual; ou de compra, do plano comprado). A coluna Comissão mostra o valor, se veio de assinatura ou de compra e o plano.',
       "Em Indicações, o painel mostra os totais, quanto falta pagar de comissão, os representantes, os clientes que mais indicam e as organizações com desconto a usar. Embaixo, Todas as indicações mostra onde cada código foi usado, com filtros por situação, origem, representante e comissão.",
       "Depois de mandar o Pix ao representante, clique em Pix enviado na indicação (dá para anotar o id da transação). A comissão passa para Já pago.",
       "Conta duplicada ou fraude: clique no ícone de cancelar na indicação e informe o motivo. Os meses de desconto não usados deixam de valer e o representante não recebe. Comissão já paga não pode ser cancelada.",
@@ -348,11 +379,13 @@ export const plataforma: Article[] = [
         fix: "Cada conta abre o portal de um representante só. Use outro e-mail ou tire o acesso do outro representante antes.",
       },
       {
-        message: "O e-mail é o de acesso ao portal. Para trocar, tire o acesso ao portal e convide o e-mail novo.",
+        message:
+          "O e-mail é o de acesso ao portal. Para trocar, tire o acesso ao portal e convide o e-mail novo.",
         fix: "Na coluna Portal, clique em Tirar acesso e depois em Convidar com o e-mail novo.",
       },
       {
-        message: "A comissão só vale quando o indicado paga pela 1ª vez (mensalidade ou compra do sistema).",
+        message:
+          "A comissão só vale quando o indicado paga pela 1ª vez (mensalidade ou compra do sistema).",
         fix: "Ponha a organização indicada em Ativa quando ela pagar, ou confirme a compra em Compras; depois marque o Pix.",
       },
       {

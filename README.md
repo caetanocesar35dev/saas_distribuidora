@@ -76,7 +76,7 @@ npm run dev
 
 Com o seed, entre com `dono@exemplo.com` (dono das duas lojas), `gerente@exemplo.com`,
 `funcionario@exemplo.com` ou `admin@plataforma.com` (plataforma), todos com a senha
-`123456`. Fora de produção, a documentação interativa da API fica em
+`Senha123!`. Fora de produção, a documentação interativa da API fica em
 `http://localhost:3001/api/docs`.
 
 **3. Frontend** (`http://localhost:3000`):

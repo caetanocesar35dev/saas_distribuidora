@@ -22,7 +22,7 @@ Se uma tela precisar de algo que a API não oferece, **pare e avise o usuário**
 contrato e não contorne no frontend.
 
 Para desenvolver com dados reais: subir o backend (`npm run dev` em `backend/`) e rodar
-`npm run db:seed:demo` uma vez. Usuários do seed (senha `123456`): `dono@exemplo.com` (dono das
+`npm run db:seed:demo` uma vez. Usuários do seed (senha `Senha123!`): `dono@exemplo.com` (dono das
 duas lojas), `gerente@exemplo.com` (gerente da Loja Centro), `funcionario@exemplo.com`
 (funcionário da Loja Norte) e `admin@plataforma.com` (plataforma).
 

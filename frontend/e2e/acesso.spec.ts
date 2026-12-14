@@ -134,8 +134,18 @@ test.describe("recuperar a senha e ajuda", () => {
     await expect(page.getByText("Link incompleto")).toBeVisible();
 
     await page.goto("/redefinir-senha?token=invalido");
+    // senha fraca é barrada na tela, dizendo o que falta (a lista embaixo do campo vai marcando)
     await page.getByLabel("Nova senha", { exact: true }).fill("senha12345");
     await page.getByLabel("Repita a nova senha").fill("senha12345");
+    await expect(page.getByText("Um número (ok)")).toBeAttached();
+    await page.getByRole("button", { name: "Salvar nova senha" }).click();
+    await expect(
+      page.getByText(
+        "A senha precisa ter uma letra maiúscula e um caractere especial (como ! @ # $ %).",
+      ),
+    ).toBeVisible();
+    await page.getByLabel("Nova senha", { exact: true }).fill("Senha@12345");
+    await page.getByLabel("Repita a nova senha").fill("Senha@12345");
     await page.getByRole("button", { name: "Salvar nova senha" }).click();
     await expect(page.getByText("Link inválido ou expirado.")).toBeVisible();
   });

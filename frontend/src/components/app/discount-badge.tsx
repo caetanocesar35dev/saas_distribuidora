@@ -40,7 +40,8 @@ function OrganizationDiscountBadge({
   const referral = useOrganizationReferral(organizationId);
   const data = referral.data;
   if (!data || data.remainingMonths <= 0) return null;
-  const percent = data.discounts.find((d) => d.remaining > 0)?.percent ?? data.rules.discountPercent;
+  const percent =
+    data.discounts.find((d) => d.remaining > 0)?.percent ?? data.rules.referrerPercent;
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -63,8 +64,8 @@ function OrganizationDiscountBadge({
         </div>
         <div className="space-y-2 px-3 py-3 text-sm">
           <p>
-            Você tem <strong>{discountText(data.remainingMonths, percent)}</strong> para usar nas
-            próximas mensalidades.
+            Você tem <strong>{discountText(data.discounts)}</strong> para usar nas próximas
+            mensalidades.
           </p>
           <ul className="space-y-1 text-xs text-muted-foreground">
             {data.discounts

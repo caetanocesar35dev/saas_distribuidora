@@ -8,6 +8,8 @@ import type {
   AdminChange,
   AdminChangePending,
   AdminChangeResult,
+  PasswordResetPending,
+  PasswordResetResult,
   PlatformAdmins,
   PlatformAnalytics,
 } from "@/lib/api/types";
@@ -48,6 +50,28 @@ export function useConfirmAdminChange() {
       await client.invalidateQueries({ queryKey: ADMINS_KEY });
       await client.invalidateQueries({ queryKey: platformKeys.users });
     },
+  });
+}
+
+// ---- Redefinir a senha de um usuário ---------------------------------------------------------
+
+/** 1º passo: o código chega no e-mail de quem pede (administrador ou suporte). */
+export function useRequestPasswordReset() {
+  return useMutation({
+    mutationFn: (userId: string) =>
+      api.post<PasswordResetPending>("/platform/password-resets", { userId }),
+    meta: { silent: true },
+  });
+}
+
+/** 2º passo: com o código, a senha vira a provisória e a pessoa troca ao entrar. */
+export function useConfirmPasswordReset() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, code }: { id: string; code: string }) =>
+      api.post<PasswordResetResult>(`/platform/password-resets/${id}/confirm`, { code }),
+    meta: { silent: true },
+    onSuccess: () => client.invalidateQueries({ queryKey: platformKeys.users }),
   });
 }
 

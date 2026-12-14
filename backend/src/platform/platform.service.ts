@@ -38,6 +38,7 @@ const USER_SELECT = {
   email: true,
   isActive: true,
   platformRole: true,
+  mustChangePassword: true,
   createdAt: true,
 } satisfies Prisma.UserSelect;
 

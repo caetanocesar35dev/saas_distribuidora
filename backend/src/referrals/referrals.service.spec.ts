@@ -47,7 +47,7 @@ describe('regras de indicação', () => {
         { months: 2, monthsUsed: 0 },
       ]),
     ).toBe(3);
-    expect(referrerMonthsToGrant(0)).toBe(2);
+    expect(referrerMonthsToGrant(0)).toBe(1);
     expect(referrerMonthsToGrant(REFERRAL_MAX_MONTHS - 1)).toBe(1);
     expect(referrerMonthsToGrant(REFERRAL_MAX_MONTHS)).toBe(0);
     const plan = {
@@ -146,7 +146,13 @@ describe('ReferralsService', () => {
         remainingMonths: 0,
         referrals: [],
         referredBy: null,
-        rules: { discountPercent: 20, discountMonths: 2, maxMonths: 12 },
+        rules: {
+          referredPercent: 30,
+          referredMonths: 1,
+          referrerPercent: 30,
+          referrerMonths: 1,
+          maxMonths: 12,
+        },
       });
     });
 
@@ -174,13 +180,13 @@ describe('ReferralsService', () => {
       });
 
       const view = await as(() => referrals.forOrganization(referred.id));
-      expect(view.remainingMonths).toBe(2);
+      expect(view.remainingMonths).toBe(1);
       expect(view.referredBy).toMatchObject({ code, status: 'PENDING' });
       expect(view.discounts).toEqual([
         expect.objectContaining({
           reason: 'REFERRED',
-          percent: 20,
-          months: 2,
+          percent: 30,
+          months: 1,
           from: referrer.name,
         }),
       ]);
@@ -206,7 +212,7 @@ describe('ReferralsService', () => {
       });
       expect(referral.representativeId).toBe(rep.id);
       const view = await as(() => referrals.forOrganization(referred.id));
-      expect(view.remainingMonths).toBe(2);
+      expect(view.remainingMonths).toBe(1);
       expect(view.discounts[0].from).toBe('João Representante');
     });
 
@@ -241,7 +247,7 @@ describe('ReferralsService', () => {
       expect(referral.commissionInCents).toBeNull();
 
       const view = await as(() => referrals.forOrganization(referrer.id));
-      expect(view.remainingMonths).toBe(2);
+      expect(view.remainingMonths).toBe(1);
       expect(view.discounts).toEqual([
         expect.objectContaining({ reason: 'REFERRER', from: referred.name }),
       ]);
@@ -254,7 +260,7 @@ describe('ReferralsService', () => {
         .sentTo(owner.email)
         .filter((m) => m.subject.startsWith('Você ganhou'));
       expect(rewards).toHaveLength(1);
-      expect(rewards[0].subject).toContain('2 meses com 20% de desconto');
+      expect(rewards[0].subject).toContain('1 mês com 30% de desconto');
       expect(rewards[0].text).toContain(referred.name);
     });
 
@@ -277,7 +283,8 @@ describe('ReferralsService', () => {
     it('os descontos de quem indica se acumulam até o limite', async () => {
       const referrer = await signup();
       const code = await codeOf(referrer.id);
-      for (let i = 0; i < 7; i++) {
+      // 1 mês por indicação paga: a 13ª já não cabe no limite de 12.
+      for (let i = 0; i < REFERRAL_MAX_MONTHS + 1; i++) {
         const referred = await signup({ referralCode: code });
         await pay(referred.id);
       }
@@ -285,7 +292,7 @@ describe('ReferralsService', () => {
       expect(view.remainingMonths).toBe(REFERRAL_MAX_MONTHS);
       expect(
         view.referrals.filter((r) => r.status === 'CONFIRMED'),
-      ).toHaveLength(7);
+      ).toHaveLength(REFERRAL_MAX_MONTHS + 1);
 
       const last = await ctx.prisma.referral.findFirstOrThrow({
         where: { referrerOrganizationId: referrer.id },
@@ -528,7 +535,7 @@ describe('ReferralsService', () => {
           confirmed: 0,
         }),
       ]);
-      // Os dois indicados têm 2 meses cada; quem indicou ainda não ganhou (indicado não pagou).
+      // Os dois indicados têm 1 mês cada; quem indicou ainda não ganhou (indicado não pagou).
       expect(summary.discounts.map((d) => d.organizationId).sort()).toEqual(
         [viaCustomer.id, viaRep.id].sort(),
       );
@@ -543,7 +550,7 @@ describe('ReferralsService', () => {
         status: 'PENDING',
         representative: { id: rep.id },
       });
-      expect(detail.discountRemainingMonths).toBe(2);
+      expect(detail.discountRemainingMonths).toBe(1);
       expect(detail.referralsMade).toBe(0);
     });
   });

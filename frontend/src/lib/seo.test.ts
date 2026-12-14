@@ -55,6 +55,7 @@ describe("sitemap", () => {
         "/representante",
         "/api/",
         "/redefinir-senha",
+        "/trocar-senha",
       ]),
     );
   });

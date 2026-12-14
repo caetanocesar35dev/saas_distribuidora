@@ -6,6 +6,8 @@ import {
   adminPinLockedEmail,
   inviteEmail,
   passwordChangedEmail,
+  passwordResetByPlatformEmail,
+  passwordResetCodeEmail,
   passwordResetEmail,
   pixKeyChangedEmail,
   referralRewardEmail,
@@ -129,6 +131,30 @@ export class FakeMailService {
   }
 
   /** Código de 10 minutos para confirmar uma mudança nos administradores da plataforma. */
+  sendPasswordResetCode(
+    to: string,
+    name: string,
+    code: string,
+    description: string,
+  ) {
+    return this.send({
+      to,
+      ...passwordResetCodeEmail(
+        name,
+        code,
+        description,
+        'http://localhost:3000/esqueci-a-senha',
+      ),
+    });
+  }
+
+  sendPasswordResetByPlatform(to: string, name: string) {
+    return this.send({
+      to,
+      ...passwordResetByPlatformEmail(name, 'http://localhost:3000/login'),
+    });
+  }
+
   sendAdminCode(to: string, name: string, code: string, description: string) {
     return this.send({
       to,

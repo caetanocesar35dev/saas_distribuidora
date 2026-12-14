@@ -37,6 +37,8 @@ export interface AuthResult extends Session {
     name: string;
     email: string;
     platformRole: string | null;
+    /** A plataforma redefiniu a senha: a pessoa precisa criar uma nova antes de usar o sistema. */
+    mustChangePassword: boolean;
   };
 }
 
@@ -73,6 +75,7 @@ export class AuthService {
       name: string;
       email: string;
       platformRole: string | null;
+      mustChangePassword?: boolean;
     },
   ): AuthResult {
     return {
@@ -82,6 +85,7 @@ export class AuthService {
         name: user.name,
         email: user.email,
         platformRole: user.platformRole,
+        mustChangePassword: user.mustChangePassword ?? false,
       },
     };
   }
@@ -277,7 +281,7 @@ export class AuthService {
     await this.audit.actAs(user.id, () =>
       this.prisma.user.update({
         where: { id: user.id },
-        data: { passwordHash },
+        data: { passwordHash, mustChangePassword: false },
       }),
     );
     await this.tokens.revokeAllForUser(user.id);
@@ -299,17 +303,24 @@ export class AuthService {
       throw new BadRequestException('Senha atual incorreta.');
     }
 
+    // Senão a senha redefinida pela plataforma (que outras pessoas podem saber) continuaria valendo.
+    if (await bcrypt.compare(dto.newPassword, user.passwordHash)) {
+      throw new BadRequestException(
+        'A senha nova precisa ser diferente da atual.',
+      );
+    }
+
     const passwordHash = await this.hashPassword(dto.newPassword);
     await this.audit.actAs(userId, () =>
       this.prisma.user.update({
         where: { id: userId },
-        data: { passwordHash },
+        data: { passwordHash, mustChangePassword: false },
       }),
     );
     await this.tokens.revokeAllForUser(userId);
     await this.mail.sendPasswordChanged(user.email, user.name);
     const session = await this.tokens.issueSession(userId, meta);
-    return this.toResult(session, user);
+    return this.toResult(session, { ...user, mustChangePassword: false });
   }
 
   /** Senha aleatória inutilizável, para usuários criados por convite (definem a senha pelo link). */

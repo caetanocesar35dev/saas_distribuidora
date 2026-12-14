@@ -6,10 +6,8 @@ import {
   isValidPersonName,
   PERSON_NAME_MESSAGE,
 } from '../common/utils/person-name';
+import { passwordProblem } from '../common/utils/password';
 import { PrismaService } from '../prisma/prisma.service';
-
-/** A mesma regra da senha do sistema. */
-const MIN_PASSWORD = 8;
 
 export interface FirstAdminDeps {
   prisma: PrismaService;
@@ -57,10 +55,8 @@ export async function createFirstAdmin(
     throw new Error(`PLATFORM_ADMIN_NAME inválido. ${PERSON_NAME_MESSAGE}`);
   if (!isEmail(email)) throw new Error('PLATFORM_ADMIN_EMAIL inválido.');
   const password = input.password ?? '';
-  if (password && (password.length < MIN_PASSWORD || password.length > 72))
-    throw new Error(
-      `PLATFORM_ADMIN_PASSWORD inválida: use de ${MIN_PASSWORD} a 72 caracteres.`,
-    );
+  const problem = password ? passwordProblem(password) : null;
+  if (problem) throw new Error(`PLATFORM_ADMIN_PASSWORD inválida. ${problem}`);
 
   const link = async (user: { id: string; passwordHash: string }) =>
     `${appUrl}/redefinir-senha?token=${encodeURIComponent(

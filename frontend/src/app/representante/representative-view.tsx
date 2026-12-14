@@ -32,7 +32,7 @@ import { useRepresentativePortal, useUpdatePixKey } from "@/lib/api/hooks/referr
 import type { RepresentativePortal } from "@/lib/api/types";
 import { formatDate, formatDateTime } from "@/lib/format";
 import { VIA_REPRESENTATIVE } from "@/lib/discovery";
-import { referralLink, whatsappShareUrl } from "@/lib/referral";
+import { referralLink, referredDiscountText, whatsappShareUrl } from "@/lib/referral";
 import {
   commissionSituation,
   referralSituation,
@@ -69,15 +69,14 @@ function SituationCell({ situation }: { situation: Situation }) {
 function ShareCard({ data }: { data: RepresentativePortal }) {
   const origin = typeof window === "undefined" ? "" : window.location.origin;
   const link = referralLink(origin, data.code, VIA_REPRESENTATIVE);
-  const { discountPercent, discountMonths } = data.rules;
 
   return (
     <section className="rounded-xl border bg-card p-5">
       <h2 className="font-semibold">Seu código</h2>
       <p className="mt-1 text-sm text-muted-foreground">
-        Quem se cadastra com o seu código ganha {discountPercent}% de desconto nos {discountMonths}{" "}
-        primeiros meses depois do teste grátis. Você ganha a comissão quando a distribuidora paga
-        pela primeira vez: a 1ª mensalidade ou a compra do sistema.
+        Quem se cadastra com o seu código ganha {referredDiscountText(data.rules)} depois do teste
+        grátis. Você ganha a comissão quando a distribuidora paga pela primeira vez: a 1ª
+        mensalidade ou a compra do sistema.
       </p>
       <p className="mt-4 rounded-lg bg-muted px-4 py-3 text-center font-mono text-2xl font-semibold tracking-wider">
         {data.code}

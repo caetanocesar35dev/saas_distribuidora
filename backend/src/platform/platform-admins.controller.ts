@@ -6,7 +6,12 @@ import {
   RequirePlatformRole,
 } from '../common/decorators/access.decorators';
 import type { AuthUser } from '../common/decorators/access.decorators';
-import { ConfirmAdminChangeDto, RequestAdminChangeDto } from './dto/admins.dto';
+import {
+  ConfirmAdminChangeDto,
+  RequestAdminChangeDto,
+  RequestPasswordResetDto,
+} from './dto/admins.dto';
+import { PasswordResetsService } from './password-resets.service';
 import { PlatformAdminsService } from './platform-admins.service';
 
 const HOUR = 3_600_000;
@@ -45,5 +50,38 @@ export class PlatformAdminsController {
     @Body() dto: ConfirmAdminChangeDto,
   ) {
     return this.admins.confirm(actor, id, dto.code);
+  }
+}
+
+/**
+ * Redefinir a senha de um usuário que perdeu o acesso ao e-mail (decidido pelo usuário, 2026-12-14).
+ * Administrador e suporte podem; confirma com o código mandado ao e-mail de quem pede (sem PIN).
+ */
+@ApiTags('platform')
+@ApiBearerAuth()
+@RequirePlatformRole('SUPPORT', 'SUPERADMIN')
+@Controller('platform/password-resets')
+export class PlatformPasswordResetsController {
+  constructor(private readonly resets: PasswordResetsService) {}
+
+  @Throttle({ default: { limit: 10, ttl: HOUR } })
+  @HttpCode(200)
+  @Post()
+  request(
+    @CurrentUser() actor: AuthUser,
+    @Body() dto: RequestPasswordResetDto,
+  ) {
+    return this.resets.request(actor, dto.userId);
+  }
+
+  @Throttle({ default: { limit: 20, ttl: HOUR } })
+  @HttpCode(200)
+  @Post(':id/confirm')
+  confirm(
+    @CurrentUser() actor: AuthUser,
+    @Param('id') id: string,
+    @Body() dto: ConfirmAdminChangeDto,
+  ) {
+    return this.resets.confirm(actor, id, dto.code);
   }
 }

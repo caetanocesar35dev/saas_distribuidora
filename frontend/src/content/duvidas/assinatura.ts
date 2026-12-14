@@ -213,9 +213,9 @@ export const assinatura: Article[] = [
     steps: [
       "Abra o menu do usuário, no canto de cima à direita, e clique em Indique e ganhe. Lá estão o seu código e o seu link de indicação.",
       "Clique em Compartilhar no WhatsApp para mandar uma mensagem pronta com o link, ou em Copiar link ou Copiar código para mandar como quiser.",
-      "Quem se cadastrar pelo seu link (ou digitando o seu código no cadastro) ganha 20% de desconto nos 2 primeiros meses depois do teste grátis.",
-      "Quando essa pessoa pagar a primeira mensalidade, ou comprar o sistema, você ganha 2 meses com 20% de desconto. Antes disso a indicação aparece como Aguardando o 1º pagamento.",
-      "Os descontos se somam (cada indicação paga dá mais 2 meses), até 12 meses guardados. Eles são usados um depois do outro, nas próximas mensalidades.",
+      "Quem se cadastrar pelo seu link (ou digitando o seu código no cadastro) ganha 30% de desconto na primeira mensalidade depois do teste grátis.",
+      "Quando essa pessoa pagar a primeira mensalidade, ou comprar o sistema, você ganha 30% de desconto em 1 mensalidade. Antes disso a indicação aparece como Aguardando o 1º pagamento.",
+      "Os descontos se somam (cada indicação paga dá mais 1 mensalidade com desconto), até 12 guardadas. Eles são usados um depois do outro, nas próximas mensalidades.",
       "Quando você tem desconto para usar, aparece um selo verde com a porcentagem ao lado do sino de notificações, no topo da tela. Clique nele para ver quantos meses faltam.",
       "Em Quem você indicou, veja quem se cadastrou com o seu código e se já pagou.",
       "O código só vale no cadastro: quem já tem conta não consegue informar um código depois.",

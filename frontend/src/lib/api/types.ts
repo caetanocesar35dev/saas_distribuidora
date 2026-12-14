@@ -60,6 +60,8 @@ export interface SessionUser {
   name: string;
   email: string;
   platformRole: PlatformRole | null;
+  /** A plataforma redefiniu a senha: só usa o sistema depois de criar uma nova (`/trocar-senha`). */
+  mustChangePassword: boolean;
 }
 
 export interface Profile extends SessionUser {
@@ -1360,6 +1362,8 @@ export interface PlatformUser {
   email: string;
   isActive: boolean;
   platformRole: PlatformRole | null;
+  /** A senha foi redefinida pela plataforma e a pessoa ainda não criou uma nova. */
+  mustChangePassword: boolean;
   createdAt: string;
 }
 
@@ -1421,6 +1425,16 @@ export interface AdminChangePending {
   /** Para onde o código foi ("ma***@gmail.com"). */
   sentTo: string;
   description: string;
+}
+
+/** Redefinir a senha de um usuário pela plataforma: o 1º passo manda o código (mesmo formato). */
+export type PasswordResetPending = AdminChangePending;
+
+export interface PasswordResetResult {
+  message: string;
+  email: string;
+  /** A senha provisória, para passar à pessoa (ela cria uma nova ao entrar). */
+  password: string;
 }
 
 export interface AdminChangeResult {
@@ -1528,8 +1542,12 @@ export type ReferralStatus = "PENDING" | "CONFIRMED" | "CANCELED";
 export type DiscountReason = "REFERRED" | "REFERRER";
 
 export interface ReferralRules {
-  discountPercent: number;
-  discountMonths: number;
+  /** Desconto de quem se cadastra com código (30% na 1ª mensalidade, desde 2026-12-14). */
+  referredPercent: number;
+  referredMonths: number;
+  /** Desconto do cliente que indicou, quando o indicado paga pela 1ª vez. */
+  referrerPercent: number;
+  referrerMonths: number;
   maxMonths: number;
 }
 

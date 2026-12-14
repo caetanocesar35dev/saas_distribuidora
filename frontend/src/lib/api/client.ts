@@ -14,11 +14,7 @@ export class ApiError extends Error {
   readonly code?: string;
   readonly reason?: string;
 
-  constructor(
-    status: number,
-    messages: string[],
-    extra: { code?: string; reason?: string } = {},
-  ) {
+  constructor(status: number, messages: string[], extra: { code?: string; reason?: string } = {}) {
     super(messages.join(" "));
     this.name = "ApiError";
     this.status = status;
@@ -29,6 +25,11 @@ export class ApiError extends Error {
 
   get isReadOnly() {
     return this.status === 402 && this.code === "SUBSCRIPTION_READ_ONLY";
+  }
+
+  /** A plataforma redefiniu a senha: até criar uma nova, só o perfil e a troca de senha. */
+  get isPasswordChangeRequired() {
+    return this.status === 403 && this.code === "PASSWORD_CHANGE_REQUIRED";
   }
 }
 
@@ -43,6 +44,7 @@ export function errorMessage(error: unknown): string {
 type Listener = () => void;
 const unauthorizedListeners = new Set<Listener>();
 const readOnlyListeners = new Set<Listener>();
+const passwordChangeListeners = new Set<Listener>();
 
 export const apiEvents = {
   onUnauthorized(listener: Listener) {
@@ -52,6 +54,10 @@ export const apiEvents = {
   onReadOnly(listener: Listener) {
     readOnlyListeners.add(listener);
     return () => readOnlyListeners.delete(listener);
+  },
+  onPasswordChangeRequired(listener: Listener) {
+    passwordChangeListeners.add(listener);
+    return () => passwordChangeListeners.delete(listener);
   },
 };
 
@@ -112,9 +118,7 @@ export async function request<T>(
     });
   } catch (error) {
     if (error instanceof DOMException && error.name === "AbortError") throw error;
-    throw new ApiError(0, [
-      "Sem conexão com o servidor. Verifique a internet e tente novamente.",
-    ]);
+    throw new ApiError(0, ["Sem conexão com o servidor. Verifique a internet e tente novamente."]);
   }
 
   const text = await res.text();
@@ -142,6 +146,7 @@ export async function request<T>(
     unauthorizedListeners.forEach((l) => l());
   }
   if (error.isReadOnly) readOnlyListeners.forEach((l) => l());
+  if (error.isPasswordChangeRequired) passwordChangeListeners.forEach((l) => l());
   throw error;
 }
 
@@ -155,8 +160,7 @@ export interface Scoped {
 
 function scoped(base: string, session = true): Scoped {
   return {
-    get: (path, query, signal) =>
-      request("GET", base + path, { query, signal, session }),
+    get: (path, query, signal) => request("GET", base + path, { query, signal, session }),
     post: (path, body) => request("POST", base + path, { body, session }),
     put: (path, body) => request("PUT", base + path, { body, session }),
     patch: (path, body) => request("PATCH", base + path, { body, session }),

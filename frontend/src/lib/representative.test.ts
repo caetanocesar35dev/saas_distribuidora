@@ -28,15 +28,19 @@ function referral(over: Partial<RepresentativeReferral> = {}): RepresentativeRef
 
 describe("portal do representante", () => {
   it("situação da indicação: teste, teste vencido, sem pagar, assinou, comprou e cancelada", () => {
-    expect(referralSituation(referral({ trialEndsAt: "2026-12-04T15:00:00Z" }), now)).toMatchObject({
-      label: "Em teste grátis",
-      detail: "Até 04/12/2026",
-      tone: "info",
-    });
-    expect(referralSituation(referral({ trialEndsAt: "2026-11-25T15:00:00Z" }), now)).toMatchObject({
-      label: "Teste acabou, ainda não pagou",
-      tone: "warning",
-    });
+    expect(referralSituation(referral({ trialEndsAt: "2026-12-04T15:00:00Z" }), now)).toMatchObject(
+      {
+        label: "Em teste grátis",
+        detail: "Até 04/12/2026",
+        tone: "info",
+      },
+    );
+    expect(referralSituation(referral({ trialEndsAt: "2026-11-25T15:00:00Z" }), now)).toMatchObject(
+      {
+        label: "Teste acabou, ainda não pagou",
+        tone: "warning",
+      },
+    );
     expect(referralSituation(referral(), now).label).toBe("Ainda não pagou");
     expect(
       referralSituation(
@@ -76,11 +80,13 @@ describe("portal do representante", () => {
 
   it("mensagem de divulgação com o link, o código e o desconto", () => {
     const message = representativeMessage("https://app.com/cadastro?ref=RAFA-REP", "RAFA-REP", {
-      discountPercent: 20,
-      discountMonths: 2,
+      referredPercent: 30,
+      referredMonths: 1,
+      referrerPercent: 30,
+      referrerMonths: 1,
       maxMonths: 12,
     });
-    expect(message).toContain("20% de desconto nos 2 primeiros meses");
+    expect(message).toContain("30% de desconto na primeira mensalidade");
     expect(message).toContain("https://app.com/cadastro?ref=RAFA-REP");
     expect(message).toContain("(código RAFA-REP)");
   });
