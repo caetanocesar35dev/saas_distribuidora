@@ -191,7 +191,10 @@ os campos é a extensão do Prisma).
   representante): `Plan.subscriptionCommissionInCents` quando o indicado assina e
   `Plan.purchaseCommissionInCents` quando ele compra o sistema, iguais para todos os representantes
   e editados em **Plataforma › Comissões** (começaram em meia mensalidade; R$ 0 = não paga). Os
-  valores do desconto ficam em `backend/src/referrals/referral-rules.ts`.
+  valores do desconto ficam em `backend/src/referrals/referral-rules.ts`. **Mudança decidida, ainda
+  não feita** (2026-12-16, junto com o Asaas): a comissão da assinatura passa a ser as 3 primeiras
+  mensalidades, paga em parcelas conforme o cliente paga e nunca acima do que ele pagou
+  (`docs/a_fazer.md`, item 39).
 - **A recompensa de quem indicou (desconto ou comissão) só vale quando o indicado paga pela 1ª
   vez**: a 1ª mensalidade ou a **compra do sistema** (decidido pelo usuário, 2026-11-27). Enquanto o
   Asaas não existe, "pagou" = a plataforma pôr a assinatura em `ACTIVE` ou confirmar a compra em
@@ -517,6 +520,12 @@ os campos é a extensão do Prisma).
   `LEGAL_OPERATOR_NAME`, `LEGAL_OPERATOR_CNPJ`, `LEGAL_CONTACT_EMAIL` e `LEGAL_FORUM` do
   ambiente do frontend (decidido pelo usuário; ver `frontend/.env.example`). Mudou o texto: troque
   `TERMS_VERSION` nos dois lugares (`backend/src/auth/terms.ts` e o `legal.ts`).
+- **Prazos prometidos nos termos (decididos pelo usuário, 2026-12-16; `LEGAL_DEADLINES` no `legal.ts`):**
+  desistência da compra do sistema em **7 dias** da confirmação, com o valor inteiro de volta (mensalidade
+  paga não é devolvida); reajuste da mensalidade com **30 dias** de aviso, e quem comprou não paga mais;
+  se o serviço acabar, **90 dias** de aviso e cópia dos dados, sem reembolso ("para sempre" = enquanto o
+  serviço existir). Termos novos **não** pedem novo aceite: a plataforma avisa por notificação e continuar
+  usando é aceitar. Regra nova que os termos citam: atualize o texto deles.
 
 **Frontend (decidido pelo usuário)**
 - O sistema tem uma **Central de Dúvidas** que ensina donos, gerentes e atendentes a usar

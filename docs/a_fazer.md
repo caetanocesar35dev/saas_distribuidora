@@ -51,11 +51,10 @@ Compras).
 - [ ] **Aceite dos termos da compra** (proposto em 2026-11-30): seção "Compra do sistema" nos
   Termos de Uso e "Li e aceito" obrigatório antes de pagar, com a versão gravada no pedido
   (`PlanPurchase`). Muda o schema: precisa de aprovação.
-- [ ] **Reembolso da compra única:** hoje a regra é "sem reembolso", mas a compra pela internet
-  pode dar direito de desistir em 7 dias (art. 49 do Código de Defesa do Consumidor). Sugestão:
-  aceitar os 7 dias nos termos.
-- [ ] **O que "para sempre" quer dizer** nos termos. Sugestão: enquanto o sistema for oferecido,
-  com aviso antes se ele sair do ar.
+- [x] **Reembolso da compra única:** decidido em 2026-12-16: desistência em **7 dias** da
+  confirmação, com o valor inteiro de volta (item 41). Falta o botão para desfazer a compra.
+- [x] **O que "para sempre" quer dizer:** decidido em 2026-12-16: enquanto o serviço existir; se
+  acabar, 90 dias de aviso e cópia dos dados, sem reembolso (item 41).
 - [ ] **Parcelar o preço único no cartão?** Em quantas vezes, e quem paga os juros.
 - [ ] **Revisão dos Termos e da Privacidade por um advogado** (item 21, "revisar termos"), já com a
   parte da compra.
@@ -528,10 +527,54 @@ Compras).
       `User.mustChangePassword`, migration `20261214100000_user_must_change_password`, aprovada pelo
       usuário; tela `/trocar-senha`). Regras no `CLAUDE.md` ("Senha redefinida pela plataforma").
 39 - pensar em comissao melhores, sem cair em golpes
+    - **Decidido em 2026-12-16 (falta implementar; fazer junto com o Asaas, Fase 10).** O representante
+      ganha o valor das **3 primeiras mensalidades** do cliente indicado, pago em parcelas conforme o
+      cliente paga. Isso dá 25% do primeiro ano, perto da mediana do mercado (20% a 30% por uns 12 meses).
+      Por plano: Essencial R$ 297, Básico R$ 537, Avançado R$ 747, Profissional R$ 1.497, Rede R$ 2.997.
+    - **Regras contra golpe:**
+      - cada parcela é o que o cliente **pagou de verdade** naquele mês, nunca o preço da tabela (no
+        1º mês, com os 30% de desconto do código, o Essencial paga R$ 69,30; a diferença entra na 4ª
+        mensalidade);
+      - a parcela só é liberada depois que o **dinheiro caiu** (pagamento confirmado pelo Asaas), nunca
+        com o pagamento só agendado;
+      - termina quando a soma chega ao total do plano. Se o cliente cancelar antes, o representante
+        fica só com o que já foi liberado.
+      - Com isso o representante nunca recebe mais do que o cliente pagou, e uma distribuidora falsa não
+        dá lucro: ele paga R$ 99 e recebe R$ 99.
+    - **Compra do sistema:** continua como hoje, uma comissão só no valor fixo do plano
+      (`Plan.purchaseCommissionInCents`), porque o pagamento é à vista e a comissão é menor que ele.
+    - **Total por plano:** sai de Plataforma › Comissões (`Plan.subscriptionCommissionInCents`), mudando
+      os valores para 3 mensalidades.
+    - **Precisa mudar o banco (pedir aprovação antes):** guardar cada parcela da comissão, com valor, mês do
+      pagamento que a gerou, quando foi liberada e quando o Pix foi enviado. Hoje a comissão é uma só,
+      liberada no 1º pagamento (`confirmReferral` em `referral-rewards.ts`).
+    - Telas a mudar: Plataforma › Indicações ("Pix enviado" por parcela), o portal do representante (a
+      receber, liberado e pago) e os artigos da Central de Dúvidas.
+    - **Antes de pagar:** confirmar com o contador o imposto da comissão para pessoa física (INSS e IR por
+      recibo, ou nota se o representante for MEI) e a taxa do Asaas. Entra na lista "Antes de cobrar de
+      verdade".
 40-  remover os dois meses de 20% de desconto, e colocar 30% no primeiro mes
     - **Feito em 2026-12-14.** Quem se cadastra com código ganha **30% na 1ª mensalidade** depois do
       teste (`REFERRED_DISCOUNT_*` em `backend/src/referrals/referral-rules.ts`). Quem indica também
       ganha 30% em 1 mensalidade (`REFERRER_DISCOUNT_*`). Quem já tinha ganhado desconto fica com os 2
       meses de 20% que ganhou. As regras da API passaram a trazer os dois descontos (`referredPercent`,
       `referredMonths`, `referrerPercent`, `referrerMonths`), e as telas, a página de apresentação e a
-      Central de Dúvidas foram atualizadas.
+      Central de Dúvidas foram atualizadas.41 - termos de uso e politica de privacidade atualizados (2026-12-16)
+    - **Feito:** os textos (`frontend/src/content/legal.ts`, versão `2026-12-16`) passaram a contar o que o
+      sistema já faz: compra do sistema, troca de plano, senha provisória do suporte, enquetes, vales,
+      celular, WhatsApp, quem da equipe da plataforma vê o quê, registros de acesso (Marco Civil) e
+      fornecedores fora do Brasil. Decisões do usuário: desistência da compra em **7 dias** com o valor
+      inteiro de volta; reajuste da mensalidade com **30 dias** de aviso (quem comprou não paga mais);
+      se o serviço acabar, **90 dias** de aviso e cópia dos dados, sem reembolso; contas antigas **não**
+      aceitam de novo (aviso no sistema). Os dados da empresa vêm das variáveis `LEGAL_*` do `.env` do
+      frontend.
+    - **Falta:**
+      - **Revisão de um advogado** antes de cobrar de verdade (os textos são um modelo).
+      - **Desfazer uma compra paga** (desistência em 7 dias): hoje não tem botão; a plataforma devolve
+        o Pix e ajusta a organização à mão. Um botão de verdade precisa de uma situação nova no pedido
+        (`PlanPurchaseStatus`), ou seja, mudança no banco (pedir aprovação), e deve cancelar a comissão
+        do representante ainda não paga.
+      - **Cópia dos dados da distribuidora** (portabilidade e encerramento do serviço): não existe
+        exportação; hoje seria feita à mão a pedido.
+      - Ao publicar esta versão para contas que já existem: criar em Plataforma › Notificações um aviso
+        de que os termos mudaram, com a data.

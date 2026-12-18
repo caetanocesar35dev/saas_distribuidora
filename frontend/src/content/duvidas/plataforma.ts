@@ -105,6 +105,7 @@ export const plataforma: Article[] = [
       "Cada linha mostra a organização (clique para abrir), quem pediu, o plano (ou De ... para ..., quando é a diferença para subir de plano), o valor e a data.",
       "Recebeu o pagamento? Clique em Pagamento recebido e confirme. Na hora, a organização passa a ter o plano para sempre: situação Isenta, vitalícia, com o motivo Comprou o plano ... (valor e data).",
       "Pedido errado ou desistência: clique em Cancelar. O cliente pode fazer outro pedido; um pedido novo dele já cancela o anterior.",
+      "Desistência depois de pago: os Termos de uso devolvem o valor inteiro em até 7 dias da confirmação. Ainda não existe botão para desfazer uma compra paga: devolva o valor pelo Pix e ajuste a situação e o plano da organização à mão em Organizações. Se a compra confirmou uma indicação, cancele-a em Indicações.",
       "O valor fica gravado no pedido: se o preço do plano mudar depois, o pedido continua com o valor de quando foi feito.",
       "Confirmar a compra também confirma a indicação, se a organização foi indicada e ainda não tinha pago nada: o cliente que indicou ganha os meses de desconto e o representante, a comissão de compra do plano (Comissões). Se ela já pagava mensalidade, a indicação já estava confirmada e a compra não gera outra comissão; a compra da diferença para subir de plano também não.",
       "A compra não desconta mensalidades já pagas: quem assinava e compra paga o preço cheio.",
