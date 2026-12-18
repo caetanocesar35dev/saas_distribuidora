@@ -5,7 +5,9 @@ export const metadata: Metadata = { title: "Detalhe da venda" };
 
 export default async function SaleDetailPage({
   params,
+  searchParams,
 }: PageProps<"/loja/[storeId]/vendas/[saleId]">) {
   const { saleId } = await params;
-  return <SaleDetailView saleId={saleId} />;
+  const { nova } = await searchParams;
+  return <SaleDetailView saleId={saleId} justSold={nova === "1"} />;
 }

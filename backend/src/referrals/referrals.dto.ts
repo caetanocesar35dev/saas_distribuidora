@@ -7,14 +7,11 @@ import {
   IsEnum,
   IsIn,
   IsNotEmpty,
-  IsNumber,
   IsOptional,
   IsString,
   IsUUID,
   Matches,
-  Max,
   MaxLength,
-  Min,
   ValidateIf,
 } from 'class-validator';
 import { PaginationQueryDto } from '../common/dto/pagination.dto';
@@ -31,6 +28,8 @@ const toCode = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? normalizeReferralCode(value) : value;
 const toBoolean = ({ value }: { value: unknown }) =>
   value === 'true' ? true : value === 'false' ? false : value;
+const normalizeEmail = ({ value }: { value: unknown }) =>
+  typeof value === 'string' ? value.trim().toLowerCase() : value;
 const emptyToNull = ({ value }: { value: unknown }) =>
   typeof value === 'string' && value.trim() === '' ? null : trim({ value });
 
@@ -72,11 +71,7 @@ export class CreateRepresentativeDto {
   @Matches(REFERRAL_CODE_REGEX, { message: REFERRAL_CODE_MESSAGE })
   code?: string;
 
-  /** % do preço mensal do plano que o indicado assinar. */
-  @IsNumber({ maxDecimalPlaces: 2 })
-  @Min(0)
-  @Max(100)
-  commissionPercent: number;
+  // A comissão não é do representante: é um valor fixo por plano (Plataforma › Comissões).
 
   @IsOptional()
   @Transform(emptyToNull)
@@ -89,6 +84,28 @@ export class CreateRepresentativeDto {
 export class UpdateRepresentativeDto extends PartialType(
   CreateRepresentativeDto,
 ) {}
+
+/** Convite ao portal do representante: o e-mail vira o login dele. */
+export class InviteRepresentativeDto {
+  @Transform(normalizeEmail)
+  @IsEmail({}, { message: 'E-mail inválido.' })
+  @MaxLength(160)
+  email: string;
+}
+
+/** O próprio representante troca a chave Pix pelo portal, confirmando com a senha. */
+export class UpdatePixKeyDto {
+  @Transform(trim)
+  @IsString()
+  @IsNotEmpty({ message: 'A chave Pix é obrigatória.' })
+  @MaxLength(140)
+  pixKey: string;
+
+  @IsString()
+  @IsNotEmpty({ message: 'Informe a sua senha.' })
+  @MaxLength(200)
+  password: string;
+}
 
 export class ListRepresentativesQuery {
   @IsOptional()

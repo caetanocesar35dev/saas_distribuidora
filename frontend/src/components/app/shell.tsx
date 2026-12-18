@@ -2,11 +2,14 @@
 
 import {
   BadgeDollarSignIcon,
+  BanknoteIcon,
   BoxesIcon,
   BuildingIcon,
+  ChartColumnIcon,
   ChevronsUpDownIcon,
   CircleHelpIcon,
   ClipboardListIcon,
+  CoinsIcon,
   ContainerIcon,
   CreditCardIcon,
   GiftIcon,
@@ -16,9 +19,10 @@ import {
   MegaphoneIcon,
   MenuIcon,
   PackageIcon,
-  PlusIcon,
   ReceiptIcon,
   SettingsIcon,
+  ShieldCheckIcon,
+  ShoppingBagIcon,
   ShoppingCartIcon,
   StoreIcon,
   UsersIcon,
@@ -241,6 +245,17 @@ export function StoreShell({ children }: { children: React.ReactNode }) {
       ? [{ href: `${base}/lancar-venda-antiga`, label: "Lançar venda antiga", icon: HistoryIcon }]
       : []),
     { href: `${base}/clientes`, label: "Clientes e fiado", icon: UsersIcon },
+    // O dono vê as despesas e o lucro final; o gerente, só as diárias e os vales (decisões do usuário,
+    // 2026-12-02 e 2026-12-09).
+    ...(manager
+      ? [
+          {
+            href: `${base}/despesas`,
+            label: store.isCompanyOwner ? "Despesas" : "Diárias e vales",
+            icon: BanknoteIcon,
+          },
+        ]
+      : []),
   ];
   const stock: NavItem[] = [
     { href: `${base}/estoque`, label: "Estoque", icon: BoxesIcon },
@@ -296,9 +311,7 @@ export function CompanyShell({ children }: { children: React.ReactNode }) {
       : []),
     { href: `${base}/assinatura`, label: "Assinatura", icon: CreditCardIcon },
   ];
-  if (company.isBillingOwner) {
-    admin.push({ href: `${base}/nova-empresa`, label: "Nova empresa", icon: PlusIcon });
-  }
+  // Sem "Nova empresa": uma só empresa (CNPJ) por assinatura (decidido pelo usuário, 2026-11-27).
 
   const groups: NavGroup[] = [
     { title: "Administração", items: admin },
@@ -331,11 +344,15 @@ export function PlatformShell({ children }: { children: React.ReactNode }) {
     {
       title: "Plataforma",
       items: [
+        { href: "/plataforma/painel", label: "Painel", icon: ChartColumnIcon },
         { href: "/plataforma/organizacoes", label: "Organizações", icon: BuildingIcon },
         { href: "/plataforma/planos", label: "Planos", icon: BadgeDollarSignIcon },
+        { href: "/plataforma/compras", label: "Compras", icon: ShoppingBagIcon },
         { href: "/plataforma/indicacoes", label: "Indicações", icon: GiftIcon },
         { href: "/plataforma/representantes", label: "Representantes", icon: HandshakeIcon },
+        { href: "/plataforma/comissoes", label: "Comissões", icon: CoinsIcon },
         { href: "/plataforma/usuarios", label: "Usuários", icon: UsersIcon },
+        { href: "/plataforma/administradores", label: "Administradores", icon: ShieldCheckIcon },
         { href: "/plataforma/notificacoes", label: "Notificações", icon: MegaphoneIcon },
       ],
     },

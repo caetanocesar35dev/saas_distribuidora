@@ -18,8 +18,10 @@ export class PlansController {
         id: true,
         name: true,
         priceInCents: true,
-        maxCompanies: true,
-        maxStoresPerCompany: true,
+        maxStores: true,
+        maxEmployees: true,
+        purchasePriceInCents: true,
+        // nunca as comissões do representante: são só da plataforma
       },
     });
   }

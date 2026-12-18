@@ -18,6 +18,7 @@ import {
 import { FormField } from "@/components/app/form";
 import { SelectField } from "@/components/app/inputs";
 import { Pagination } from "@/components/app/pagination";
+import { PixKeyInfo } from "@/components/app/pix-key-info";
 import { PlatformActionButton } from "@/components/app/platform-button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -40,7 +41,7 @@ import {
 } from "@/lib/api/hooks/referrals";
 import type { PlatformReferral, ReferralStatus, ReferralSummary } from "@/lib/api/types";
 import { formatCents, formatDate, formatInt } from "@/lib/format";
-import { REFERRAL_STATUS_LABEL } from "@/lib/referral";
+import { REFERRAL_STATUS_LABEL, referredDiscountText, referrerDiscountText } from "@/lib/referral";
 import { StatusBadge } from "../organizacoes/organizations-view";
 
 const ALL = "all";
@@ -52,12 +53,19 @@ function ReferralStatusBadge({ status }: { status: ReferralStatus }) {
 }
 
 const orgLink = (id: string, name: string) => (
-  <Link href={`/plataforma/organizacoes/${id}`} className="font-medium text-primary hover:underline">
+  <Link
+    href={`/plataforma/organizacoes/${id}`}
+    className="font-medium text-primary hover:underline"
+  >
     {name}
   </Link>
 );
 
-function Panel({ title, description, children }: {
+function Panel({
+  title,
+  description,
+  children,
+}: {
   title: string;
   description?: string;
   children: React.ReactNode;
@@ -101,9 +109,14 @@ function SummaryPanels({ summary }: { summary: ReferralSummary }) {
         />
       </div>
       <p className="-mt-5 text-xs text-muted-foreground">
-        Regras: quem se cadastra com código ganha {rules.discountPercent}% por {rules.discountMonths}{" "}
-        meses; o cliente que indicou ganha o mesmo quando o indicado paga (acumula até{" "}
-        {rules.maxMonths} meses).
+        Regras: quem se cadastra com código ganha {referredDiscountText(rules)}; o cliente que
+        indicou ganha {referrerDiscountText(rules)} quando o indicado paga pela 1ª vez, assinando ou
+        comprando o sistema (acumula até {rules.maxMonths} meses). O representante ganha a comissão
+        fixa do plano, de assinatura ou de compra, definida em{" "}
+        <Link href="/plataforma/comissoes" className="text-primary hover:underline">
+          Comissões
+        </Link>
+        .
       </p>
 
       <div className="grid gap-8 xl:grid-cols-2">
@@ -112,7 +125,10 @@ function SummaryPanels({ summary }: { summary: ReferralSummary }) {
             <EmptyState
               title="Nenhum representante"
               action={
-                <Link href="/plataforma/representantes" className="text-sm text-primary hover:underline">
+                <Link
+                  href="/plataforma/representantes"
+                  className="text-sm text-primary hover:underline"
+                >
                   Cadastrar representante
                 </Link>
               }
@@ -233,9 +249,11 @@ function ReferralActions({
   onPay: () => void;
   onCancel: () => void;
 }) {
+  // comissão de R$ 0 (plano sem comissão) não tem Pix a mandar
   const canPay =
     referral.representative !== null &&
     referral.status === "CONFIRMED" &&
+    (referral.commissionInCents ?? 0) > 0 &&
     referral.commissionPaidAt === null;
   const canCancel = referral.status !== "CANCELED" && referral.commissionPaidAt === null;
   return (
@@ -264,14 +282,19 @@ function CommissionCell({ referral }: { referral: PlatformReferral }) {
   if (!referral.representative) return <span className="text-muted-foreground">Desconto</span>;
   if (referral.commissionInCents === null)
     return <span className="text-muted-foreground">Após o pagamento</span>;
+  // de onde veio: a 1ª mensalidade ou a compra do sistema (valores em Comissões)
+  const via = referral.confirmedPurchase ? "compra" : "assinatura";
+  const plan = referral.confirmedPlan ? ` do ${referral.confirmedPlan.name}` : "";
   return (
     <div>
       <Money value={referral.commissionInCents / 100} className="font-medium" />
       <p className="text-xs text-muted-foreground">
-        {referral.commissionPaidAt
-          ? `Pago em ${formatDate(referral.commissionPaidAt)}`
-          : "A pagar"}
-        {referral.confirmedPlan ? ` · ${referral.confirmedPlan.name}` : ""}
+        {referral.commissionInCents === 0
+          ? "Sem comissão"
+          : referral.commissionPaidAt
+            ? `Pago em ${formatDate(referral.commissionPaidAt)}`
+            : "A pagar"}
+        {` · ${via}${plan}`}
       </p>
     </div>
   );
@@ -295,6 +318,10 @@ function ReferralList() {
   const [reason, setReason] = useState("");
   const markPaid = useMarkCommissionPaid();
   const cancel = useCancelReferral();
+  // a chave Pix (e o aviso de troca recente) vem da lista de representantes já carregada
+  const payingRep = paying?.representative
+    ? representatives.data?.find((rep) => rep.id === paying.representative?.id)
+    : undefined;
 
   const list = usePlatformReferrals({
     page,
@@ -302,7 +329,8 @@ function ReferralList() {
     search: debounced.trim() || undefined,
     status: status === ALL ? undefined : (status as ReferralStatus),
     source: source === ALL ? undefined : (source as PlatformReferralsQuery["source"]),
-    commission: commission === ALL ? undefined : (commission as PlatformReferralsQuery["commission"]),
+    commission:
+      commission === ALL ? undefined : (commission as PlatformReferralsQuery["commission"]),
     representativeId: representativeId === ALL ? undefined : representativeId,
   });
 
@@ -419,9 +447,7 @@ function ReferralList() {
                         Cadastro {formatDate(r.createdAt)}
                         {r.confirmedAt ? ` · pagou ${formatDate(r.confirmedAt)}` : ""}
                       </p>
-                      {r.note && (
-                        <p className="max-w-56 text-xs text-muted-foreground">{r.note}</p>
-                      )}
+                      {r.note && <p className="max-w-56 text-xs text-muted-foreground">{r.note}</p>}
                     </TableCell>
                     <TableCell>
                       <CommissionCell referral={r} />
@@ -472,7 +498,21 @@ function ReferralList() {
           )
         }
       >
-        <FormField label="Observação (opcional)" htmlFor="pay-note" hint="Ex.: id da transação Pix.">
+        {payingRep && (
+          <div className="rounded-lg bg-muted px-3 py-2 text-sm">
+            <p className="text-xs text-muted-foreground">Chave Pix do representante</p>
+            <PixKeyInfo
+              pixKey={payingRep.pixKey}
+              changedAt={payingRep.pixKeyChangedAt}
+              className="font-medium"
+            />
+          </div>
+        )}
+        <FormField
+          label="Observação (opcional)"
+          htmlFor="pay-note"
+          hint="Ex.: id da transação Pix."
+        >
           <Input
             id="pay-note"
             maxLength={300}

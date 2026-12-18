@@ -29,6 +29,7 @@ export function MoneyInput({
   disabled,
   autoFocus,
   "aria-invalid": ariaInvalid,
+  "aria-label": ariaLabel,
 }: {
   value: number | undefined;
   onChange: (value: number | undefined) => void;
@@ -38,6 +39,8 @@ export function MoneyInput({
   disabled?: boolean;
   autoFocus?: boolean;
   "aria-invalid"?: boolean;
+  /** Para quando não há `<label>` visível (ex.: campo dentro de uma tabela). */
+  "aria-label"?: string;
 }) {
   const [text, setText] = useState(value === undefined ? "" : moneyToInput(value));
   const [lastValue, setLastValue] = useState(value);
@@ -75,6 +78,7 @@ export function MoneyInput({
         disabled={disabled}
         autoFocus={autoFocus}
         aria-invalid={ariaInvalid}
+        aria-label={ariaLabel}
         onChange={(e) => {
           const raw = e.target.value;
           if (!/^[\d.,\sR$]*$/.test(raw)) return;

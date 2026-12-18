@@ -31,20 +31,20 @@ describe('PlatformService', () => {
         platform.createPlan({
           name: 'Básico',
           priceInCents: 4900,
-          maxCompanies: 1,
-          maxStoresPerCompany: 2,
+          maxStores: 2,
+          maxEmployees: 10,
         }),
       );
       const pro = await as(() =>
         platform.createPlan({
           name: 'Pro',
           priceInCents: 9900,
-          maxCompanies: null,
+          maxStores: null,
         }),
       );
       expect(pro).toMatchObject({
-        maxCompanies: null,
-        maxStoresPerCompany: null,
+        maxStores: null,
+        maxEmployees: null,
       });
 
       const owner = await ctx.factory.user();
@@ -70,20 +70,31 @@ describe('PlatformService', () => {
       ).rejects.toThrow(/excluído/);
     });
 
-    it('atualiza preço e limites, e renomear para um nome em uso é recusado', async () => {
+    it('atualiza preço, limites e comissões, e renomear para um nome em uso é recusado', async () => {
       const a = await as(() =>
         platform.createPlan({ name: 'A', priceInCents: 1 }),
       );
+      // sem comissão informada, o plano novo não paga comissão
+      expect(a).toMatchObject({
+        subscriptionCommissionInCents: 0,
+        purchaseCommissionInCents: 0,
+      });
       await as(() => platform.createPlan({ name: 'B', priceInCents: 2 }));
       const updated = await as(() =>
         platform.updatePlan(a.id, {
           priceInCents: 500,
-          maxStoresPerCompany: 3,
+          maxEmployees: 3,
+          purchasePriceInCents: 18_000,
+          subscriptionCommissionInCents: 250,
+          purchaseCommissionInCents: 900,
         }),
       );
       expect(updated).toMatchObject({
         priceInCents: 500,
-        maxStoresPerCompany: 3,
+        maxEmployees: 3,
+        purchasePriceInCents: 18_000,
+        subscriptionCommissionInCents: 250,
+        purchaseCommissionInCents: 900,
       });
       await expect(
         as(() => platform.updatePlan(a.id, { name: 'B' })),

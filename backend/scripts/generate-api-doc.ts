@@ -16,6 +16,7 @@ import {
   COMPANY_ROLE_KEY,
   IS_PUBLIC_KEY,
   PLATFORM_ROLE_KEY,
+  REPRESENTATIVE_KEY,
   STORE_ROLE_KEY,
 } from '../src/common/decorators/access.decorators';
 
@@ -55,6 +56,8 @@ function describeAccess(path: string, fn: object, ctor: object): string {
   if (metadata<boolean>(IS_PUBLIC_KEY, fn, ctor)) return 'Pública (sem login)';
   const platform = metadata<string[]>(PLATFORM_ROLE_KEY, fn, ctor);
   if (platform) return `Plataforma: ${platform.join(' ou ')}`;
+  if (metadata<boolean>(REPRESENTATIVE_KEY, fn, ctor))
+    return 'Representante (portal)';
   if (path.includes(':storeId'))
     return `Loja: ${metadata<string>(STORE_ROLE_KEY, fn, ctor) ?? 'EMPLOYEE'} ou mais`;
   if (path.includes(':companyId')) {
@@ -178,9 +181,11 @@ async function main() {
     '- `POST /companies/:companyId/stores/:id/restore`: reativa a loja excluída respeitando o limite de lojas do plano (409 se já estiver no limite). `POST /companies/:companyId/members/:membershipId/restore` devolve à pessoa removida as lojas e os papéis que ela tinha ao sair (409 se todas essas lojas foram excluídas).',
     '- **Gerente geral** (`Membership.isGeneralManager`): é MANAGER em todas as lojas da empresa (também nas criadas depois) e passa nas rotas "OWNER ou gerente geral" (painel e histórico da empresa, editar loja, equipe). Na equipe, não mexe em donos nem em outro gerente geral e não dá o papel de dono (403). Mudar o papel ou tirar de uma loja quem é gerente geral → 409 (desmarque antes). `PUT /companies/:companyId/members/:membershipId/general-manager` `{ isGeneralManager }` é só do dono (409 para dono ou a própria pessoa).',
     '- `POST /auth/signup`: exige `acceptTerms: true` (aceite dos termos de uso e da política de privacidade). `referralCode` (opcional) é o código de indicação de um cliente ou representante: 400 se não existir; grava a indicação pendente e o desconto de quem se cadastrou.',
-    '- `GET /organizations/:organizationId/referral` ("Indique e ganhe"): cria o código da organização na primeira chamada. A recompensa de quem indicou (desconto do cliente ou comissão do representante) só vale quando o indicado paga: hoje, quando `PATCH /platform/organizations/:id` põe `subscriptionStatus: ACTIVE`.',
-    '- `POST /platform/referrals/:id/commission-paid`: só indicação de representante já confirmada e ainda não paga (409 nos outros casos). `POST /platform/referrals/:id/cancel` anula a indicação e os meses de desconto não usados (409 se a comissão já foi paga).',
+    '- `GET /organizations/:organizationId/referral` ("Indique e ganhe"): cria o código da organização na primeira chamada. A recompensa de quem indicou (desconto do cliente ou comissão do representante) só vale quando o indicado paga pela 1ª vez: hoje, quando `PATCH /platform/organizations/:id` põe `subscriptionStatus: ACTIVE` ou `POST /platform/purchases/:id/confirm` confirma uma compra. Uma só por indicação.',
+    '- Comissão do representante: valor fixo por plano, `subscriptionCommissionInCents` (o indicado assinou) e `purchaseCommissionInCents` (comprou), editados por `PATCH /platform/plans/:id` (tela Plataforma › Comissões). `GET /plans` (público) nunca traz esses campos.',
+    '- `POST /platform/referrals/:id/commission-paid`: só indicação de representante já confirmada, com comissão maior que R$ 0 e ainda não paga (409 nos outros casos). `POST /platform/referrals/:id/cancel` anula a indicação e os meses de desconto não usados (409 se a comissão já foi paga).',
     '- Rotas `/platform/*`: `SUPPORT` só lê; `SUPERADMIN` lê e escreve (cada escrita aparece como "Plataforma: SUPERADMIN").',
+    '- **Portal do representante** (`/representative`, "Representante (portal)"): só a conta ligada a um representante não excluído (403 para as outras). `POST /platform/representatives/:id/portal` `{ email }` libera o acesso (conta nova recebe o link para criar a senha; quem já tem conta recebe o login; 409 se o e-mail for o acesso de outro representante ou o representante já tiver outro e-mail); `DELETE` tira o acesso. Com o portal, o e-mail do representante é o login (409 ao trocá-lo pelo `PATCH`). `PUT /representative/pix-key` `{ pixKey, password }`: 400 com a senha errada; marca `pixKeyChangedAt` e avisa por e-mail; a plataforma editar a chave apaga a marca. `GET /me` traz `isRepresentative`.',
     '',
   ];
 

@@ -18,7 +18,7 @@ PostgreSQL 16, acessado via Prisma 7. A fonte da verdade é o [schema.prisma](..
 
 ## 1. Visão geral
 
-São 31 tabelas de negócio (`tb_*`) e 31 tabelas de histórico (`th_*_history`, uma para cada). Elas se organizam nestes domínios:
+São 40 tabelas de negócio (`tb_*`) e 40 tabelas de histórico (`th_*_history`, uma para cada). Elas se organizam nestes domínios:
 
 | Domínio | Tabelas | Em uma frase |
 |---|---|---|
@@ -31,6 +31,7 @@ São 31 tabelas de negócio (`tb_*`) e 31 tabelas de histórico (`th_*_history`,
 | Avisos | `tb_notifications`, `tb_notification_reads`, `tb_notification_poll_options`, `tb_notification_poll_votes` | Comunicados do sistema, quem já leu e as enquetes (opções e votos) |
 | Cobrança (Asaas) | campos `billing*` de `tb_organizations`, `tb_billing_events` | Assinatura no cartão ou Pix Automático e o registro dos webhooks do gateway |
 | Indicação e descontos | `tb_sales_representatives`, `tb_referrals`, `tb_subscription_discounts`, `tb_organizations.referralCode` | Quem indicou quem, a comissão do representante e os meses de desconto na mensalidade |
+| Funcionários e despesas | `tb_employees`, `tb_expenses`, `tb_expense_values`, `tb_daily_payments` | Quem trabalha (com ou sem acesso), as contas e salários por mês e as diárias, para o lucro depois das despesas |
 
 ### A hierarquia multi-tenant
 
@@ -145,9 +146,10 @@ Todas as tabelas abaixo também têm `modifierId`, `modifiedEndpoint` e `deleted
 
 | Tabela | Para que serve | Colunas e regras principais |
 |---|---|---|
-| `tb_plans` | Planos de assinatura | `name` (único), `priceInCents`, `maxCompanies` e `maxStoresPerCompany` (`null` = ilimitado) |
-| `tb_organizations` | Entidade de cobrança | `ownerUserId` (responsável), `planId`, `subscriptionStatus` (`TRIAL`, `ACTIVE`, `PAST_DUE`, `CANCELED`, `EXEMPT` = isenta de mensalidade), `trialEndsAt`, `pastDueSince`, `exemptUntil` (isenta: data limite; null = vitalícia; passou = somente leitura) e `exemptReason` (por que é isenta; só a plataforma vê) e os campos de cobrança `billing*` (ver 3.7). A isenta nunca é cobrada, mantém os limites do plano escolhido pela plataforma e não troca de plano sozinha (decidido pelo usuário, 2026-11-22) |
-| `tb_users` | Login | `email` (único), `passwordHash`, `isActive`, `platformRole` (`SUPPORT`/`SUPERADMIN`, `null` = usuário comum), `phone` (celular/WhatsApp, só dígitos; obrigatório no cadastro público, null em contas por convite ou do seed), `termsAcceptedAt` e `termsVersion` (aceite dos termos de uso e da política de privacidade no cadastro público; `null` em contas por convite ou do seed). **Não tem papel fixo**: o papel é por loja |
+| `tb_plans` | Planos de assinatura | `name` (único), `priceInCents`, `maxStores` (lojas da organização) e `maxEmployees` (funcionários: quem tem acesso a alguma loja ativa, inclusive convidado que não entrou, **sem** o responsável pela assinatura), `null` = ilimitado. Decidido pelo usuário em 2026-11-27, no lugar de `maxCompanies`/`maxStoresPerCompany`: a organização tem **uma só company** (não há rota para criar outra). A conferência fica em `src/account/plan-limits.ts`. `purchasePriceInCents`: preço para **comprar** o plano de uma vez, para sempre (`null` = não vendido; no seed, 36 mensalidades; decidido pelo usuário, 2026-11-27). `subscriptionCommissionInCents` e `purchaseCommissionInCents`: comissão **fixa** do representante quando o indicado assina ou compra este plano (0 = não paga; começaram em meia mensalidade; decidido pelo usuário, 2026-11-27). Só a plataforma vê: `GET /plans` não traz |
+| `tb_plan_purchases` | Pedido de compra do plano (pagamento único) | `organizationId`, `planId`, `fromPlanId` (plano já comprado antes, quando é a diferença para subir; `null` = 1ª compra), `amountInCents` (gravado no pedido: preço único, ou preço de hoje do plano novo − preço de hoje do comprado), `status` (`PENDING`, `PAID`, `CANCELED`), `requestedById`, `paidAt`, `canceledAt`. Confirmar (`PAID`, pela plataforma) põe a organização em `EXEMPT` vitalícia com o plano. Um pedido novo cancela o `PENDING` anterior |
+| `tb_organizations` | Entidade de cobrança | `ownerUserId` (responsável), `planId`, `subscriptionStatus` (`TRIAL`, `ACTIVE`, `PAST_DUE`, `CANCELED`, `EXEMPT` = isenta de mensalidade), `trialEndsAt`, `pastDueSince`, `exemptUntil` (isenta: data limite; null = vitalícia; passou = somente leitura) e `exemptReason` (por que é isenta; só a plataforma vê) e os campos de cobrança `billing*` (ver 3.7). A isenta nunca é cobrada, mantém os limites do plano escolhido pela plataforma e não troca de plano sozinha (decidido pelo usuário, 2026-11-22). `discoverySource` (como conheceu o sistema, a resposta obrigatória do cadastro, um dos códigos de `src/auth/discovery.ts`; null = conta de antes da pergunta) e `discoveryDetail` (o texto, só em `OTHER`) |
+| `tb_users` | Login | `email` (único), `passwordHash`, `isActive`, `platformRole` (`SUPPORT`/`SUPERADMIN`, `null` = usuário comum), `phone` (celular/WhatsApp, só dígitos; obrigatório no cadastro público, null em contas por convite ou do seed), `termsAcceptedAt` e `termsVersion` (aceite dos termos de uso e da política de privacidade no cadastro público; `null` em contas por convite ou do seed), `mustChangePassword` (a plataforma redefiniu a senha de quem perdeu o acesso ao e-mail: até criar uma nova, o `AuthGuard` só libera o perfil e a troca de senha). **Não tem papel fixo**: o papel é por loja |
 | `tb_companies` | A distribuidora (tenant) | `cnpj` (único; numérico ou **alfanumérico**, gravado sem máscara e em maiúsculas, validado em `src/common/utils/document.ts`), `razaoSocial`, `nomeFantasia`, `organizationId` |
 | `tb_stores` | Loja física | `companyId`, `name`, `cnpj` (opcional; quando vem, é conferido e gravado como o da company), `phone` e o endereço (`zipCode`, `street`, `number`, `complement`, `neighborhood`, `city`, `state`). O endereço (menos `complement`) é **obrigatório na API ao criar ou editar a loja** (decisão do usuário); as colunas continuam opcionais no banco, porque a primeira loja do cadastro pode ficar sem endereço quando a consulta do CNPJ falha. `cashAutoCloseTime`: horário em que o caixa esquecido aberto fecha sozinho (padrão `00:00`, o dono muda) |
 | `tb_memberships` | Vínculo usuário ↔ company | Único por (`userId`, `companyId`). `isGeneralManager` (padrão `false`): **gerente geral** (decisão do usuário, 2026-10-30), papel da empresa; a pessoa tem `MANAGER` em todas as lojas ativas em `tb_membership_stores` (as lojas novas e reativadas entram sozinhas) e acessa o painel da empresa, a equipe e a edição de lojas |
@@ -280,12 +282,41 @@ cadastro e confirmação em `referral-rewards.ts`.
 | Tabela / coluna | Para que serve | Colunas e regras principais |
 |---|---|---|
 | `tb_organizations.referralCode` | Código de indicação do cliente | Único; nulo até o responsável abrir "Indique e ganhe" (criado na hora, ex.: `DISTRI-7K2`). Único também em relação a `tb_sales_representatives.code` (conferido pela aplicação, inclusive contra excluídos) |
-| `tb_sales_representatives` | Representante (sem login) | `name`, `phone` (só dígitos), `email`, `pixKey`, `code` (único), `commissionPercent` (% do preço mensal do plano que o indicado assinar), `notes`. Excluído = o código deixa de valer no cadastro |
-| `tb_referrals` | Uma indicação | `code` (o usado no cadastro); `referredOrganizationId` (**único**: cada organização é indicada uma vez só, no cadastro); `referrerOrganizationId` **ou** `representativeId`; `status` (`PENDING` → `CONFIRMED` no 1º pagamento, ou `CANCELED` pela plataforma); `confirmedAt`, `canceledAt`, `note`; na confirmação, `confirmedPlanId` e `confirmedPlanPriceInCents`; do representante, `commissionInCents` (preço do plano × %), `commissionPaidAt` ("Pix enviado") e `commissionNote` |
+| `tb_sales_representatives` | Representante (indica sem usar o sistema) | `name`, `phone` (só dígitos), `email`, `pixKey`, `code` (único), `notes`. `userId` (único, nulo = sem acesso): a conta de login do **portal do representante**, ligada pelo convite da plataforma; com ela, `email` é o login. `pixKeyChangedAt`: quando o próprio representante trocou a chave pelo portal (a plataforma vê o aviso; volta a nulo quando a plataforma edita a chave). A comissão não é do representante: é o valor fixo do plano (`tb_plans`). Excluído = o código deixa de valer no cadastro e o portal fecha |
+| `tb_referrals` | Uma indicação | `code` (o usado no cadastro); `referredOrganizationId` (**único**: cada organização é indicada uma vez só, no cadastro); `referrerOrganizationId` **ou** `representativeId`; `status` (`PENDING` → `CONFIRMED` no 1º pagamento, a 1ª mensalidade ou a compra do sistema, ou `CANCELED` pela plataforma); `confirmedAt`, `canceledAt`, `note`; na confirmação, `confirmedPlanId` (o plano comprado, na compra), `confirmedPlanPriceInCents` e `confirmedPurchaseId` (a compra que confirmou; null = a 1ª mensalidade); do representante, `commissionInCents` (o valor fixo do plano na confirmação, de assinatura ou de compra; uma só por indicação), `commissionPaidAt` ("Pix enviado") e `commissionNote` |
 | `tb_subscription_discounts` | Meses de desconto na mensalidade | `organizationId`, `referralId`, `reason` (`REFERRED` = quem se cadastrou, criado no cadastro; `REFERRER` = o cliente que indicou, criado na confirmação), `percent`, `months`, `monthsUsed` (avançado pela cobrança na Fase 10). Único por (`referralId`, `reason`). Os descontos se acumulam e são usados um depois do outro; quem indica acumula até 12 meses a usar |
 
 Cancelar uma indicação marca os descontos dela ainda não usados como excluídos (os já usados
 em parte ficam com `months = monthsUsed`). Comissão já paga não pode ser cancelada.
+
+### 3.9 Funcionários e despesas (decisão do usuário, 2026-12-02)
+
+Para o lucro depois das despesas. Só o **dono** vê salários, contas e o resultado; o gerente lança
+as diárias da loja dele; o gerente geral cadastra quem não tem acesso (sem ver salário).
+
+| Tabela | O que guarda | Campos e regras importantes |
+|---|---|---|
+| `tb_employees` | Quem trabalha na empresa, com ou sem acesso ao sistema | `membershipId` (único) liga a quem tem acesso: nome e lojas vêm de lá. Vazio = sem acesso (faxineira, entregador): usa `name` e `storeId` (vazio = mais de uma loja) e **conta no limite de funcionários do plano** (`plan-limits.ts`). `jobTitle` é texto livre (**não é papel**: `Role` continua só para acesso). `payType` `MONTHLY` ou `DAILY`; `dailyRate` é o valor combinado da diária. Quem tem acesso ganha o registro quando o dono anota algo |
+| `tb_expenses` | A despesa que se repete por mês | `kind`: `BILL` (conta da loja, com `storeId`), `SALARY` (um por funcionário) ou `EMPLOYEE_COST` (encargo), com `employeeId`. Mesmo nome, dono e tipo é uma despesa só (o service confere) |
+| `tb_expense_values` | O valor **a partir** de um mês | `month` é `DATE` no dia 1º, único por despesa. Vale até o próximo valor; **0 = deixou de existir**. `amount` em R$ ou `percent` (% do salário do mês, só `EMPLOYEE_COST`). `storeId` = loja em que o valor pesa; **vazio = custo da empresa** |
+| `tb_employee_advances` | Vales e empréstimos ao funcionário e o que voltou (2026-12-09) | `kind`: `ADVANCE` (vale) e `LOAN` (empréstimo) aumentam a dívida; `SALARY_DEDUCTION` (descontado no salário) e `CASH_RETURN` (devolveu em dinheiro) baixam. `employeeId`, `storeId` (onde foi lançado), `day`, `amount`, `note`. `cashMovementId` (único) é a sangria do vale ou a entrada da devolução que passou pela gaveta. **Não é despesa** e o saldo **não é gravado**: sai da soma (`advance-rules.ts`), nunca negativo |
+| `tb_daily_payments` | Cada diária paga | `employeeId`, `storeId` (onde trabalhou no dia), `day` (`DATE`), `amount`, `note`. `cashMovementId` (único) é a sangria criada junto quando saiu da gaveta; cancelar lança a entrada de volta e reativar lança outra sangria |
+
+- **Onde pesa o custo mensal:** quem trabalha em uma loja só pesa nela; em mais de uma, é custo da
+  empresa. A loja fica gravada em cada `tb_expense_values`, então o passado não muda.
+  `syncEmployeePlacements` (`src/expenses/employee-costs.ts`) acerta do mês atual em diante e precisa
+  ser chamada na mesma transação de **toda** mudança de acesso (equipe, gerente geral, loja criada,
+  excluída ou reativada).
+- **Saída e volta:** o custo conta até o mês da saída (o `deletedAt` do vínculo ou do cadastro).
+  Quem volta tem os meses inteiros fora zerados (`resumeEmployeeCosts`).
+- **Conta do mês:** `src/expenses/expense-rules.ts` (sem banco) e `ResultsService`. Lucro depois das
+  despesas = lucro recebido do mês (`DashboardService.monthSales`) − contas − custos − diárias, do mês
+  **inteiro** mesmo em andamento. Nada disso é gravado: sai dos valores.
+- O histórico de `tb_expenses` e `tb_expense_values` só o dono lê (`ownerOnly` em `AUDITABLE`).
+- **Fixo ou só deste mês (2026-12-09):** não há coluna para isso. Um custo é **pagamento só deste
+  mês** (`oneOff` na resposta) quando tem valor no próprio mês, não valia no anterior e tem 0 no
+  seguinte (o "só neste mês" grava esse 0). O resto é custo fixo. A tela única grava salário e custos
+  fixos de uma vez (`ExpensesService.saveFixedCosts`, uma transação).
 
 ---
 
@@ -434,6 +465,13 @@ O banco cuida do histórico, mas depende de a aplicação informar **quem** e **
 | `20261122010000_subscription_exempt` | Conta isenta de mensalidade: valor `EXEMPT` em `SubscriptionStatus` e `exemptUntil`/`exemptReason` em `tb_organizations` (e no histórico) |
 | `20261124000000_store_bottle_price` | Adiciona `price` (preço próprio do casco na loja; null = o da empresa) em `tb_store_bottle_types` (e no histórico) |
 | `20261124100000_suppliers` | Fornecedores, o mínimo: cria `tb_suppliers`, `th_supplier_history` e os 2 triggers; adiciona `supplierId` em `tb_bottle_movements` (e no histórico) |
+| `20261127000000_plan_store_employee_limits` | Planos por lojas e funcionários: troca `maxCompanies`/`maxStoresPerCompany` por `maxStores`/`maxEmployees` em `tb_plans` (e no histórico); o antigo limite de lojas por empresa vira `maxStores` (no histórico também, por ser a mesma coluna renomeada). Os valores novos vêm do seed |
+| `20261127100000_plan_purchases` | Comprar o plano: `purchasePriceInCents` em `tb_plans` (e no histórico), enum `PlanPurchaseStatus` e `tb_plan_purchases`/`th_plan_purchase_history` com os 2 triggers. Os preços únicos vêm do seed |
+| `20261127200000_plan_commissions` | Comissão fixa por plano: `subscriptionCommissionInCents` e `purchaseCommissionInCents` em `tb_plans` (e no histórico, nulos nas linhas antigas), preenchidos com meia mensalidade; `confirmedPurchaseId` em `tb_referrals` (e no histórico); sai `commissionPercent` de `tb_sales_representatives` (e do histórico). Aprovada pelo usuário |
+| `20261127210000_representative_portal` | Portal do representante: `userId` (único, FK para `tb_users`, `Restrict`) e `pixKeyChangedAt` em `tb_sales_representatives` (e no histórico). Aprovada pelo usuário |
+| `20261202000000_employees_expenses` | Funcionários, despesas e diárias: enums `EmployeePayType` e `ExpenseKind`; cria `tb_employees`, `tb_expenses`, `tb_expense_values` e `tb_daily_payments`, os históricos e os 8 triggers. Nenhuma coluna existente muda. Aprovada pelo usuário |
+| `20261202100000_organization_discovery` | Como conheceu o sistema: `discoverySource` e `discoveryDetail` em `tb_organizations` (e no histórico), nulos nas contas antigas. Aprovada pelo usuário |
+| `20261214100000_user_must_change_password` | `mustChangePassword` (padrão `false`) em `tb_users` (e no histórico): a plataforma redefiniu a senha e a pessoa precisa criar uma nova ao entrar. Aprovada pelo usuário |
 
 Em produção, as pendentes são aplicadas pela pipeline de deploy com
 `npx prisma migrate deploy`, antes de subir a nova versão (a imagem Docker não roda

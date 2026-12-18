@@ -10,6 +10,7 @@ import { AuthModule } from './auth/auth.module';
 import { AppThrottlerGuard } from './common/guards/app-throttler.guard';
 import { AuthGuard } from './common/guards/auth.guard';
 import { PlatformGuard } from './common/guards/platform.guard';
+import { RepresentativeGuard } from './common/guards/representative.guard';
 import { SubscriptionGuard } from './common/guards/subscription.guard';
 import { TenantGuard } from './common/guards/tenant.guard';
 import { validateEnv } from './config/env';
@@ -22,11 +23,13 @@ import { CashRegisterModule } from './cash-register/cash-register.module';
 import { CatalogModule } from './catalog/catalog.module';
 import { CustomersModule } from './customers/customers.module';
 import { DashboardModule } from './dashboard/dashboard.module';
+import { ExpensesModule } from './expenses/expenses.module';
 import { SalesModule } from './sales/sales.module';
 import { MeModule } from './me/me.module';
 import { PlansController } from './plans/plans.controller';
 import { PlatformModule } from './platform/platform.module';
 import { PrismaModule } from './prisma/prisma.module';
+import { PurchasesModule } from './purchases/purchases.module';
 import { ReferralsModule } from './referrals/referrals.module';
 
 @Module({
@@ -53,16 +56,20 @@ import { ReferralsModule } from './referrals/referrals.module';
     CashRegisterModule,
     SalesModule,
     DashboardModule,
+    ExpensesModule,
     AuditLogModule,
     PlatformModule,
     ReferralsModule,
+    PurchasesModule,
     JobsModule,
   ],
   controllers: [HealthController, PlansController],
   providers: [
-    // A ordem importa: autentica -> plataforma -> tenant (acesso) -> assinatura -> rate limit.
+    // A ordem importa: autentica -> plataforma/representante -> tenant (acesso) -> assinatura ->
+    // rate limit.
     { provide: APP_GUARD, useClass: AuthGuard },
     { provide: APP_GUARD, useClass: PlatformGuard },
+    { provide: APP_GUARD, useClass: RepresentativeGuard },
     { provide: APP_GUARD, useClass: TenantGuard },
     { provide: APP_GUARD, useClass: SubscriptionGuard },
     { provide: APP_GUARD, useClass: AppThrottlerGuard },

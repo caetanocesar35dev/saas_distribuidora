@@ -250,7 +250,8 @@ export class CustomersService {
       where: { id },
       data: {
         name: dto.name,
-        phone: dto.phone,
+        // Texto vazio apaga o telefone (como no endereço); ausente não mexe.
+        phone: dto.phone === '' ? null : dto.phone,
         creditLimit: creditLimitValue(dto.creditLimit),
         ...addressData(dto),
       },

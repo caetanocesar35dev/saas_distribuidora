@@ -117,7 +117,8 @@ function TabBody({ tab }: { tab: CommandTab }) {
       {
         onSuccess: (sale) => {
           toast.success("Comanda fechada e venda registrada.");
-          router.push(`/loja/${storeId}/vendas/${sale.id}`);
+          // "nova": a tela da venda imprime sozinha, se este computador estiver configurado.
+          router.push(`/loja/${storeId}/vendas/${sale.id}?nova=1`);
         },
         onError: (error) => setCheckoutError(errorMessage(error)),
       },

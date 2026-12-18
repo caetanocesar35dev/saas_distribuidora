@@ -3,6 +3,7 @@
 import {
   CircleHelpIcon,
   GiftIcon,
+  HandshakeIcon,
   LogOutIcon,
   MonitorOffIcon,
   ShieldCheckIcon,
@@ -66,8 +67,13 @@ export function UserMenu() {
             </DropdownMenuItem>
           )}
           {me.data?.platformRole && (
-            <DropdownMenuItem render={<Link href="/plataforma/organizacoes" />}>
+            <DropdownMenuItem render={<Link href="/plataforma/painel" />}>
               <ShieldCheckIcon /> Área da plataforma
+            </DropdownMenuItem>
+          )}
+          {me.data?.isRepresentative && (
+            <DropdownMenuItem render={<Link href="/representante" />}>
+              <HandshakeIcon /> Portal do representante
             </DropdownMenuItem>
           )}
           <DropdownMenuItem render={<Link href="/duvidas" />}>

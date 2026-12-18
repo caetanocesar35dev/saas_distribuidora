@@ -1,43 +1,43 @@
 import { describe, expect, it } from "vitest";
-import { choosablePlans, planFit, planLimits } from "./plans";
-
-const company = (storeCount: number, nomeFantasia = "Loja X") => ({
-  id: nomeFantasia,
-  razaoSocial: `${nomeFantasia} LTDA`,
-  nomeFantasia,
-  storeCount,
-});
+import { choosablePlans, planFit, planLimits, planUsageText } from "./plans";
 
 describe("planLimits", () => {
-  it("descreve os limites, com ilimitado e singular", () => {
-    expect(planLimits({ maxCompanies: 1, maxStoresPerCompany: 1 })).toBe(
-      "1 empresa · 1 loja por empresa",
+  it("descreve lojas e funcionários, com ilimitado e singular", () => {
+    expect(planLimits({ maxStores: 1, maxEmployees: 7 })).toBe("1 loja · até 7 funcionários");
+    expect(planLimits({ maxStores: 10, maxEmployees: 1 })).toBe("até 10 lojas · 1 funcionário");
+    expect(planLimits({ maxStores: null, maxEmployees: null })).toBe(
+      "lojas ilimitadas · funcionários ilimitados",
     );
-    expect(planLimits({ maxCompanies: 3, maxStoresPerCompany: 10 })).toBe(
-      "3 empresas · até 10 lojas por empresa",
+  });
+});
+
+describe("planUsageText", () => {
+  it("mostra o uso contra o limite", () => {
+    expect(planUsageText({ maxStores: 3, maxEmployees: 25 }, { stores: 2, employees: 5 })).toBe(
+      "2 de 3 lojas · 5 de 25 funcionários",
     );
-    expect(planLimits({ maxCompanies: null, maxStoresPerCompany: null })).toBe(
-      "empresas ilimitadas · lojas ilimitadas",
+    expect(planUsageText({ maxStores: 1, maxEmployees: null }, { stores: 1, employees: 1 })).toBe(
+      "1 de 1 loja · 1 funcionário",
     );
   });
 });
 
 describe("planFit", () => {
-  it("cabe quando empresas e lojas estão dentro do limite (ou é ilimitado)", () => {
-    expect(planFit({ maxCompanies: 1, maxStoresPerCompany: 3 }, [company(3)])).toBeNull();
-    expect(planFit({ maxCompanies: null, maxStoresPerCompany: null }, [company(40)])).toBeNull();
+  it("cabe quando lojas e funcionários estão dentro do limite (ou é ilimitado)", () => {
+    expect(planFit({ maxStores: 3, maxEmployees: 25 }, { stores: 3, employees: 25 })).toBeNull();
+    expect(planFit({ maxStores: null, maxEmployees: null }, { stores: 40, employees: 900 })).toBeNull();
   });
 
-  it("não cabe com mais empresas que o plano", () => {
-    expect(
-      planFit({ maxCompanies: 1, maxStoresPerCompany: null }, [company(1, "A"), company(1, "B")]),
-    ).toBe("Permite 1 empresa(s) e você tem 2.");
+  it("não cabe com mais lojas que o plano", () => {
+    expect(planFit({ maxStores: 1, maxEmployees: 7 }, { stores: 2, employees: 0 })).toBe(
+      "Permite 1 loja(s) e você tem 2.",
+    );
   });
 
-  it("não cabe se alguma empresa tem mais lojas que o plano, e diz qual", () => {
-    expect(
-      planFit({ maxCompanies: 3, maxStoresPerCompany: 1 }, [company(1, "A"), company(2, "B")]),
-    ).toBe("Permite 1 loja(s) por empresa e B tem 2.");
+  it("não cabe com mais funcionários que o plano", () => {
+    expect(planFit({ maxStores: 2, maxEmployees: 15 }, { stores: 2, employees: 16 })).toBe(
+      "Permite 15 funcionário(s) e sua equipe tem 16.",
+    );
   });
 });
 
@@ -47,11 +47,12 @@ describe("choosablePlans", () => {
       id: name,
       name,
       priceInCents,
-      maxCompanies: null,
-      maxStoresPerCompany: null,
+      maxStores: null,
+      maxEmployees: null,
+      purchasePriceInCents: null,
     });
     expect(
-      choosablePlans([plan("Rede", 59900), plan("Trial", 0), plan("Essencial", 9900)]).map(
+      choosablePlans([plan("Rede", 99900), plan("Trial", 0), plan("Essencial", 9900)]).map(
         (p) => p.name,
       ),
     ).toEqual(["Essencial", "Rede"]);

@@ -70,13 +70,13 @@ npm install
 # e JWT_SECRET (o segredo é você quem define)
 npx prisma migrate deploy   # cria tabelas, triggers de auditoria etc.
 npx prisma generate
-npm run db:seed             # (opcional) dados de demonstração: empresa, lojas, usuários, produtos
+npm run db:seed:demo        # (opcional) dados de demonstração: empresa, lojas, usuários, produtos
 npm run dev
 ```
 
 Com o seed, entre com `dono@exemplo.com` (dono das duas lojas), `gerente@exemplo.com`,
 `funcionario@exemplo.com` ou `admin@plataforma.com` (plataforma), todos com a senha
-`123456`. Fora de produção, a documentação interativa da API fica em
+`Senha123!`. Fora de produção, a documentação interativa da API fica em
 `http://localhost:3001/api/docs`.
 
 **3. Frontend** (`http://localhost:3000`):

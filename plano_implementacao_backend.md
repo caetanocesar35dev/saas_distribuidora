@@ -15,7 +15,7 @@
 >   hoje o status da assinatura é ajustado manualmente pela plataforma
 >   (`PATCH /api/platform/organizations/:id`).
 > - Lista de rotas e permissões: [docs/API.md](docs/API.md) (gerada por `npm run docs:api`).
->   Dados de demonstração: `npm run db:seed`.
+>   Dados de demonstração: `npm run db:seed:demo`.
 > - Decisões já tomadas (refletidas neste plano, no `CLAUDE.md`, em
 >   `docs/BANCO_DE_DADOS.md` e no plano do frontend): rate limit em memória (sem Redis e
 >   sem cache); e-mail com nodemailer (`EMAIL_USER`/`EMAIL_PASS`); sessão com **access
@@ -144,7 +144,7 @@ Hoje o único container do projeto é o Postgres local (`banco_saas_distribuidor
 | **P3** | **Cache** | Fase 2 (lookup de permissões) e Fase 7 (dashboard) | Ver candidatos abaixo. Recomendar começar **sem cache**, medir e só então ligar os candidatos 1 e 2 |
 | **P4** | **E-mail** (convite, redefinição de senha) | Fase 1, antes do `MailModule` | Em dev, um container **Mailpit** (SMTP falso com caixa visível no navegador), para não mandar e-mail real. Em produção, o SMTP do `.env` (`EMAIL_USER`/`EMAIL_PASS`, Gmail) ou um provedor transacional. Perguntar qual |
 | ~~P5~~ | **Sessão: já decidido pelo usuário, não perguntar** | — | **Access token (JWT, 15 min) + refresh token opaco com rotação**, guardado em `tb_refresh_tokens` (só o hash). Detalhes na Fase 1 e em `docs/BANCO_DE_DADOS.md` §3.1.1. O guard confere `isActive`/`deletedAt` do usuário a cada request (revogação imediata) |
-| **P6** | **Asaas** (gateway de cobrança) | Início da Fase 10 | Pedir: conta **sandbox** e chave de API; como expor o webhook local (túnel `cloudflared` ou `ngrok`, ferramenta fora do projeto; nenhum container necessário); confirmação dos pontos ⚠️ da Fase 10 (trial com Pix Automático, troca de plano, eventos que cancelam a assinatura). O schema já está pronto (`Organization.billing*` e `tb_billing_events`) |
+| **P6** | **Asaas** (gateway de cobrança) | Início da Fase 10 | Pedir: conta **sandbox** e chave de API; como expor o webhook local (túnel `cloudflared` ou `ngrok`, ferramenta fora do projeto; nenhum container necessário); confirmação dos pontos ⚠️ da Fase 10 (trial com Pix Automático, troca de plano, eventos que cancelam a assinatura). O schema já está pronto (`Organization.billing*` e `tb_billing_events`). Repassar também a lista "Antes de cobrar de verdade: configurações financeiras" do `docs/a_fazer.md` (CNPJ, conta de produção, nota fiscal, taxas, termos da compra) |
 | ~~P7~~ | **Devolução de vasilhame: já decidido pelo usuário, não perguntar** | — | **Só aceitar devolução na mesma loja onde está a dívida.** O schema não registra "devolvido fisicamente na loja B, abatendo dívida da loja A" (`BottleMovement` tem um único `storeId`). Recusar a devolução em outra loja com mensagem clara. Cruzar lojas exigiria mudar o schema (P9). Regra documentada em `docs/BANCO_DE_DADOS.md` §3.3 e no `CLAUDE.md` |
 | ~~P8~~ | **Trial e inadimplência: já decidido pelo usuário, não perguntar** | — | Trial de **14 dias**; carência de **5 dias** após o vencimento; depois disso, **somente leitura** (não é bloqueio total). Regras completas em "Acesso pela assinatura" (Fase 2, item 5) |
 | **P9** | **Qualquer mudança no schema** | Sempre que surgir | Explicar a necessidade, a alternativa sem mudar o schema e o impacto (tabela `th_` + triggers) |
@@ -264,7 +264,7 @@ automáticos, sem nenhum endpoint de negócio ainda.
 
    | Origem | Quando |
    |---|---|
-   | `'seed'` | `prisma/seed.ts` |
+   | `'seed'` | `prisma/seed.ts` e `prisma/seed-demo.ts` |
    | `'webhook:asaas'` | processamento de webhook do Asaas (Fase 10) |
    | `'job:<nome-do-job>'` | jobs agendados, ex.: `'job:billing-reprocess'`, `'job:trial-reminders'` |
 
@@ -303,7 +303,7 @@ automáticos, sem nenhum endpoint de negócio ainda.
    - Planos (⚠️ nomes, preços e limites: sugerir `Trial`, `Básico` e `Pro`, para o
      usuário confirmar no relatório).
    - 1 Organization (`TRIAL`), 1 Company, 2 Stores.
-   - 3 Users (senha `123456` com bcrypt): um OWNER nas duas lojas, um MANAGER só na
+   - 3 Users (senha `Senha123!` com bcrypt): um OWNER nas duas lojas, um MANAGER só na
      Store A, um EMPLOYEE só na Store B.
    - 1 SUPERADMIN da plataforma.
    - Produtos/StoreProducts (pelo menos um com vasilhame), 1 BottleType com estoque nas
@@ -519,7 +519,7 @@ funcionam.
      R$ 179 (1/3), Profissional R$ 349 (3/10) e Rede R$ 599 (5/50), em empresas/lojas por
      empresa. Nenhum plano ilimitado (decisão do usuário: arriscado). O Rede tinha 10 empresas e
      caiu para 5 (decisão do usuário, 2026-10-30): com 10, cada empresa saía por R$ 60 e valia a
-     pena comerciantes diferentes dividirem uma conta; regra: preço ÷ empresas ≥ R$ 99. `syncPlans` roda em todo `db:seed` e atualiza pelo nome.
+     pena comerciantes diferentes dividirem uma conta; regra: preço ÷ empresas ≥ R$ 99. `syncPlans` roda em todo `db:seed:demo` e atualiza pelo nome.
 2. **`CompanyModule`:**
    - `GET /companies/:companyId`, `PATCH` (OWNER): razão social, nome fantasia (CNPJ não
      muda (⚠️)).
@@ -889,13 +889,13 @@ versões, com autor, endpoint e diff; um usuário de outra company recebe 404.
        `tb_sales_representatives`, `tb_referrals` e `tb_subscription_discounts` (ver
        `docs/BANCO_DE_DADOS.md` §3.8).
      - Cadastro: `SignupDto.referralCode` (opcional; código desconhecido → 400). Grava a indicação
-       `PENDING` e o desconto de quem se cadastrou (20% por 2 meses depois do trial), na mesma
+       `PENDING` e o desconto de quem se cadastrou (20% por 2 meses depois do trial; 30% na 1ª mensalidade desde 2026-12-14), na mesma
        transação do cadastro.
      - `GET /organizations/:organizationId/referral` (responsável pela assinatura): cria o código na
        primeira chamada (`PREFIXO-XXX` com o começo do nome) e devolve indicações feitas e descontos.
      - Confirmação: `confirmReferral` roda quando `PATCH /platform/organizations/:id` põe
        `subscriptionStatus: ACTIVE` (= pagou a 1ª mensalidade, até a Fase 10). Cliente que indicou:
-       2 meses de 20%, acumulando até 12 meses a usar. Representante: `commissionInCents` =
+       2 meses de 20% (1 mês de 30% desde 2026-12-14), acumulando até 12 meses a usar. Representante: `commissionInCents` =
        preço do plano atual do indicado × `commissionPercent`. Chamar de novo não duplica.
      - Plataforma: `/platform/representatives` (CRUD, `?deleted=true`, `restore`),
        `GET /platform/referrals` (filtros: situação, origem, representante, comissão, busca),

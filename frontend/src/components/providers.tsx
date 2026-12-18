@@ -1,16 +1,12 @@
 "use client";
 
-import {
-  MutationCache,
-  QueryCache,
-  QueryClient,
-  QueryClientProvider,
-} from "@tanstack/react-query";
+import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { ApiError, apiEvents, errorMessage } from "@/lib/api/client";
+import { CHANGE_PASSWORD_PATH } from "@/lib/password";
 import { sessionKeys } from "@/lib/session/queries";
 
 const PUBLIC_PREFIXES = ["/login", "/cadastro", "/esqueci-a-senha", "/redefinir-senha", "/duvidas"];
@@ -63,9 +59,16 @@ export function Providers({ children }: { children: React.ReactNode }) {
       // A assinatura pode ter mudado com a tela aberta: recarrega o estado e avisa.
       void client.invalidateQueries({ queryKey: sessionKeys.memberships });
     });
+    // Senha redefinida pela plataforma: qualquer tela leva à troca de senha.
+    const offPasswordChange = apiEvents.onPasswordChangeRequired(() => {
+      if (redirecting || window.location.pathname === CHANGE_PASSWORD_PATH) return;
+      redirecting = true;
+      window.location.href = CHANGE_PASSWORD_PATH;
+    });
     return () => {
       offUnauthorized();
       offReadOnly();
+      offPasswordChange();
     };
   }, [client]);
 

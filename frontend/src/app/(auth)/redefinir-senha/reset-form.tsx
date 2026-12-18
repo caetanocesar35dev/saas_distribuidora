@@ -4,21 +4,20 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation } from "@tanstack/react-query";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
 import { FormField } from "@/components/app/form";
 import { PasswordInput } from "@/components/app/inputs";
 import { LinkButton } from "@/components/app/link-button";
+import { PasswordRules } from "@/components/app/password-rules";
 import { Button } from "@/components/ui/button";
 import { publicApi } from "@/lib/api/client";
 import type { MessageResponse } from "@/lib/api/types";
+import { newPasswordField } from "@/lib/password";
 
 const schema = z
   .object({
-    newPassword: z
-      .string()
-      .min(8, "A senha deve ter no mínimo 8 caracteres.")
-      .max(72, "A senha deve ter no máximo 72 caracteres."),
+    newPassword: newPasswordField,
     confirm: z.string(),
   })
   .refine((v) => v.newPassword === v.confirm, {
@@ -35,9 +34,11 @@ export function ResetPasswordForm() {
   const token = useSearchParams().get("token");
   const {
     register,
+    control,
     handleSubmit,
     formState: { errors },
   } = useForm<Values>({ resolver: zodResolver(schema) });
+  const newPassword = useWatch({ control, name: "newPassword" }) ?? "";
 
   const reset = useMutation({
     mutationFn: (values: Values) =>
@@ -85,10 +86,15 @@ export function ResetPasswordForm() {
       <div>
         <h1 className="text-xl font-semibold">Criar nova senha</h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          Escolha uma senha com pelo menos 8 caracteres.
+          Use pelo menos 8 caracteres, com uma letra maiúscula, um número e um caractere especial.
         </p>
       </div>
-      <FormField label="Nova senha" htmlFor="newPassword" error={errors.newPassword?.message}>
+      <FormField
+        label="Nova senha"
+        htmlFor="newPassword"
+        error={errors.newPassword?.message}
+        hint={<PasswordRules password={newPassword} />}
+      >
         <PasswordInput
           id="newPassword"
           autoComplete="new-password"

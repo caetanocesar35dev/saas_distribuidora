@@ -5,7 +5,7 @@
 > rotas, mas ainda não descreve os corpos nem as respostas: para isso, veja os DTOs (`src/**/dto/*.ts`) e
 > os services. O frontend mantém esses contratos em `frontend/src/lib/api/types.ts`.
 
-Total: **139 rotas**. Todas começam com `/api`.
+Total: **187 rotas**. Todas começam com `/api`.
 
 ## Como ler
 
@@ -30,9 +30,11 @@ Total: **139 rotas**. Todas começam com `/api`.
 - `POST /companies/:companyId/stores/:id/restore`: reativa a loja excluída respeitando o limite de lojas do plano (409 se já estiver no limite). `POST /companies/:companyId/members/:membershipId/restore` devolve à pessoa removida as lojas e os papéis que ela tinha ao sair (409 se todas essas lojas foram excluídas).
 - **Gerente geral** (`Membership.isGeneralManager`): é MANAGER em todas as lojas da empresa (também nas criadas depois) e passa nas rotas "OWNER ou gerente geral" (painel e histórico da empresa, editar loja, equipe). Na equipe, não mexe em donos nem em outro gerente geral e não dá o papel de dono (403). Mudar o papel ou tirar de uma loja quem é gerente geral → 409 (desmarque antes). `PUT /companies/:companyId/members/:membershipId/general-manager` `{ isGeneralManager }` é só do dono (409 para dono ou a própria pessoa).
 - `POST /auth/signup`: exige `acceptTerms: true` (aceite dos termos de uso e da política de privacidade). `referralCode` (opcional) é o código de indicação de um cliente ou representante: 400 se não existir; grava a indicação pendente e o desconto de quem se cadastrou.
-- `GET /organizations/:organizationId/referral` ("Indique e ganhe"): cria o código da organização na primeira chamada. A recompensa de quem indicou (desconto do cliente ou comissão do representante) só vale quando o indicado paga: hoje, quando `PATCH /platform/organizations/:id` põe `subscriptionStatus: ACTIVE`.
-- `POST /platform/referrals/:id/commission-paid`: só indicação de representante já confirmada e ainda não paga (409 nos outros casos). `POST /platform/referrals/:id/cancel` anula a indicação e os meses de desconto não usados (409 se a comissão já foi paga).
+- `GET /organizations/:organizationId/referral` ("Indique e ganhe"): cria o código da organização na primeira chamada. A recompensa de quem indicou (desconto do cliente ou comissão do representante) só vale quando o indicado paga pela 1ª vez: hoje, quando `PATCH /platform/organizations/:id` põe `subscriptionStatus: ACTIVE` ou `POST /platform/purchases/:id/confirm` confirma uma compra. Uma só por indicação.
+- Comissão do representante: valor fixo por plano, `subscriptionCommissionInCents` (o indicado assinou) e `purchaseCommissionInCents` (comprou), editados por `PATCH /platform/plans/:id` (tela Plataforma › Comissões). `GET /plans` (público) nunca traz esses campos.
+- `POST /platform/referrals/:id/commission-paid`: só indicação de representante já confirmada, com comissão maior que R$ 0 e ainda não paga (409 nos outros casos). `POST /platform/referrals/:id/cancel` anula a indicação e os meses de desconto não usados (409 se a comissão já foi paga).
 - Rotas `/platform/*`: `SUPPORT` só lê; `SUPERADMIN` lê e escreve (cada escrita aparece como "Plataforma: SUPERADMIN").
+- **Portal do representante** (`/representative`, "Representante (portal)"): só a conta ligada a um representante não excluído (403 para as outras). `POST /platform/representatives/:id/portal` `{ email }` libera o acesso (conta nova recebe o link para criar a senha; quem já tem conta recebe o login; 409 se o e-mail for o acesso de outro representante ou o representante já tiver outro e-mail); `DELETE` tira o acesso. Com o portal, o e-mail do representante é o login (409 ao trocá-lo pelo `PATCH`). `PUT /representative/pix-key` `{ pixKey, password }`: 400 com a senha errada; marca `pixKeyChangedAt` e avisa por e-mail; a plataforma editar a chave apaga a marca. `GET /me` traz `isRepresentative`.
 
 ## audit
 
@@ -133,6 +135,20 @@ Total: **139 rotas**. Todas começam com `/api`.
 | POST | `/api/companies/:companyId/customers/:id/restore` | Empresa: MANAGER ou mais | Bloqueada (402) |
 | POST | `/api/stores/:storeId/customers/:customerId/payments` | Loja: EMPLOYEE ou mais | Bloqueada (402) |
 
+## daily-payments
+
+| Método | Rota | Quem pode | Em somente leitura |
+|---|---|---|---|
+| GET | `/api/stores/:storeId/daily-payments` | Loja: MANAGER ou mais | Funciona |
+| POST | `/api/stores/:storeId/daily-payments` | Loja: MANAGER ou mais | Bloqueada (402) |
+| DELETE | `/api/stores/:storeId/daily-payments/:id` | Loja: MANAGER ou mais | Bloqueada (402) |
+| POST | `/api/stores/:storeId/daily-payments/:id/restore` | Loja: MANAGER ou mais | Bloqueada (402) |
+| GET | `/api/stores/:storeId/daily-workers` | Loja: MANAGER ou mais | Funciona |
+| POST | `/api/stores/:storeId/daily-workers` | Loja: MANAGER ou mais | Bloqueada (402) |
+| DELETE | `/api/stores/:storeId/daily-workers/:id` | Loja: MANAGER ou mais | Bloqueada (402) |
+| PATCH | `/api/stores/:storeId/daily-workers/:id` | Loja: MANAGER ou mais | Bloqueada (402) |
+| POST | `/api/stores/:storeId/daily-workers/:id/restore` | Loja: MANAGER ou mais | Bloqueada (402) |
+
 ## dashboard
 
 | Método | Rota | Quem pode | Em somente leitura |
@@ -140,6 +156,45 @@ Total: **139 rotas**. Todas começam com `/api`.
 | GET | `/api/companies/:companyId/dashboard` | Empresa: OWNER ou gerente geral | Funciona |
 | GET | `/api/stores/:storeId/dashboard` | Loja: MANAGER ou mais | Funciona |
 | GET | `/api/stores/:storeId/onboarding` | Loja: OWNER ou mais | Funciona |
+
+## employee-advances
+
+| Método | Rota | Quem pode | Em somente leitura |
+|---|---|---|---|
+| GET | `/api/stores/:storeId/advance-people` | Loja: MANAGER ou mais | Funciona |
+| GET | `/api/stores/:storeId/advances` | Loja: MANAGER ou mais | Funciona |
+| POST | `/api/stores/:storeId/advances` | Loja: MANAGER ou mais | Bloqueada (402) |
+| DELETE | `/api/stores/:storeId/advances/:id` | Loja: MANAGER ou mais | Bloqueada (402) |
+| POST | `/api/stores/:storeId/advances/:id/restore` | Loja: MANAGER ou mais | Bloqueada (402) |
+
+## employees
+
+| Método | Rota | Quem pode | Em somente leitura |
+|---|---|---|---|
+| GET | `/api/companies/:companyId/employees` | Empresa: OWNER ou gerente geral | Funciona |
+| POST | `/api/companies/:companyId/employees` | Empresa: OWNER ou gerente geral | Bloqueada (402) |
+| DELETE | `/api/companies/:companyId/employees/:id` | Empresa: OWNER ou gerente geral | Bloqueada (402) |
+| PATCH | `/api/companies/:companyId/employees/:id` | Empresa: OWNER ou gerente geral | Bloqueada (402) |
+| GET | `/api/companies/:companyId/employees/:id/advances` | Empresa: OWNER | Funciona |
+| GET | `/api/companies/:companyId/employees/:id/costs` | Empresa: OWNER | Funciona |
+| POST | `/api/companies/:companyId/employees/:id/costs` | Empresa: OWNER | Bloqueada (402) |
+| PUT | `/api/companies/:companyId/employees/:id/costs` | Empresa: OWNER | Bloqueada (402) |
+| GET | `/api/companies/:companyId/employees/:id/costs/deleted` | Empresa: OWNER | Funciona |
+| POST | `/api/companies/:companyId/employees/:id/restore` | Empresa: OWNER ou gerente geral | Bloqueada (402) |
+| PUT | `/api/companies/:companyId/members/:membershipId/employee` | Empresa: OWNER | Bloqueada (402) |
+
+## expenses
+
+| Método | Rota | Quem pode | Em somente leitura |
+|---|---|---|---|
+| DELETE | `/api/companies/:companyId/expenses/:id` | Empresa: OWNER | Bloqueada (402) |
+| PATCH | `/api/companies/:companyId/expenses/:id` | Empresa: OWNER | Bloqueada (402) |
+| POST | `/api/companies/:companyId/expenses/:id/restore` | Empresa: OWNER | Bloqueada (402) |
+| PUT | `/api/companies/:companyId/expenses/:id/value` | Empresa: OWNER | Bloqueada (402) |
+| GET | `/api/companies/:companyId/result` | Empresa: OWNER | Funciona |
+| POST | `/api/companies/:companyId/stores/:targetStoreId/bills` | Empresa: OWNER | Bloqueada (402) |
+| GET | `/api/companies/:companyId/stores/:targetStoreId/bills/deleted` | Empresa: OWNER | Funciona |
+| GET | `/api/companies/:companyId/stores/:targetStoreId/result` | Empresa: OWNER | Funciona |
 
 ## health
 
@@ -177,8 +232,10 @@ Total: **139 rotas**. Todas começam com `/api`.
 
 | Método | Rota | Quem pode | Em somente leitura |
 |---|---|---|---|
-| POST | `/api/organizations/:organizationId/companies` | Responsável pela cobrança | Bloqueada (402) |
 | PATCH | `/api/organizations/:organizationId/plan` | Responsável pela cobrança | **Funciona (exceção)** |
+| GET | `/api/organizations/:organizationId/purchase` | Responsável pela cobrança | Funciona |
+| POST | `/api/organizations/:organizationId/purchase` | Responsável pela cobrança | **Funciona (exceção)** |
+| POST | `/api/organizations/:organizationId/purchase/:id/cancel` | Responsável pela cobrança | **Funciona (exceção)** |
 | GET | `/api/organizations/:organizationId/referral` | Responsável pela cobrança | Funciona |
 | GET | `/api/organizations/mine` | Qualquer usuário logado | — |
 
@@ -192,6 +249,10 @@ Total: **139 rotas**. Todas começam com `/api`.
 
 | Método | Rota | Quem pode | Em somente leitura |
 |---|---|---|---|
+| GET | `/api/platform/admins` | Plataforma: SUPPORT ou SUPERADMIN | — |
+| POST | `/api/platform/admins/changes` | Plataforma: SUPERADMIN | — |
+| POST | `/api/platform/admins/changes/:id/confirm` | Plataforma: SUPERADMIN | — |
+| GET | `/api/platform/analytics` | Plataforma: SUPPORT ou SUPERADMIN | — |
 | GET | `/api/platform/notifications` | Plataforma: SUPPORT ou SUPERADMIN | — |
 | POST | `/api/platform/notifications` | Plataforma: SUPERADMIN | — |
 | DELETE | `/api/platform/notifications/:id` | Plataforma: SUPERADMIN | — |
@@ -199,12 +260,17 @@ Total: **139 rotas**. Todas começam com `/api`.
 | GET | `/api/platform/organizations` | Plataforma: SUPPORT ou SUPERADMIN | — |
 | GET | `/api/platform/organizations/:id` | Plataforma: SUPPORT ou SUPERADMIN | — |
 | PATCH | `/api/platform/organizations/:id` | Plataforma: SUPERADMIN | — |
+| POST | `/api/platform/password-resets` | Plataforma: SUPPORT ou SUPERADMIN | — |
+| POST | `/api/platform/password-resets/:id/confirm` | Plataforma: SUPPORT ou SUPERADMIN | — |
 | GET | `/api/platform/plans` | Plataforma: SUPPORT ou SUPERADMIN | — |
 | POST | `/api/platform/plans` | Plataforma: SUPERADMIN | — |
 | DELETE | `/api/platform/plans/:id` | Plataforma: SUPERADMIN | — |
 | PATCH | `/api/platform/plans/:id` | Plataforma: SUPERADMIN | — |
 | POST | `/api/platform/plans/:id/restore` | Plataforma: SUPERADMIN | — |
 | GET | `/api/platform/plans/deleted` | Plataforma: SUPPORT ou SUPERADMIN | — |
+| GET | `/api/platform/purchases` | Plataforma: SUPPORT ou SUPERADMIN | — |
+| POST | `/api/platform/purchases/:id/cancel` | Plataforma: SUPERADMIN | — |
+| POST | `/api/platform/purchases/:id/confirm` | Plataforma: SUPERADMIN | — |
 | GET | `/api/platform/referrals` | Plataforma: SUPPORT ou SUPERADMIN | — |
 | POST | `/api/platform/referrals/:id/cancel` | Plataforma: SUPERADMIN | — |
 | POST | `/api/platform/referrals/:id/commission-paid` | Plataforma: SUPERADMIN | — |
@@ -213,9 +279,18 @@ Total: **139 rotas**. Todas começam com `/api`.
 | POST | `/api/platform/representatives` | Plataforma: SUPERADMIN | — |
 | DELETE | `/api/platform/representatives/:id` | Plataforma: SUPERADMIN | — |
 | PATCH | `/api/platform/representatives/:id` | Plataforma: SUPERADMIN | — |
+| POST | `/api/platform/representatives/:id/portal` | Plataforma: SUPERADMIN | — |
+| DELETE | `/api/platform/representatives/:id/portal` | Plataforma: SUPERADMIN | — |
 | POST | `/api/platform/representatives/:id/restore` | Plataforma: SUPERADMIN | — |
 | GET | `/api/platform/users` | Plataforma: SUPPORT ou SUPERADMIN | — |
 | PATCH | `/api/platform/users/:id/active` | Plataforma: SUPERADMIN | — |
+
+## representative
+
+| Método | Rota | Quem pode | Em somente leitura |
+|---|---|---|---|
+| GET | `/api/representative` | Representante (portal) | — |
+| PUT | `/api/representative/pix-key` | Representante (portal) | — |
 
 ## sales
 

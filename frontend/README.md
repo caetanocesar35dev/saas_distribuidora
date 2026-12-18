@@ -17,8 +17,8 @@ npm run dev                  # http://localhost:3000
 ```
 
 O backend precisa estar de pé (`npm run dev` em `backend/`, porta 3001). Para ter dados:
-`npm run db:seed` em `backend/` e entre com `dono@exemplo.com`, `gerente@exemplo.com`,
-`funcionario@exemplo.com` ou `admin@plataforma.com` (senha `123456`).
+`npm run db:seed:demo` em `backend/` e entre com `dono@exemplo.com`, `gerente@exemplo.com`,
+`funcionario@exemplo.com` ou `admin@plataforma.com` (senha `Senha123!`).
 
 | Comando | O que faz |
 |---|---|
@@ -67,7 +67,7 @@ repassa as chamadas para o backend:
   (cookies httpOnly, renovação, origem), venda com vasilhame, fiado, recebimento, comanda,
   cancelamento, histórico, estoque, produtos, vasilhames, clientes, permissões por papel,
   somente leitura, cadastro e a área da plataforma.
-  - Precisam do **banco, do backend (porta 3001) e do seed** (`npm run db:seed` em `backend/`).
+  - Precisam do **banco, do backend (porta 3001) e do seed** (`npm run db:seed:demo` em `backend/`).
     O Next sobe sozinho (ou reaproveita o que já está rodando).
   - **Gravam dados de verdade** no banco de desenvolvimento (vendas, clientes, produtos "E2E"):
     rode só em ambiente local.

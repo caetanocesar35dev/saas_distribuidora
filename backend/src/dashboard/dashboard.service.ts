@@ -104,7 +104,7 @@ export interface Dashboard {
   }[];
 }
 
-const EMPTY: PeriodStats = {
+export const EMPTY: PeriodStats = {
   revenue: 0,
   profit: 0,
   count: 0,
@@ -164,6 +164,17 @@ export class DashboardService {
       orderBy: { name: 'asc' },
     });
     return this.build(stores, true, now);
+  }
+
+  /**
+   * Vendas de um mês (de `start` até antes de `end`), no total e por loja, com as mesmas regras dos
+   * cards do painel. Usado no resultado do mês (lucro depois das despesas).
+   */
+  async monthSales(storeIds: string[], start: Date, end: Date) {
+    if (storeIds.length === 0)
+      return { total: EMPTY, byStore: new Map<string, PeriodStats>() };
+    const { realized } = await this.fiadoProfit(storeIds, start);
+    return this.periodStats(storeIds, start, realized, end);
   }
 
   private async build(
@@ -331,7 +342,7 @@ export class DashboardService {
   }
 
   /**
-   * Receita, lucro e nº de vendas desde `since`, no total e por loja. O faturamento conta o fiado
+   * Receita, lucro e nº de vendas desde `since` (até antes de `until`), por loja e no total. O faturamento conta o fiado
    * vendido (separado em `fiado`); o lucro conta só o recebido: à vista na venda, fiado quando o
    * cliente paga (`realized`). `fiadoReceived` são os pagamentos de fiado recebidos na loja.
    */
@@ -339,21 +350,23 @@ export class DashboardService {
     storeIds: string[],
     since: Date,
     realized: RealizedProfit[],
+    until?: Date,
   ) {
+    const period = { gte: since, ...(until ? { lt: until } : {}) };
     const [rows, received] = await Promise.all([
       this.prisma.sale.groupBy({
         by: ['storeId', 'paymentMethod'],
         where: {
           storeId: { in: storeIds },
           status: 'COMPLETED',
-          createdAt: { gte: since },
+          createdAt: period,
         },
         _sum: { total: true, totalCost: true, bottlesTotal: true },
         _count: { _all: true },
       }),
       this.prisma.customerPayment.groupBy({
         by: ['storeId'],
-        where: { storeId: { in: storeIds }, createdAt: { gte: since } },
+        where: { storeId: { in: storeIds }, createdAt: period },
         _sum: { amount: true },
       }),
     ]);
@@ -409,7 +422,7 @@ export class DashboardService {
       for (const a of [at(row.storeId), at(null)]) a.received += r;
     }
     for (const event of realized) {
-      if (event.at < since) continue;
+      if (event.at < since || (until && event.at >= until)) continue;
       for (const a of [at(event.storeId), at(null)])
         a.realized += event.profitCents;
     }

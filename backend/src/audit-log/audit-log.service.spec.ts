@@ -356,12 +356,17 @@ describe('AuditLogService', () => {
         'bottle-movements',
         'cash-registers',
         'command-tabs',
+        'daily-payments',
+        'employee-advances',
         'sales',
         'store-products',
       ]);
       expect(byScope('company')).toEqual([
         'bottle-types',
         'customers',
+        'employees',
+        'expense-values',
+        'expenses',
         'membership-stores',
         'memberships',
         'product-categories',

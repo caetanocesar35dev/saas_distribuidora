@@ -3,10 +3,18 @@ import { ConfigService } from '@nestjs/config';
 import { createTransport, Transporter } from 'nodemailer';
 import { Env } from '../config/env';
 import {
+  adminChangedEmail,
+  adminCodeEmail,
+  adminInviteEmail,
+  adminPinLockedEmail,
   inviteEmail,
   passwordChangedEmail,
+  passwordResetByPlatformEmail,
+  passwordResetCodeEmail,
   passwordResetEmail,
+  pixKeyChangedEmail,
   referralRewardEmail,
+  representativeInviteEmail,
   subscriptionReminderEmail,
   welcomeEmail,
 } from './templates';
@@ -137,6 +145,97 @@ export class MailService {
         months,
         percent,
         this.url('/indique'),
+      ),
+    });
+  }
+
+  /** Portal do representante: link para criar a senha ou, se já usa o sistema, o login. */
+  sendRepresentativeInvite(
+    to: string,
+    name: string,
+    code: string,
+    url: string,
+    hasAccount = false,
+  ) {
+    return this.send({
+      to,
+      ...representativeInviteEmail(name, code, url, hasAccount),
+    });
+  }
+
+  sendPixKeyChanged(to: string, name: string, keyEnding: string) {
+    return this.send({
+      to,
+      ...pixKeyChangedEmail(name, keyEnding, this.url('/esqueci-a-senha')),
+    });
+  }
+
+  /** Código de 10 minutos para confirmar uma mudança nos administradores da plataforma. */
+  sendAdminCode(to: string, name: string, code: string, description: string) {
+    return this.send({
+      to,
+      ...adminCodeEmail(name, code, description, this.url('/esqueci-a-senha')),
+    });
+  }
+
+  /** Código de 10 minutos para a plataforma redefinir a senha de um usuário. */
+  sendPasswordResetCode(
+    to: string,
+    name: string,
+    code: string,
+    description: string,
+  ) {
+    return this.send({
+      to,
+      ...passwordResetCodeEmail(
+        name,
+        code,
+        description,
+        this.url('/esqueci-a-senha'),
+      ),
+    });
+  }
+
+  /** Aviso ao usuário: a plataforma redefiniu a senha dele. */
+  sendPasswordResetByPlatform(to: string, name: string) {
+    return this.send({
+      to,
+      ...passwordResetByPlatformEmail(name, this.url('/login')),
+    });
+  }
+
+  sendAdminInvite(
+    to: string,
+    name: string,
+    roleName: string,
+    url: string,
+    hasAccount = false,
+  ) {
+    return this.send({
+      to,
+      ...adminInviteEmail(name, roleName, url, hasAccount),
+    });
+  }
+
+  sendAdminChanged(to: string, name: string, text: string, changedBy: string) {
+    return this.send({
+      to,
+      ...adminChangedEmail(
+        name,
+        text,
+        changedBy,
+        this.url('/plataforma/administradores'),
+      ),
+    });
+  }
+
+  sendAdminPinLocked(to: string, name: string, who: string) {
+    return this.send({
+      to,
+      ...adminPinLockedEmail(
+        name,
+        who,
+        this.url('/plataforma/administradores'),
       ),
     });
   }

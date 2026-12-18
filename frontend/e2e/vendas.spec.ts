@@ -98,14 +98,21 @@ test.describe("PDV, fiado, comandas e caixa", () => {
 
     await page.getByRole("button", { name: "Receber pagamento" }).click();
     const pay = page.getByRole("dialog");
-    await pay.getByLabel("Valor recebido").fill("10");
+    // em PIX não há troco: valor maior que a dívida é recusado
+    await pay.getByRole("button", { name: "PIX" }).click();
+    await pay.getByLabel("Valor a abater").fill("10");
     await expect(
       pay.getByRole("button", { name: "Receber pagamento" }),
       "valor maior que a dívida é recusado",
     ).toBeDisabled();
-    await pay.getByLabel("Valor recebido").fill("5,00");
+    await pay.getByRole("button", { name: "Dinheiro" }).click();
+    await pay.getByLabel("Valor a abater").fill("5,00");
     await pay.getByRole("button", { name: "Receber pagamento" }).click();
     await expect(page.getByText(/Pagamento de .* recebido/)).toBeVisible();
+    // a tela seguinte traz o recibo e quanto falta
+    await expect(pay.getByText("Dívida quitada.")).toBeVisible();
+    await expect(pay.getByRole("button", { name: "Imprimir" })).toBeEnabled();
+    await pay.getByRole("button", { name: "Concluir" }).click();
     await expect(debtCard).toContainText("0,00");
 
     // quitou: sai do filtro "só quem deve"

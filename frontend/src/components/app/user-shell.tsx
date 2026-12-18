@@ -7,13 +7,23 @@ import { DiscountBadge } from "@/components/app/discount-badge";
 import { NotificationsBell } from "@/components/app/notifications-bell";
 import { UserMenu } from "@/components/app/user-menu";
 import { getValidLastSelection } from "@/lib/session/last-selection";
-import { useMemberships } from "@/lib/session/queries";
+import { useMe, useMemberships } from "@/lib/session/queries";
 
 /** Moldura das telas da pessoa (minha conta, notificações), fora de uma loja específica. */
 export function UserShell({ children }: { children: React.ReactNode }) {
   const memberships = useMemberships();
+  const me = useMe();
   const last = memberships.data ? getValidLastSelection(memberships.data) : null;
-  const backHref = last ? `/loja/${last.storeId}` : "/selecionar?trocar=1";
+  // Representante sem loja volta para o portal (a seleção de loja estaria vazia).
+  const onlyRepresentative =
+    me.data?.isRepresentative &&
+    !me.data.platformRole &&
+    memberships.data?.every((m) => m.stores.length === 0);
+  const backHref = last
+    ? `/loja/${last.storeId}`
+    : onlyRepresentative
+      ? "/representante"
+      : "/selecionar?trocar=1";
 
   return (
     <div className="min-h-screen bg-muted/40">

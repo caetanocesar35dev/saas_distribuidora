@@ -23,6 +23,7 @@ describe('Autenticação e conta (e2e)', () => {
     nomeFantasia: 'Maria Bebidas',
     storeName: 'Matriz',
     acceptTerms: true,
+    discoverySource: 'GOOGLE' as const,
     phone: '81999990000',
     ...over,
   });
@@ -37,12 +38,61 @@ describe('Autenticação e conta (e2e)', () => {
       expect.objectContaining({ name: 'Trial', priceInCents: 0 }),
     );
     expect(res.body[0]).not.toHaveProperty('modifierId');
+    // a comissão do representante é só da plataforma
+    expect(res.body[0]).not.toHaveProperty('subscriptionCommissionInCents');
+    expect(res.body[0]).not.toHaveProperty('purchaseCommissionInCents');
   });
 
   it('rotas protegidas exigem token', async () => {
     await t.http.get('/api/me').expect(401);
     await t.http.get('/api/me/memberships').expect(401);
     await t.http.get('/api/me').set('Authorization', 'Bearer lixo').expect(401);
+  });
+
+  it('cadastro pergunta como a pessoa conheceu o sistema (obrigatório; "Outro" pede o texto)', async () => {
+    const { discoverySource: _omit, ...without } = signupBody();
+    void _omit;
+    const missing = await t.http
+      .post('/api/auth/signup')
+      .send(without)
+      .expect(400);
+    expect(JSON.stringify(missing.body)).toContain(
+      'Diga como você conheceu o sistema.',
+    );
+    for (const bad of [
+      { discoverySource: 'XYZ' },
+      { discoverySource: 'OTHER' },
+      { discoverySource: 'OTHER', discoveryDetail: '  ' },
+    ])
+      await t.http.post('/api/auth/signup').send(signupBody(bad)).expect(400);
+
+    await t.http
+      .post('/api/auth/signup')
+      .send(
+        signupBody({
+          discoverySource: 'OTHER',
+          discoveryDetail: ' Rádio da cidade ',
+        }),
+      )
+      .expect(201);
+    expect(await t.prisma.organization.findFirstOrThrow()).toMatchObject({
+      discoverySource: 'OTHER',
+      discoveryDetail: 'Rádio da cidade',
+    });
+    // fica no histórico, e o texto só é guardado em "Outro"
+    expect(
+      (await t.prisma.organizationHistory.findFirstOrThrow()).discoverySource,
+    ).toBe('OTHER');
+    await t.reset();
+    await t.factory.plan();
+    await t.http
+      .post('/api/auth/signup')
+      .send(signupBody({ discoverySource: 'GOOGLE', discoveryDetail: 'x' }))
+      .expect(201);
+    expect(await t.prisma.organization.findFirstOrThrow()).toMatchObject({
+      discoverySource: 'GOOGLE',
+      discoveryDetail: null,
+    });
   });
 
   it('cadastro exige aceitar os termos (LGPD) e grava a data e a versão do aceite', async () => {
@@ -200,6 +250,12 @@ describe('Autenticação e conta (e2e)', () => {
         .post('/api/auth/signup')
         .send(signupBody({ password: 'curta' }))
         .expect(400);
+      // 8 caracteres não bastam: falta maiúscula e caractere especial (regra de 2026-12-14)
+      const weak = await t.http
+        .post('/api/auth/signup')
+        .send(signupBody({ password: 'senha1234' }))
+        .expect(400);
+      expect(JSON.stringify(weak.body)).toContain('uma letra maiúscula');
     });
 
     it('cadastro com e-mail repetido responde 409 e CNPJ inválido 400', async () => {

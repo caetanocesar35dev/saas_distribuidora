@@ -20,10 +20,12 @@ import {
   formatDate,
   SUBSCRIPTION_STATUS_LABEL,
 } from "@/lib/format";
-import { choosablePlans, planFit, planLimits } from "@/lib/plans";
+import { useOrganizationPurchase } from "@/lib/api/hooks/purchases";
+import { choosablePlans, planFit, planLimits, planUsageText } from "@/lib/plans";
 import { useCompany } from "@/lib/session/context";
 import { subscriptionNotice } from "@/lib/subscription";
 import { cn } from "@/lib/utils";
+import { PurchaseSection } from "./purchase-section";
 
 function Row({ label, value }: { label: string; value: React.ReactNode }) {
   return (
@@ -64,10 +66,10 @@ function PlanPicker({ org }: { org: OrganizationSummary }) {
       </div>
       <QueryBoundary query={plans}>
         {(list) => (
-          <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
             {choosablePlans(list).map((plan) => {
               const isCurrent = plan.id === org.plan.id;
-              const blocked = isCurrent ? null : planFit(plan, org.companies);
+              const blocked = isCurrent ? null : planFit(plan, org.usage);
               return (
                 <li
                   key={plan.id}
@@ -152,8 +154,11 @@ export function SubscriptionView() {
   const notice = subscriptionNotice(company.subscription);
   const sub = company.subscription;
   const org = organizations.data?.find((o) => o.id === company.organizationId);
-  // Isenta (parceira ou valor único): só a plataforma troca o plano.
+  // Compra do plano (pagamento único): só o responsável pela assinatura vê e pede.
+  const purchase = useOrganizationPurchase(company.organizationId, company.isBillingOwner);
+  // Isenta: parceira (só a plataforma troca o plano) ou quem comprou (sobe pagando a diferença).
   const exempt = sub.status === "EXEMPT";
+  const purchasedPlan = purchase.data?.purchasedPlan ?? null;
 
   return (
     <div className="space-y-5">
@@ -200,22 +205,30 @@ export function SubscriptionView() {
             <Row
               label="Mensalidade"
               value={
-                sub.exemptUntil
-                  ? `Isenta até ${formatDate(sub.exemptUntil)}`
-                  : "Isenta (acesso vitalício)"
+                purchasedPlan
+                  ? `Sem mensalidade: você comprou o plano ${purchasedPlan.name}`
+                  : sub.exemptUntil
+                    ? `Isenta até ${formatDate(sub.exemptUntil)}`
+                    : "Isenta (acesso vitalício)"
               }
             />
           )}
           {org && (
-            <Row
-              label="Plano"
-              value={`${org.plan.name} (${planLimits(org.plan)})`}
-            />
+            <>
+              <Row
+                label="Plano"
+                value={`${org.plan.name} (${planLimits(org.plan)})`}
+              />
+              <Row
+                label="Em uso (você não conta como funcionário)"
+                value={planUsageText(org.plan, org.usage)}
+              />
+            </>
           )}
         </dl>
       </section>
 
-      {exempt ? (
+      {exempt && !purchasedPlan ? (
         <section className="rounded-xl border bg-card p-5 text-sm">
           <h2 className="font-semibold">Conta isenta de mensalidade</h2>
           <p className="mt-2 text-muted-foreground">
@@ -226,7 +239,17 @@ export function SubscriptionView() {
           <ContactChannels message={SUPPORT_MESSAGE} className="mt-3" />
         </section>
       ) : (
-        org && <PlanPicker org={org} />
+        !exempt && org && <PlanPicker org={org} />
+      )}
+
+      {org && company.isBillingOwner && purchase.data && !purchase.data.exemptWithoutPurchase && (
+        <PurchaseSection org={org} purchase={purchase.data} />
+      )}
+      {!company.isBillingOwner && !exempt && (
+        <p className="text-sm text-muted-foreground">
+          Também dá para comprar o sistema e não pagar mensalidade. Só o responsável pela
+          assinatura pode fazer isso.
+        </p>
       )}
 
       {(!exempt || sub.accessMode === "READ_ONLY") && (
@@ -236,6 +259,9 @@ export function SubscriptionView() {
             O pagamento pela internet (cartão ou Pix) ainda não está disponível.
             Por enquanto, a assinatura é regularizada pelo nosso suporte: entre
             em contato e informe o nome da sua empresa.
+            {company.isBillingOwner &&
+              !exempt &&
+              " Se preferir não pagar mensalidade, peça a compra do sistema acima."}
           </p>
           {!company.isBillingOwner && (
             <p className="mt-2 text-muted-foreground">

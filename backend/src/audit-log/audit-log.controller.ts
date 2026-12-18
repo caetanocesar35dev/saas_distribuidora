@@ -1,4 +1,10 @@
-import { Controller, Get, Param, Query } from '@nestjs/common';
+import {
+  Controller,
+  ForbiddenException,
+  Get,
+  Param,
+  Query,
+} from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Role } from '@prisma/client';
 import { Type } from 'class-transformer';
@@ -12,7 +18,7 @@ import type {
   CompanyTenant,
   StoreTenant,
 } from '../common/decorators/access.decorators';
-import { AuditLogService } from './audit-log.service';
+import { AuditLogService, isOwnerOnly } from './audit-log.service';
 
 export class AuditQuery {
   /** Instante (ISO 8601): devolve só a versão que valia naquele momento. */
@@ -53,6 +59,8 @@ export class AuditLogController {
     @Param('id') id: string,
     @Query() query: AuditQuery,
   ) {
+    if (isOwnerOnly(entity) && tenant.role !== Role.OWNER)
+      throw new ForbiddenException('Só o dono vê este histórico.');
     return query.at
       ? this.auditLog.at('company', tenant.companyId, entity, id, query.at)
       : this.auditLog.history('company', tenant.companyId, entity, id);

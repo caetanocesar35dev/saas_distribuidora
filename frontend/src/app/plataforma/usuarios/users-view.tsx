@@ -1,6 +1,7 @@
 "use client";
 
 import { SearchIcon } from "lucide-react";
+import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/app/confirm-dialog";
@@ -9,6 +10,7 @@ import { SelectField } from "@/components/app/inputs";
 import { Pagination } from "@/components/app/pagination";
 import { PlatformActionButton } from "@/components/app/platform-button";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
   Table,
@@ -22,6 +24,7 @@ import { useDebounced } from "@/hooks/use-debounced";
 import { usePlatformUsers, useSetUserActive } from "@/lib/api/hooks/platform";
 import type { PlatformUser } from "@/lib/api/types";
 import { formatDate } from "@/lib/format";
+import { PasswordResetDialog } from "./password-reset-dialog";
 
 type ActiveFilter = "all" | "active" | "inactive";
 
@@ -31,6 +34,7 @@ export function UsersView() {
   const [page, setPage] = useState(1);
   const debounced = useDebounced(search);
   const [toggling, setToggling] = useState<PlatformUser | null>(null);
+  const [resetting, setResetting] = useState<PlatformUser | null>(null);
   const setUserActive = useSetUserActive();
 
   const list = usePlatformUsers({
@@ -44,7 +48,7 @@ export function UsersView() {
     <div>
       <PageHeader
         title="Usuários"
-        description="Todas as contas do sistema. Desativar uma conta encerra as sessões dela em todas as empresas."
+        description="Todas as contas do sistema. Desativar uma conta encerra as sessões dela em todas as empresas. Quem esqueceu a senha e perdeu o acesso ao e-mail tem a senha redefinida aqui."
         help="plataforma-usuarios"
       />
 
@@ -111,20 +115,43 @@ export function UsersView() {
                     </TableCell>
                     <TableCell>{formatDate(user.createdAt)}</TableCell>
                     <TableCell>
-                      {user.isActive ? (
-                        <Badge variant="secondary">Ativo</Badge>
-                      ) : (
-                        <Badge variant="destructive">Desativado</Badge>
-                      )}
+                      <div className="flex flex-wrap gap-1">
+                        {user.isActive ? (
+                          <Badge variant="secondary">Ativo</Badge>
+                        ) : (
+                          <Badge variant="destructive">Desativado</Badge>
+                        )}
+                        {user.mustChangePassword && (
+                          <Badge variant="outline">Senha provisória</Badge>
+                        )}
+                      </div>
                     </TableCell>
                     <TableCell className="text-right">
-                      <PlatformActionButton
-                        variant="outline"
-                        size="sm"
-                        onClick={() => setToggling(user)}
-                      >
-                        {user.isActive ? "Desativar" : "Ativar"}
-                      </PlatformActionButton>
+                      {/* Quem tem acesso à plataforma muda só em Administradores (PIN e código). */}
+                      {user.platformRole ? (
+                        <Link
+                          href="/plataforma/administradores"
+                          className="text-sm text-primary hover:underline"
+                        >
+                          Ver em Administradores
+                        </Link>
+                      ) : (
+                        <div className="flex justify-end gap-2">
+                          {/* Administrador e suporte redefinem; confirma com o código do e-mail. */}
+                          {user.isActive && (
+                            <Button variant="outline" size="sm" onClick={() => setResetting(user)}>
+                              Redefinir senha
+                            </Button>
+                          )}
+                          <PlatformActionButton
+                            variant="outline"
+                            size="sm"
+                            onClick={() => setToggling(user)}
+                          >
+                            {user.isActive ? "Desativar" : "Ativar"}
+                          </PlatformActionButton>
+                        </div>
+                      )}
                     </TableCell>
                   </TableRow>
                 ))}
@@ -134,6 +161,8 @@ export function UsersView() {
           <Pagination meta={list.data.meta} onPageChange={setPage} />
         </div>
       )}
+
+      <PasswordResetDialog user={resetting} onClose={() => setResetting(null)} />
 
       <ConfirmDialog
         open={toggling !== null}

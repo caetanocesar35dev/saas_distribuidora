@@ -2,13 +2,14 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useState } from "react";
-import { Controller, useForm } from "react-hook-form";
+import { Controller, useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 import { ConfirmDialog } from "@/components/app/confirm-dialog";
 import { PageHeader, QueryBoundary } from "@/components/app/common";
 import { FormField } from "@/components/app/form";
 import { PasswordInput, PersonNameInput } from "@/components/app/inputs";
+import { PasswordRules } from "@/components/app/password-rules";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -19,6 +20,7 @@ import {
   PERSON_NAME_MESSAGE,
 } from "@/lib/format";
 import { useChangePassword, useUpdateProfile } from "@/lib/api/hooks/account";
+import { newPasswordField } from "@/lib/password";
 import { errorMessage } from "@/lib/api/client";
 import { useLogoutAll } from "@/lib/session/actions";
 import { useMe } from "@/lib/session/queries";
@@ -41,10 +43,7 @@ const nameSchema = z.object({
 const passwordSchema = z
   .object({
     currentPassword: z.string().min(1, "Informe a senha atual."),
-    newPassword: z
-      .string()
-      .min(8, "A senha deve ter no mínimo 8 caracteres.")
-      .max(72, "A senha deve ter no máximo 72 caracteres."),
+    newPassword: newPasswordField,
     confirm: z.string(),
   })
   .refine((v) => v.newPassword === v.confirm, {
@@ -149,10 +148,12 @@ function PasswordForm() {
   const [formError, setFormError] = useState<string | null>(null);
   const {
     register,
+    control,
     handleSubmit,
     reset,
     formState: { errors },
   } = useForm({ resolver: zodResolver(passwordSchema) });
+  const newPassword = useWatch({ control, name: "newPassword" }) ?? "";
 
   return (
     <form
@@ -188,7 +189,7 @@ function PasswordForm() {
         label="Nova senha"
         htmlFor="newPassword"
         error={errors.newPassword?.message}
-        hint="Mínimo de 8 caracteres."
+        hint={<PasswordRules password={newPassword} />}
       >
         <PasswordInput
           id="newPassword"

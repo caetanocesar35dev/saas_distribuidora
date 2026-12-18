@@ -248,6 +248,219 @@ export function referralRewardEmail(
   });
 }
 
+/**
+ * Acesso ao portal do representante. Sem `hasAccount`, o link cria a senha (conta nova ou que nunca
+ * entrou); com `hasAccount`, a pessoa já usa o sistema e só entra com a senha de sempre.
+ */
+export function representativeInviteEmail(
+  name: string,
+  code: string,
+  url: string,
+  hasAccount = false,
+): EmailContent {
+  const intro = `Você agora tem acesso ao portal do representante do ${APP_NAME}. Nele você acompanha as distribuidoras que se cadastraram com o seu código (${code}), vê quanto tem a receber de comissão e o que já foi pago, e mantém a sua chave Pix atualizada.`;
+  const reason =
+    'Você recebeu este e-mail porque é representante do sistema e a plataforma liberou o seu acesso ao portal.';
+  if (hasAccount) {
+    return render({
+      subject: `Seu acesso ao portal do representante - ${APP_NAME}`,
+      preheader:
+        'Entre com o seu e-mail e a senha de sempre para ver as suas indicações.',
+      title: 'Portal do representante liberado',
+      name,
+      paragraphs: [
+        intro,
+        `Você já tem conta no ${APP_NAME}: entre com o seu e-mail e a senha de sempre e abra "Portal do representante" no menu do seu usuário.`,
+      ],
+      button: { label: 'Entrar no portal', url },
+      note: 'Esqueceu a senha? Na tela de entrada, clique em "Esqueci a senha".',
+      reason,
+    });
+  }
+  return render({
+    subject: `Seu acesso ao portal do representante - ${APP_NAME}`,
+    preheader: 'Crie a sua senha para ver as suas indicações e comissões.',
+    title: 'Portal do representante liberado',
+    name,
+    paragraphs: [intro, 'Para entrar, crie a sua senha pelo botão abaixo.'],
+    button: { label: 'Criar minha senha e acessar', url },
+    note: 'O link vale por 7 dias. Se ele vencer, peça um novo à plataforma.',
+    reason,
+  });
+}
+
+/**
+ * Aviso de segurança: a chave Pix do representante mudou pelo portal. Mostra só o fim da chave
+ * nova (`keyEnding`, ex.: os 4 últimos caracteres), para a pessoa reconhecer sem expor a chave toda.
+ */
+export function pixKeyChangedEmail(
+  name: string,
+  keyEnding: string,
+  url: string,
+): EmailContent {
+  return render({
+    subject: `Sua chave Pix foi alterada - ${APP_NAME}`,
+    preheader: `A chave Pix para receber as comissões agora termina em ${keyEnding}.`,
+    title: 'Sua chave Pix foi alterada',
+    name,
+    paragraphs: [
+      `A chave Pix em que você recebe as comissões foi alterada pelo portal do representante. A nova chave termina em ${keyEnding}.`,
+      'Se foi você, não precisa fazer nada: as próximas comissões vão para a nova chave.',
+    ],
+    button: { label: 'Não fui eu: redefinir a senha', url },
+    note: 'Se você não reconhece esta alteração, redefina a senha agora pelo botão e avise a plataforma pelo WhatsApp do suporte, antes do próximo pagamento.',
+    reason:
+      'Você recebeu este e-mail porque a chave Pix da sua conta de representante foi alterada. É um aviso de segurança.',
+  });
+}
+
+/**
+ * Código para confirmar uma mudança nos administradores da plataforma. O código não vai no assunto
+ * nem no resumo (aparecem na tela bloqueada do celular).
+ */
+export function adminCodeEmail(
+  name: string,
+  code: string,
+  description: string,
+  url: string,
+): EmailContent {
+  return render({
+    subject: `Código de confirmação - ${APP_NAME}`,
+    preheader: 'Confirme a mudança nos administradores da plataforma.',
+    title: 'Confirme a mudança nos administradores',
+    name,
+    paragraphs: [
+      `Você pediu para ${description}.`,
+      `Código de confirmação: ${code}`,
+      'O código vale por 10 minutos, serve uma vez e só para esta mudança.',
+    ],
+    button: { label: 'Não fui eu: redefinir a senha', url },
+    note: 'Não passe este código para ninguém. Se você não pediu, alguém entrou na sua conta e sabe o PIN: redefina a senha agora e troque o PIN no servidor.',
+    reason:
+      'Você recebeu este e-mail porque é administrador da plataforma e uma mudança precisa da sua confirmação.',
+  });
+}
+
+/** Código de 10 minutos para a plataforma redefinir a senha de um usuário (item 38 do a_fazer). */
+export function passwordResetCodeEmail(
+  name: string,
+  code: string,
+  description: string,
+  url: string,
+): EmailContent {
+  return render({
+    subject: `Código para redefinir uma senha - ${APP_NAME}`,
+    preheader: 'Confirme a redefinição de senha pedida na plataforma.',
+    title: 'Confirme a redefinição de senha',
+    name,
+    paragraphs: [
+      `Você pediu para ${description}.`,
+      `Código de confirmação: ${code}`,
+      'O código vale por 10 minutos, serve uma vez e só para esta redefinição.',
+    ],
+    button: { label: 'Não fui eu: redefinir a minha senha', url },
+    note: 'Não passe este código para ninguém. Se você não pediu, alguém entrou na sua conta: redefina a sua senha agora e avise os outros administradores.',
+    reason:
+      'Você recebeu este e-mail porque tem acesso à plataforma e uma redefinição de senha precisa da sua confirmação.',
+  });
+}
+
+/** Aviso ao usuário: a plataforma redefiniu a senha dele (ele cria uma nova no próximo acesso). */
+export function passwordResetByPlatformEmail(
+  name: string,
+  url: string,
+): EmailContent {
+  return render({
+    subject: `Sua senha foi redefinida pelo suporte - ${APP_NAME}`,
+    preheader: 'O suporte redefiniu a senha da sua conta.',
+    title: 'Sua senha foi redefinida pelo suporte',
+    name,
+    paragraphs: [
+      'A pedido, o suporte redefiniu a senha da sua conta, e as sessões abertas foram encerradas.',
+      'A senha provisória foi passada pelo suporte. No primeiro acesso, o sistema pede para você criar uma senha nova.',
+    ],
+    button: { label: 'Entrar no sistema', url },
+    note: 'Se você não pediu isso ao suporte, fale com a gente agora pelo WhatsApp.',
+    reason:
+      'Você recebeu este e-mail porque a senha desta conta foi redefinida. É um aviso de segurança.',
+  });
+}
+
+/** Acesso à plataforma: link para criar a senha ou, se a pessoa já usa o sistema, o login. */
+export function adminInviteEmail(
+  name: string,
+  roleName: string,
+  url: string,
+  hasAccount = false,
+): EmailContent {
+  const intro = `Você agora tem acesso à área da plataforma do ${APP_NAME} como ${roleName}.`;
+  return render({
+    subject: `Seu acesso à plataforma - ${APP_NAME}`,
+    preheader: hasAccount
+      ? 'Entre com o seu e-mail e a senha de sempre.'
+      : 'Crie a sua senha para entrar.',
+    title: 'Acesso à plataforma liberado',
+    name,
+    paragraphs: hasAccount
+      ? [
+          intro,
+          'Você já tem conta: entre com o seu e-mail e a senha de sempre e abra "Área da plataforma" no menu do seu usuário.',
+        ]
+      : [intro, 'Para entrar, crie a sua senha pelo botão abaixo.'],
+    button: {
+      label: hasAccount ? 'Entrar no sistema' : 'Criar minha senha e acessar',
+      url,
+    },
+    note: hasAccount
+      ? 'Esqueceu a senha? Na tela de entrada, clique em "Esqueci a senha".'
+      : 'O link vale por 7 dias. Se ele vencer, use "Esqueci a senha" na tela de entrada.',
+    reason:
+      'Você recebeu este e-mail porque um administrador deu a você acesso à plataforma.',
+  });
+}
+
+/** Aviso de segurança: alguém ganhou, trocou de papel ou perdeu o acesso à plataforma. */
+export function adminChangedEmail(
+  name: string,
+  text: string,
+  changedBy: string,
+  url: string,
+): EmailContent {
+  return render({
+    subject: `Mudança nos administradores - ${APP_NAME}`,
+    preheader: text,
+    title: 'Mudança nos administradores da plataforma',
+    name,
+    paragraphs: [text, `Quem fez a mudança: ${changedBy}.`],
+    button: { label: 'Ver os administradores', url },
+    note: 'Se você não reconhece esta mudança, entre em contato com os outros administradores agora e troque o PIN no servidor.',
+    reason:
+      'Você recebeu este e-mail porque tem (ou tinha) acesso à plataforma. É um aviso de segurança.',
+  });
+}
+
+/** Aviso de segurança: 5 PINs errados seguidos ao mexer nos administradores. */
+export function adminPinLockedEmail(
+  name: string,
+  who: string,
+  url: string,
+): EmailContent {
+  return render({
+    subject: `PIN errado muitas vezes - ${APP_NAME}`,
+    preheader: 'Alguém tentou mexer nos administradores com o PIN errado.',
+    title: 'PIN errado muitas vezes',
+    name,
+    paragraphs: [
+      `A conta de ${who} errou o PIN 5 vezes ao tentar mexer nos administradores da plataforma. Novas tentativas dela ficam travadas por 15 minutos.`,
+      'Se foi você, não precisa fazer nada.',
+    ],
+    button: { label: 'Ver os administradores', url },
+    note: 'Se ninguém reconhece, a senha dessa conta pode ter vazado: redefina a senha dela e avise os outros administradores.',
+    reason:
+      'Você recebeu este e-mail porque é administrador da plataforma. É um aviso de segurança.',
+  });
+}
+
 export function subscriptionReminderEmail(
   name: string,
   subject: string,

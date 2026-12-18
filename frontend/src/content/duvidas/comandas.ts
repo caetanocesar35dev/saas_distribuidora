@@ -59,7 +59,7 @@ export const comandas: Article[] = [
       "Abra a comanda e clique em Fechar comanda.",
       "Escolha a forma de pagamento, o desconto (opcional) e o cliente, se precisar (fiado ou vasilhames). No fiado, se o cliente já deve, o sistema mostra quanto e em quantas vendas e pergunta se quer mesmo vender.",
       "Se houver produtos com vasilhame, informe quantos vazios o cliente devolve agora e, se ele quer ficar com o vasilhame, quantos cascos ele compra (o valor entra no total).",
-      "Clique em Concluir. A venda é registrada sem baixar o estoque de novo, porque ele já baixou ao lançar os itens.",
+      "Clique em Concluir. A venda é registrada sem baixar o estoque de novo, porque ele já baixou ao lançar os itens. A tela da venda abre, com o botão Comprovante para imprimir ou mandar pelo WhatsApp.",
       "A comanda não pergunta a origem da venda: ela é consumo no balcão e vai como Balcão (se a empresa excluiu ou renomeou o Balcão, vai a origem padrão).",
     ],
     problems: [

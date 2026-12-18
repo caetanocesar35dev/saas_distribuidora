@@ -7,24 +7,36 @@ import {
   Param,
   Patch,
   Post,
+  Put,
   Query,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { Throttle } from '@nestjs/throttler';
 import {
   BillingOwner,
+  CurrentRepresentative,
+  CurrentUser,
+  RepresentativeOnly,
   RequirePlatformRole,
   Tenant,
 } from '../common/decorators/access.decorators';
-import type { OrgTenant } from '../common/decorators/access.decorators';
+import type {
+  AuthUser,
+  OrgTenant,
+  RepresentativeContext,
+} from '../common/decorators/access.decorators';
 import {
   CancelReferralDto,
   CommissionPaidDto,
   CreateRepresentativeDto,
+  InviteRepresentativeDto,
   ListReferralsQuery,
   ListRepresentativesQuery,
+  UpdatePixKeyDto,
   UpdateRepresentativeDto,
 } from './referrals.dto';
 import { ReferralsService } from './referrals.service';
+import { RepresentativePortalService } from './representative-portal.service';
 
 /** "Indique e ganhe": só o responsável pela assinatura (é quem recebe o desconto). */
 @ApiTags('organizations')
@@ -78,6 +90,46 @@ export class PlatformRepresentativesController {
   @Post(':id/restore')
   restore(@Param('id') id: string) {
     return this.referrals.restoreRepresentative(id);
+  }
+
+  /** Libera (ou reenvia) o acesso ao portal do representante para o e-mail informado. */
+  @RequirePlatformRole('SUPERADMIN')
+  @HttpCode(200)
+  @Post(':id/portal')
+  invitePortal(@Param('id') id: string, @Body() dto: InviteRepresentativeDto) {
+    return this.referrals.invitePortal(id, dto.email);
+  }
+
+  @RequirePlatformRole('SUPERADMIN')
+  @Delete(':id/portal')
+  removePortal(@Param('id') id: string) {
+    return this.referrals.removePortal(id);
+  }
+}
+
+/** Portal do representante: só quem a plataforma ligou a um representante ativo. */
+@ApiTags('representative')
+@ApiBearerAuth()
+@RepresentativeOnly()
+@Controller('representative')
+export class RepresentativePortalController {
+  constructor(private readonly portal: RepresentativePortalService) {}
+
+  /** Código, chave Pix, totais e as indicações feitas com o código. */
+  @Get()
+  overview(@CurrentRepresentative() rep: RepresentativeContext) {
+    return this.portal.overview(rep.representativeId);
+  }
+
+  /** Troca a chave Pix (pede a senha da conta; avisa por e-mail). */
+  @Throttle({ default: { limit: 10, ttl: 3_600_000 } })
+  @Put('pix-key')
+  updatePixKey(
+    @CurrentRepresentative() rep: RepresentativeContext,
+    @CurrentUser() user: AuthUser,
+    @Body() dto: UpdatePixKeyDto,
+  ) {
+    return this.portal.updatePixKey(rep.representativeId, user.id, dto);
   }
 }
 

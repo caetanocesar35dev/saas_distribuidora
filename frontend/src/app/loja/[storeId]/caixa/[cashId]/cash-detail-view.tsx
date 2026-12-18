@@ -5,8 +5,10 @@ import Link from "next/link";
 import { MovementsTable, PaymentSummaryTable } from "@/components/app/cash-parts";
 import { Money, PageHeader, QueryBoundary, StatCard } from "@/components/app/common";
 import { HistoryButton } from "@/components/app/history-dialog";
+import { ReceiptButton } from "@/components/app/receipt-actions";
 import { useCashDetail } from "@/lib/api/hooks/cash";
 import { formatDateTime } from "@/lib/format";
+import { cashReceipt } from "@/lib/receipt";
 import { useStore } from "@/lib/session/context";
 
 export function CashDetailView({ cashId }: { cashId: string }) {
@@ -25,10 +27,15 @@ export function CashDetailView({ cashId }: { cashId: string }) {
         title="Detalhe do caixa"
         help="caixa-anteriores"
         actions={
-          <HistoryButton
-            target={{ scope: "store", scopeId: storeId, entity: "cash-registers", id: cashId }}
-            title="Histórico de alterações deste caixa"
-          />
+          <>
+            {detail.data && (
+              <ReceiptButton build={(store) => cashReceipt(detail.data, store)} />
+            )}
+            <HistoryButton
+              target={{ scope: "store", scopeId: storeId, entity: "cash-registers", id: cashId }}
+              title="Histórico de alterações deste caixa"
+            />
+          </>
         }
       />
       <QueryBoundary query={detail}>

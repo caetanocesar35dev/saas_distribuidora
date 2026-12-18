@@ -1,7 +1,71 @@
 # A fazer
 
-Lista de pendências do sistema (sem contar o gateway de pagamento com o Asaas, que tem plano
-próprio). Criada em 2026-10-21. O roteiro de testes manuais fica em [testes.md](testes.md).
+Lista de pendências do sistema. O código do gateway de pagamento (Asaas) tem plano próprio (Fase 10
+do `plano_implementacao_backend.md`); o que falta **de você** para cobrar de verdade fica na seção
+logo abaixo. Criada em 2026-10-21. O roteiro de testes manuais fica em [testes.md](testes.md).
+
+## Antes de cobrar de verdade: configurações financeiras (falta você)
+
+Anotado a pedido do usuário (2026-11-30). Não é código: são contas, documentos e decisões de que o
+sistema precisa para receber a mensalidade e a compra do sistema pelo Asaas. Enquanto faltar, a
+cobrança continua manual (a plataforma ajusta a assinatura e confirma as compras em Plataforma ›
+Compras).
+
+**Empresa que vende o sistema**
+- [ ] **CNPJ** de quem opera o sistema. Conferir com um contador o tipo de empresa, a atividade
+  (CNAE de software ou de serviço pela internet, por exemplo 6203-1/00 ou 6311-9/00) e o regime de
+  impostos (o MEI tem limite de faturamento por ano e nem toda atividade de software é permitida).
+  **Decidido pelo usuário (2026-12-14):** começar com **MEI** nos primeiros clientes, ciente do risco
+  (venda de software não está na lista do MEI; desenquadramento pode ser retroativo), e **passar para
+  ME** quando a receita pagar o contador. Enquanto for MEI: acompanhar o faturamento do ano contra o
+  limite (a compra do sistema, de até ~R$ 36 mil, estoura rápido) e guardar os comprovantes de tudo.
+  **Ao passar para ME:** perguntar ao contador sobre regularizar o período do MEI por denúncia
+  espontânea (pagar a diferença antes de qualquer fiscalização, sem a multa de ofício de 75%).
+- [ ] **Conta bancária no nome do CNPJ**, para sacar o que o Asaas receber.
+- [ ] **Nota fiscal de serviço** a cada pagamento: decidir com o contador se o Asaas emite sozinho
+  (ele emite ligado à prefeitura) ou se o contador emite.
+- [ ] **Dados do operador** nos Termos e na Privacidade: `LEGAL_OPERATOR_NAME`,
+  `LEGAL_OPERATOR_CNPJ`, `LEGAL_CONTACT_EMAIL` e `LEGAL_FORUM` no ambiente do frontend (item 5).
+
+**Asaas**
+- [ ] **Conta de teste** (sandbox.asaas.com, grátis) e a chave de API dela, para desenvolver.
+- [ ] **Conta de produção** no nome do CNPJ, com os documentos aprovados pelo Asaas e a conta
+  bancária cadastrada para saque.
+- [ ] **Variáveis no `backend/.env`** (e no ambiente de produção; modelo em `backend/.env.example`):
+  - `ASAAS_API_URL`: `https://api-sandbox.asaas.com/v3` nos testes e `https://api.asaas.com/v3` em
+    produção;
+  - `ASAAS_API_KEY`: a chave de API (secreta: nunca no git, em print ou em mensagem);
+  - `ASAAS_WEBHOOK_TOKEN`: uma senha que você inventa e cadastra também no webhook do painel do
+    Asaas.
+- [ ] **Webhook** no painel do Asaas apontando para o endereço público do backend +
+  `/api/webhooks/asaas` (depende do deploy, item 2). Para testar no computador, um túnel
+  (`cloudflared` ou `ngrok`) para `http://localhost:3001/api/webhooks/asaas`.
+- [ ] **Taxas do Asaas** (Pix, boleto, cartão à vista e parcelado) e o prazo para o dinheiro do
+  cartão cair: saem do valor recebido e mudam a conta da compra única e da comissão do
+  representante.
+- [ ] Conferir se a conta libera o **Pix Automático** (a mensalidade por Pix usa).
+- [ ] Para pagar a comissão do representante pelo Asaas (item 33, depois): saldo na conta e
+  transferência por Pix liberada.
+
+**Decisões que faltam**
+- [ ] **Aceite dos termos da compra** (proposto em 2026-11-30): seção "Compra do sistema" nos
+  Termos de Uso e "Li e aceito" obrigatório antes de pagar, com a versão gravada no pedido
+  (`PlanPurchase`). Muda o schema: precisa de aprovação.
+- [x] **Reembolso da compra única:** decidido em 2026-12-16: desistência em **7 dias** da
+  confirmação, com o valor inteiro de volta (item 41). Falta o botão para desfazer a compra.
+- [x] **O que "para sempre" quer dizer:** decidido em 2026-12-16: enquanto o serviço existir; se
+  acabar, 90 dias de aviso e cópia dos dados, sem reembolso (item 41).
+- [ ] **Parcelar o preço único no cartão?** Em quantas vezes, e quem paga os juros.
+- [ ] **Revisão dos Termos e da Privacidade por um advogado** (item 21, "revisar termos"), já com a
+  parte da compra.
+- [ ] **Cobrança recorrente desligada ao comprar o sistema** (item 34).
+
+**Depende de outras pendências**
+- Domínio próprio e `SITE_URL` (item 24): o link de volta depois de pagar e o webhook precisam do
+  endereço definitivo.
+- Deploy com HTTPS (item 2): o Asaas só consegue avisar o pagamento a um sistema no ar.
+- E-mails de pagamento: recibo, falha, plano alterado, cancelamento (item 21, "adicionar mais
+  e-mails").
 
 ## O que falta no sistema
 
@@ -78,8 +142,12 @@ próprio). Criada em 2026-10-21. O roteiro de testes manuais fica em [testes.md]
    empresa** (soma de todas as lojas); acima dele, o **atendente é bloqueado** e gerente/dono
    veem o aviso e podem confirmar a venda. O backend confere. **Feito (2026-10-21):** campo no
    cadastro do cliente, cartão "Limite de crédito" no detalhe e aviso no PDV e na comanda.
-8. [ ] **Comprovante imprimível ou por WhatsApp** da venda, do pagamento de fiado e do fechamento
-   de caixa (não fiscal).
+8. [x] **Comprovante imprimível ou por WhatsApp** da venda, do pagamento de fiado e do fechamento
+   de caixa (não fiscal). **Feito (2026-12-02):** botões Imprimir e WhatsApp ao concluir a venda, ao
+   receber fiado e ao fechar o caixa, e Comprovante (segunda via) na venda, nos pagamentos do cliente e
+   em Caixas anteriores. Bobina de 80 ou 58 mm e impressão sozinha por computador (engrenagem). Só
+   frontend, sem mudança no banco. **Falta:** testar numa impressora de cupom de verdade (o usuário vai
+   comprar; sugestão: Elgin i9).
 9. [ ] **Relatórios com exportação e area do contador** (CSV/Excel): vendas por período e por produto, produtos mais
    vendidos e lista de devedores.
 10. [ ] **Transferência de estoque entre lojas.** Hoje só dá para fazer como saída numa loja e
@@ -201,8 +269,9 @@ próprio). Criada em 2026-10-21. O roteiro de testes manuais fica em [testes.md]
       é recusado.
     **Feito (2026-10-30):** Assinatura › Planos (cartões com preço e limites; o que não cabe fica
     apagado com o motivo), rota `PATCH /organizations/:id/plan` (liberada em somente leitura) e o
-    seed com os cinco planos (`npm run db:seed` atualiza um banco que já tem o seed; o antigo "Pro"
-    virou "Rede"). Sem mudança no banco.
+    seed com os cinco planos (hoje `npm run db:seed:demo` atualiza um banco que já tem o seed; o antigo "Pro"
+    virou "Rede"). Sem mudança no banco. **Revisto em 2026-11-27** (item 32): os limites passaram a
+    ser lojas e funcionários, com uma só empresa por assinatura, e os preços mudaram.
 
 18. [ ] **Pensar como seria a role de suporte**, para as pessoas que trabalham no suporte da
     empresa (pedido do usuário, 2026-10-21). Ponto de partida: já existe `platformRole =
@@ -222,8 +291,12 @@ próprio). Criada em 2026-10-21. O roteiro de testes manuais fica em [testes.md]
       **representante** (não usa o sistema) indica um potencial cliente e recebe dinheiro por Pix,
       pago à mão pela plataforma.
     - Desconto **percentual** (20% por 2 meses depois do trial), **acumula** (até 12 meses); quem
-      é indicado por representante também ganha. A comissão do representante é **proporcional ao
-      plano** que o indicado assinar (para incentivar planos maiores).
+      é indicado por representante também ganha. **Mudou em 2026-12-14** (decidido pelo usuário,
+      item 40): quem se cadastra com código ganha 30% só na 1ª mensalidade; quem indica também
+      ganha 30% em 1 mensalidade por indicação paga. A comissão do representante é **proporcional ao
+      plano** que o indicado assinar (para incentivar planos maiores). **Mudou em 2026-11-27**
+      (decidido pelo usuário): virou valor fixo por plano, um de assinatura e outro de compra, em
+      Plataforma › Comissões (ver item 31).
     - **Desconto de quem indicou e comissão só valem quando o indicado paga a 1ª mensalidade.**
     - Código único por pessoa, informado só no cadastro (o link `/cadastro?ref=` já preenche).
     **Feito (2026-10-30):** tela "Indique e ganhe" (menu do usuário), selo de desconto ao lado do
@@ -284,7 +357,7 @@ próprio). Criada em 2026-10-21. O roteiro de testes manuais fica em [testes.md]
     - O "teste terminou" e o "carência terminou" passam a levar o botão direto para pagar.
     **Talvez depois:** resumo semanal para o dono (faturamento, fiado em aberto, estoque baixo),
     só se os primeiros clientes quiserem.
-21. [ ] revisar termos de uso e privacidade
+21. [x] revisar termos de uso e privacidade
 22. [x] adicionar whatsapp e instagram
 23. [x] ao convidar uma pessoa, ter a opcao de dar acesso a todas as lojas de uma vez. **Feito
     (2026-11-06):** em Equipe › Convidar pessoa, com 2 lojas ou mais, aparece "Todas as lojas (N)",
@@ -306,7 +379,7 @@ próprio). Criada em 2026-10-21. O roteiro de testes manuais fica em [testes.md]
     - Opcional: um ícone próprio (`app/icon.svg`) para aparecer ao lado do site no Google, e o
       título principal da apresentação citar "sistema para distribuidora de bebidas" (hoje só o
       título da aba e a imagem citam).
-25. [ ] CACHE
+25. [x] CACHE
 26. [x] votacao nas notificacoes e marcar todas como lidas. **Feito (2026-11-18):**
     - **Marcar todas:** `POST /me/notifications/read-all` (só as publicadas e não expiradas; as já
       lidas mantêm a data) e o botão "Marcar todas como lidas" na tela Notificações e no sino.
@@ -351,8 +424,157 @@ próprio). Criada em 2026-10-21. O roteiro de testes manuais fica em [testes.md]
     - Saldo somado da empresa (hoje é por loja) e um resumo por fornecedor (compras do mês).
     Qualquer um desses muda o schema: **pedir aprovação**.
 
-    31. [ ] "comprar"o sistema ao inves de assinatura mensal, e caso a pessoa ja tenha comprado o sistema ate um nivel especifico, cobrar somente a diferenca entre o proximo nivel que a pessoa quer
+    31. [x] "comprar"o sistema ao inves de assinatura mensal, e caso a pessoa ja tenha comprado o sistema ate um nivel especifico, cobrar somente a diferenca entre o proximo nivel que a pessoa quer
+        **Feito (2026-11-27), decidido pelo usuário:** preço único = **36 mensalidades**
+        (`Plan.purchasePriceInCents`, editável em Plataforma › Planos), compra **para sempre**. Enquanto
+        o Asaas não existe: pedido em Assinatura › Comprar o sistema (`PlanPurchase`, `PENDING`),
+        pagamento combinado pelo WhatsApp e confirmação em Plataforma › Compras (`PAID` → conta Isenta
+        vitalícia com o plano). Subir de plano paga a **diferença pelos preços de hoje**; não existe
+        descer nem reembolso. A página de apresentação mostra os preços únicos. Migration
+        `20261127100000_plan_purchases` (aprovada pelo usuário). **Na Fase 10 (Asaas):** cobrar o
+        pedido pelo gateway e confirmar pelo webhook, no lugar da confirmação manual. **Mensalidades já
+        pagas não abatem do preço único** (decidido pelo usuário, 2026-11-27: quem assinava e compra paga
+        o preço cheio). **A compra confirma a indicação** (decidido pelo usuário, 2026-11-27): o cliente
+        que indicou ganha o desconto de sempre e o representante, a comissão de compra do plano. A
+        comissão do representante virou **valor fixo por plano**, um para assinatura e outro para
+        compra (Plataforma › Comissões; o percentual por representante saiu), e é uma só por
+        indicação.
 
-    32. [ ] modificar para ser apenas uma empresa/franquia (mantendo os cnpj diferentes entre as lojas fisicas), os planos agora serao divididos por numero de lojas fisicas e numero de funcionarios.
+    32. [x] modificar para ser apenas uma empresa/franquia (mantendo os cnpj diferentes entre as lojas fisicas), os planos agora serao divididos por numero de lojas fisicas e numero de funcionarios.
+        **Feito (2026-11-27), decidido pelo usuário:** uma só empresa por assinatura ("Nova empresa"
+        saiu; cada loja continua podendo ter CNPJ próprio) e planos por lojas e funcionários
+        (`maxStores`, `maxEmployees`): Trial 3 lojas/30, Essencial R$ 99 1/7, Básico R$ 179 2/15,
+        **Avançado** R$ 249 3/25 (plano novo), Profissional R$ 499 10/60 e Rede R$ 999 30/200.
+        Funcionário = quem tem acesso a alguma loja, inclusive convidado que não entrou; o
+        responsável pela assinatura não conta. Convidar, reativar pessoa, criar e reativar loja além
+        do limite → 409; a troca de plano confere os dois. Assinatura mostra o uso ("2 de 3 lojas · 5
+        de 25 funcionários"). Migration `20261127000000_plan_store_employee_limits` (aprovada pelo
+        usuário) e Termos de Uso na versão 2026-11-27.
 
+    33. [ ] Login para o representante (pedido do usuário, 2026-11-27): ver as lojas que usaram o
+        código dele, cadastrar a chave Pix para receber, e a plataforma paga.
+        **Feito (2026-11-27):** portal do representante em `/representante`, liberado pela plataforma
+        em Representantes › coluna Portal (convite por e-mail; "Tirar acesso"). Mostra o código e o
+        link para divulgar, os totais, e das distribuidoras indicadas só o nome, a data e a situação,
+        com a comissão a receber ou paga. A chave Pix se troca com a senha, com e-mail de aviso e a
+        marca "Trocada pelo representante" para a plataforma conferir antes do Pix. O pagamento
+        continua manual ("Pix enviado" em Indicações). Migration `20261127210000_representative_portal`
+        (aprovada pelo usuário). **Fica para depois:** pagar a comissão pelo próprio sistema (Pix
+        pelo Asaas, com a Fase 10) e um e-mail avisando o representante quando o Pix sai.
 
+      34. [ ] ter a certeza de que a cobranca recorrente sera desativada ao "comprar" o sistema
+      35. [x] salario de funcionarios e despesas extras do mes para calcular o lucro de verdade da loja
+          **Feito (2026-12-02).** O dono anota em Equipe o salário e os encargos de cada pessoa, e cada
+          loja tem Menu › Despesas com aluguel, água, luz, internet etc. por mês; o sistema mostra o
+          lucro das vendas e o lucro depois das despesas (na loja, no Início e no Painel da empresa).
+          Migration `20261202000000_employees_expenses` (aprovada pelo usuário).
+          **Decidido pelo usuário (2026-12-02):**
+          - Salários, contas da loja e o lucro depois das despesas: **só o dono** vê e lança. Gerente
+            e gerente geral continuam vendo só o lucro das vendas.
+          - O valor **repete até mudar**: vale do mês informado em diante, e a tela diz de que mês ele
+            vem ("repetido de novembro").
+          - O mês em andamento **desconta o mês inteiro** ("faltam R$ X para cobrir as despesas").
+          - Funcionário de **uma loja só** pesa nela; de **mais de uma loja**, vira **custo da
+            empresa** (não entra em nenhuma loja, só no painel da empresa).
+          - Encargos (FGTS, 13º, férias, vale-transporte) em **R$ ou % do salário**; o de % se
+            recalcula quando o salário muda. Não é folha de pagamento.
+          - **Todo mundo que trabalha fica em Equipe**, mesmo sem acesso ao sistema (faxineira,
+            entregador), com a função da pessoa.
+          - Nem todos são CLT: quem recebe **por diária** tem o valor pago lançado no dia, pelo
+            **dono ou pelo gerente**. A diária pesa **na loja em que a pessoa trabalhou**.
+          - Diária paga com dinheiro da gaveta **lança a sangria** junto ("Paguei com dinheiro do
+            caixa"); cancelar devolve.
+          - O gerente vê e lança só as diárias da loja dele e cadastra só diaristas dela; quem não tem
+            acesso é cadastrado pelo dono e pelo gerente geral.
+          - Quem não tem acesso ao sistema **conta no limite de funcionários do plano** (para manter a
+            integridade dos dados; o usuário ajusta os limites dos planos se precisar).
+          **Ideias para depois (só com pedido):** taxa da maquininha calculada sozinha por forma de
+          pagamento, despesa da empresa que não é de nenhuma loja (contador) e gráfico do lucro final
+          mês a mês.
+
+          36. [x] melhorar a minha area de admin (e poder criar outros admins)
+              **Feito (2026-12-02).** Plataforma › Administradores (PIN + código por e-mail) e Plataforma ›
+              Painel, com gráficos. Sem mudança no banco.
+              **Decidido pelo usuário (2026-12-02):**
+              - O sócio é administrador **igual** ao usuário; a conta do administrador **mais antigo fica
+                protegida** (ninguém a desativa nem tira o papel dela).
+              - Criar administrador, trocar o papel ou tirar o acesso de um exige **PIN** (um só, no `.env`,
+                que só o usuário sabe) **e código por e-mail** (6 dígitos, 10 minutos), com throttler.
+              - Dashboard: distribuidoras por situação, estado e cidade, receita, conversão, representantes
+                e origem. De cada distribuidora, só a **última venda e quantas vendas em 30 dias** (nunca
+                faturamento, lucro nem clientes; entra na Política de Privacidade). O **Suporte** vê, menos
+                dinheiro e comissões. Estados em **barras com %** (mapa do Brasil depois).
+              **Falta você:** preencher `PLATFORM_ADMIN_PIN` no `backend/.env` e reiniciar o backend.
+              **Primeiro administrador (decidido pelo usuário, 2026-12-02):** `npm run db:seed` agora cria **só**
+              ele, com `PLATFORM_ADMIN_NAME`, `PLATFORM_ADMIN_EMAIL` e `PLATFORM_ADMIN_PASSWORD` (senha
+              temporária, trocada depois em Minha conta) do `.env`. Sem a senha, mostra o
+              link para criar a senha), e serve para produção. Os dados de demonstração foram para
+              `npm run db:seed:demo`, que nunca roda em produção. Os **planos** o administrador cria em
+              Plataforma › Planos (inclusive o de teste, R$ 0); até existir um, o cadastro responde "Nenhum
+              plano disponível para o cadastro".
+              **Filtro e pergunta do cadastro (pedido do usuário, 2026-12-02). Feito.** O Painel filtra por um
+              mês, por intervalo de datas, pelos últimos 3, 6 ou 12 meses e por este ano. O cadastro pergunta
+              como a pessoa conheceu o sistema (**obrigatória**, decidido pelo usuário), e o Painel mostra as
+              respostas com a conversão de cada uma. Migration `20261202100000_organization_discovery`
+              (aprovada pelo usuário). Os links de representante copiados antes disso continuam valendo, mas
+              não marcam a resposta sozinhos.
+
+37- nota fiscal do dono da distribuidora por email
+38 - resetar senha caso pessoa tenha esquecido, e tambem tenha perdido acesso ao email (com email de confirmacao no admin)
+    - **Feito em 2026-12-14.** Plataforma › Usuários › Redefinir senha (administrador e suporte, decidido
+      pelo usuário). Confirma só com o código mandado ao e-mail de quem pede (sem PIN). A senha vira
+      `SenhaDistribuidora123!` e a pessoa é obrigada a criar uma nova no primeiro acesso (coluna
+      `User.mustChangePassword`, migration `20261214100000_user_must_change_password`, aprovada pelo
+      usuário; tela `/trocar-senha`). Regras no `CLAUDE.md` ("Senha redefinida pela plataforma").
+39 - pensar em comissao melhores, sem cair em golpes
+    - **Decidido em 2026-12-16 (falta implementar; fazer junto com o Asaas, Fase 10).** O representante
+      ganha o valor das **3 primeiras mensalidades** do cliente indicado, pago em parcelas conforme o
+      cliente paga. Isso dá 25% do primeiro ano, perto da mediana do mercado (20% a 30% por uns 12 meses).
+      Por plano: Essencial R$ 297, Básico R$ 537, Avançado R$ 747, Profissional R$ 1.497, Rede R$ 2.997.
+    - **Regras contra golpe:**
+      - cada parcela é o que o cliente **pagou de verdade** naquele mês, nunca o preço da tabela (no
+        1º mês, com os 30% de desconto do código, o Essencial paga R$ 69,30; a diferença entra na 4ª
+        mensalidade);
+      - a parcela só é liberada depois que o **dinheiro caiu** (pagamento confirmado pelo Asaas), nunca
+        com o pagamento só agendado;
+      - termina quando a soma chega ao total do plano. Se o cliente cancelar antes, o representante
+        fica só com o que já foi liberado.
+      - Com isso o representante nunca recebe mais do que o cliente pagou, e uma distribuidora falsa não
+        dá lucro: ele paga R$ 99 e recebe R$ 99.
+    - **Compra do sistema:** continua como hoje, uma comissão só no valor fixo do plano
+      (`Plan.purchaseCommissionInCents`), porque o pagamento é à vista e a comissão é menor que ele.
+    - **Total por plano:** sai de Plataforma › Comissões (`Plan.subscriptionCommissionInCents`), mudando
+      os valores para 3 mensalidades.
+    - **Precisa mudar o banco (pedir aprovação antes):** guardar cada parcela da comissão, com valor, mês do
+      pagamento que a gerou, quando foi liberada e quando o Pix foi enviado. Hoje a comissão é uma só,
+      liberada no 1º pagamento (`confirmReferral` em `referral-rewards.ts`).
+    - Telas a mudar: Plataforma › Indicações ("Pix enviado" por parcela), o portal do representante (a
+      receber, liberado e pago) e os artigos da Central de Dúvidas.
+    - **Antes de pagar:** confirmar com o contador o imposto da comissão para pessoa física (INSS e IR por
+      recibo, ou nota se o representante for MEI) e a taxa do Asaas. Entra na lista "Antes de cobrar de
+      verdade".
+40-  remover os dois meses de 20% de desconto, e colocar 30% no primeiro mes
+    - **Feito em 2026-12-14.** Quem se cadastra com código ganha **30% na 1ª mensalidade** depois do
+      teste (`REFERRED_DISCOUNT_*` em `backend/src/referrals/referral-rules.ts`). Quem indica também
+      ganha 30% em 1 mensalidade (`REFERRER_DISCOUNT_*`). Quem já tinha ganhado desconto fica com os 2
+      meses de 20% que ganhou. As regras da API passaram a trazer os dois descontos (`referredPercent`,
+      `referredMonths`, `referrerPercent`, `referrerMonths`), e as telas, a página de apresentação e a
+      Central de Dúvidas foram atualizadas.41 - termos de uso e politica de privacidade atualizados (2026-12-16)
+    - **Feito:** os textos (`frontend/src/content/legal.ts`, versão `2026-12-16`) passaram a contar o que o
+      sistema já faz: compra do sistema, troca de plano, senha provisória do suporte, enquetes, vales,
+      celular, WhatsApp, quem da equipe da plataforma vê o quê, registros de acesso (Marco Civil) e
+      fornecedores fora do Brasil. Decisões do usuário: desistência da compra em **7 dias** com o valor
+      inteiro de volta; reajuste da mensalidade com **30 dias** de aviso (quem comprou não paga mais);
+      se o serviço acabar, **90 dias** de aviso e cópia dos dados, sem reembolso; contas antigas **não**
+      aceitam de novo (aviso no sistema). Os dados da empresa vêm das variáveis `LEGAL_*` do `.env` do
+      frontend.
+    - **Falta:**
+      - **Revisão de um advogado** antes de cobrar de verdade (os textos são um modelo).
+      - **Desfazer uma compra paga** (desistência em 7 dias): hoje não tem botão; a plataforma devolve
+        o Pix e ajusta a organização à mão. Um botão de verdade precisa de uma situação nova no pedido
+        (`PlanPurchaseStatus`), ou seja, mudança no banco (pedir aprovação), e deve cancelar a comissão
+        do representante ainda não paga.
+      - **Cópia dos dados da distribuidora** (portabilidade e encerramento do serviço): não existe
+        exportação; hoje seria feita à mão a pedido.
+      - Ao publicar esta versão para contas que já existem: criar em Plataforma › Notificações um aviso
+        de que os termos mudaram, com a data.

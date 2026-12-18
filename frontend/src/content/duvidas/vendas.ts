@@ -19,6 +19,7 @@ export const vendas: Article[] = [
       "Em Origem da venda, diga de onde veio o pedido: Balcão já vem marcado; toque em WhatsApp/Telefone, iFood, Zé Delivery etc. quando o pedido veio de lá. Isso aparece no histórico e no painel.",
       "Escolha a forma de pagamento. Se quiser, digite um desconto. No dinheiro, digite o valor recebido para ver o troco.",
       "Clique em Concluir. A venda aparece em Menu › Histórico de vendas.",
+      "Na tela de venda concluída, use Imprimir ou WhatsApp para dar o comprovante ao cliente (não é nota fiscal). Para imprimir sozinho a cada venda, veja a engrenagem ao lado dos botões.",
     ],
     problems: [
       {
@@ -42,7 +43,13 @@ export const vendas: Article[] = [
         fix: "O produto não tem a quantidade da embalagem cadastrada. Peça ao gerente para preencher as unidades da embalagem (maior que 1) em Menu › Produtos › o produto › Editar.",
       },
     ],
-    related: ["vendas-fiado", "vendas-vasilhame", "vendas-historico", "vendas-origens"],
+    related: [
+      "vendas-comprovante",
+      "vendas-fiado",
+      "vendas-vasilhame",
+      "vendas-historico",
+      "vendas-origens",
+    ],
     keywords: [
       "pdv",
       "vender",
@@ -156,6 +163,49 @@ export const vendas: Article[] = [
     ],
   },
   {
+    id: "vendas-comprovante",
+    category: "vendas",
+    title: "Imprimir ou mandar o comprovante",
+    purpose:
+      "Dar ao cliente um comprovante da venda ou do pagamento do fiado, no papel ou pelo WhatsApp, e imprimir o fechamento do caixa.",
+    where: "Ao concluir a venda · Menu › Histórico de vendas › a venda › Comprovante",
+    minRole: "EMPLOYEE",
+    audience: ["EMPLOYEE", "MANAGER", "OWNER"],
+    steps: [
+      "O comprovante não é nota fiscal: ele diz isso no fim do papel. Serve para o cliente conferir o que levou e o que pagou.",
+      "Ao concluir a venda, clique em Imprimir ou em WhatsApp. Em dinheiro, se você digitou o valor recebido, o comprovante traz o troco.",
+      "No WhatsApp, se o cliente da venda tem telefone, já abre a conversa dele. Senão, escolha o contato. O texto vai pronto: é só enviar.",
+      "Venda no fiado sai com uma linha para o cliente assinar. O nome do cliente aparece no topo do cupom, e embaixo da linha fica só Assinatura do cliente, porque quem assina pode ser outra pessoa (o cliente é o Bar do Zé, quem assina é o Roberto). Guarde esse papel.",
+      "Segunda via: abra Menu › Histórico de vendas, a venda e clique em Comprovante. A tela mostra como vai sair no papel. Venda cancelada sai marcada.",
+      "Pagamento de fiado: ao receber, aparecem Imprimir e WhatsApp, com o troco e quanto o cliente ainda deve (para quem pode ver a dívida inteira). Segunda via: no cliente, em Pagamentos recebidos, clique em Comprovante (sem o que falta, porque a dívida já mudou).",
+      "Fechamento de caixa: ao fechar, clique em Imprimir. Depois, em Menu › Caixa › Caixas anteriores, abra o caixa e clique em Comprovante. Sai com linha para o responsável assinar.",
+      "Na engrenagem ao lado dos botões, escolha a largura da bobina (80 ou 58 mm) e, se quiser, Imprimir sozinho ao concluir a venda. Vale só naquele computador.",
+      "Para instalar a impressora: ligue no computador, instale o programa do fabricante e defina a impressora como padrão no Windows. Em Preferências da impressão, escolha o papel da bobina (80 mm).",
+      "Para imprimir sem abrir a janela de impressão: crie um atalho do Chrome, abra Propriedades e, no fim do campo Destino, acrescente um espaço e --kiosk-printing. Feche todas as janelas do Chrome e abra por esse atalho. Sai direto na impressora padrão.",
+      "O nome, o CNPJ, o endereço e o telefone do topo vêm do cadastro da loja (Painel da empresa › Lojas). Sem CNPJ na loja, sai o da empresa.",
+    ],
+    problems: [
+      {
+        message: "O cupom sai cortado, pequeno demais ou com muito papel em branco",
+        fix: "Confira a largura na engrenagem e o papel escolhido nas preferências da impressora, no Windows. Se continuar, desmarque Página do tamanho do cupom.",
+      },
+      {
+        message: "Saiu o endereço do site ou a data nas bordas do papel",
+        fix: "Na janela de impressão do navegador, em Mais definições, desmarque Cabeçalhos e rodapés e escolha Margens: Nenhuma.",
+      },
+      {
+        message: "A impressora não corta o papel",
+        fix: "O corte é configurado no programa da impressora (guilhotina ao fim do documento). Nem todo modelo tem guilhotina.",
+      },
+      {
+        message: "O comprovante vale como nota fiscal?",
+        fix: "Não. O sistema não emite nota fiscal.",
+      },
+    ],
+    related: ["vendas-vender", "vendas-historico", "clientes-receber", "caixa-fechar"],
+    keywords: ["cupom", "recibo", "impressora", "térmica", "whatsapp", "imprimir", "segunda via", "bobina"],
+  },
+  {
     id: "vendas-historico",
     category: "vendas",
     title: "Ver o histórico de vendas",
@@ -169,9 +219,16 @@ export const vendas: Article[] = [
       "No topo aparecem o faturamento do filtro (só vendas concluídas) e, para gerente e dono, o lucro. Filtrando por uma origem, você vê quanto ela faturou no período.",
       "A coluna Origem mostra de onde veio cada venda. Vendas de antes de existir a origem aparecem como Sem origem.",
       "Clique no número da venda (#...) para ver os itens, o vendedor, o cliente, a origem e os vasilhames.",
+      "Na tela da venda, o botão Comprovante imprime ou manda a segunda via pelo WhatsApp.",
       "Vendas com a marca lançada depois são vendas antigas, lançadas depois que aconteceram; elas aparecem no dia em que aconteceram.",
     ],
-    related: ["vendas-cancelar", "vendas-lancar-antiga", "vendas-origens", "gestao-historico"],
+    related: [
+      "vendas-comprovante",
+      "vendas-cancelar",
+      "vendas-lancar-antiga",
+      "vendas-origens",
+      "gestao-historico",
+    ],
     keywords: ["histórico", "relatório", "período", "faturamento", "origem", "ifood"],
   },
   {

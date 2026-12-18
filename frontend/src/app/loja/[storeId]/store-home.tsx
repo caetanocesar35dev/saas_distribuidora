@@ -12,11 +12,14 @@ import {
 import Link from "next/link";
 import { useState } from "react";
 import { DashboardView } from "@/components/app/dashboard-view";
-import { PageHeader, QueryBoundary } from "@/components/app/common";
-import { RequireRole } from "@/components/app/guards";
+import { LoadingRows, PageHeader, QueryBoundary } from "@/components/app/common";
+import { RequireCompanyOwner, RequireRole } from "@/components/app/guards";
+import { MonthResult } from "@/components/app/month-result";
 import { Button } from "@/components/ui/button";
 import { useStoreDashboard, useStoreOnboarding } from "@/lib/api/hooks/dashboard";
+import { useStoreResult } from "@/lib/api/hooks/expenses";
 import { ROLE_LABEL } from "@/lib/format";
+import { currentMonth } from "@/lib/months";
 import { onboardingSteps } from "@/lib/onboarding";
 import { useStore } from "@/lib/session/context";
 import { cn } from "@/lib/utils";
@@ -137,6 +140,27 @@ function StoreDashboard() {
   return <QueryBoundary query={dashboard}>{(data) => <DashboardView data={data} />}</QueryBoundary>;
 }
 
+/** Lucro depois das despesas do mês atual (só o dono). */
+function StoreMonthResult() {
+  const { storeId, companyId } = useStore();
+  const result = useStoreResult(companyId, storeId, currentMonth());
+  return (
+    <section>
+      <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
+        <h2 className="text-sm font-medium text-muted-foreground">Este mês, depois das despesas</h2>
+        <Link href={`/loja/${storeId}/despesas`} className="text-sm text-primary hover:underline">
+          Ver despesas
+        </Link>
+      </div>
+      <QueryBoundary query={result} loading={<LoadingRows rows={2} />}>
+        {(data) => (
+          <MonthResult result={data} month={data.month} currentMonth={data.currentMonth} />
+        )}
+      </QueryBoundary>
+    </section>
+  );
+}
+
 export function StoreHome() {
   const store = useStore();
   const base = `/loja/${store.storeId}`;
@@ -172,6 +196,10 @@ export function StoreHome() {
           icon={UsersIcon}
         />
       </div>
+
+      <RequireCompanyOwner>
+        <StoreMonthResult />
+      </RequireCompanyOwner>
 
       <RequireRole min="MANAGER">
         <StoreDashboard />

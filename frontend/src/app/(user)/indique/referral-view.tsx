@@ -1,9 +1,9 @@
 "use client";
 
-import { CheckIcon, CopyIcon, GiftIcon, MessageCircleIcon } from "lucide-react";
-import { useState } from "react";
-import { toast } from "sonner";
+import { GiftIcon } from "lucide-react";
 import { EmptyState, PageHeader, QueryBoundary } from "@/components/app/common";
+import { WHATSAPP_BUTTON, WhatsAppIcon } from "@/components/app/contact-channels";
+import { CopyButton } from "@/components/app/copy-button";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -24,44 +24,24 @@ import {
   REFERRAL_STATUS_LABEL,
   referralLink,
   referralMessage,
+  referredDiscountText,
+  referrerDiscountText,
   whatsappShareUrl,
 } from "@/lib/referral";
-
-function CopyButton({ text, label }: { text: string; label: string }) {
-  const [copied, setCopied] = useState(false);
-  return (
-    <Button
-      variant="outline"
-      onClick={async () => {
-        try {
-          await navigator.clipboard.writeText(text);
-          setCopied(true);
-          toast.success(`${label} copiado.`);
-          setTimeout(() => setCopied(false), 2000);
-        } catch {
-          toast.error("Não foi possível copiar. Selecione o texto e copie à mão.");
-        }
-      }}
-    >
-      {copied ? <CheckIcon /> : <CopyIcon />} Copiar {label.toLowerCase()}
-    </Button>
-  );
-}
 
 function ShareCard({ data }: { data: OrganizationReferral }) {
   // Só desenha depois que a consulta carrega (no navegador), mas o servidor também passa por aqui.
   const origin = typeof window === "undefined" ? "" : window.location.origin;
   const link = referralLink(origin, data.code);
-  const { discountPercent, discountMonths, maxMonths } = data.rules;
 
   return (
     <section className="rounded-xl border bg-card p-5">
       <h2 className="font-semibold">Seu código</h2>
       <p className="mt-1 text-sm text-muted-foreground">
-        Quem se cadastrar com o seu código ganha {discountPercent}% de desconto nos{" "}
-        {discountMonths} primeiros meses depois do teste grátis. Quando essa pessoa pagar a
-        primeira mensalidade, você também ganha {discountMonths} meses com {discountPercent}% de
-        desconto. Os descontos se somam, até {maxMonths} meses.
+        Quem se cadastrar com o seu código ganha {referredDiscountText(data.rules)} depois do teste
+        grátis. Quando essa pessoa pagar a primeira mensalidade (ou comprar o sistema), você ganha{" "}
+        {referrerDiscountText(data.rules)}. Cada indicação paga soma mais, até{" "}
+        {data.rules.maxMonths} mensalidades guardadas.
       </p>
       <p className="mt-4 rounded-lg bg-muted px-4 py-3 text-center font-mono text-2xl font-semibold tracking-wider">
         {data.code}
@@ -77,8 +57,9 @@ function ShareCard({ data }: { data: OrganizationReferral }) {
             />
           }
           nativeButton={false}
+          className={WHATSAPP_BUTTON}
         >
-          <MessageCircleIcon /> Compartilhar no WhatsApp
+          <WhatsAppIcon /> Compartilhar no WhatsApp
         </Button>
         <CopyButton text={link} label="Link" />
         <CopyButton text={data.code} label="Código" />
@@ -93,7 +74,7 @@ function OrganizationReferralPanel({ org }: { org: OrganizationSummary }) {
   return (
     <QueryBoundary query={referral}>
       {(data) => {
-        const discount = discountText(data.remainingMonths, data.rules.discountPercent);
+        const discount = discountText(data.discounts);
         return (
           <div className="space-y-4">
             <ShareCard data={data} />
@@ -151,7 +132,9 @@ function OrganizationReferralPanel({ org }: { org: OrganizationSummary }) {
                       {data.referrals.map((r) => (
                         <TableRow key={r.id}>
                           <TableCell className="font-medium">{r.organizationName}</TableCell>
-                          <TableCell className="whitespace-nowrap">{formatDate(r.createdAt)}</TableCell>
+                          <TableCell className="whitespace-nowrap">
+                            {formatDate(r.createdAt)}
+                          </TableCell>
                           <TableCell>
                             <Badge
                               variant={

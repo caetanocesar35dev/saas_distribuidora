@@ -17,6 +17,8 @@ export interface Env {
   EMAIL_USER?: string;
   EMAIL_PASS?: string;
   EMAIL_FROM?: string;
+  /** PIN (só números, de 6 a 12) para mexer nos administradores da plataforma. Sem ele, não dá. */
+  PLATFORM_ADMIN_PIN?: string;
 }
 
 function toInt(raw: unknown, name: string, fallback: number, min = 0): number {
@@ -28,6 +30,23 @@ function toInt(raw: unknown, name: string, fallback: number, min = 0): number {
     );
   }
   return value;
+}
+
+/** PIN da plataforma: só números, de 6 a 12, e que não seja fácil de adivinhar. */
+function platformPin(raw: unknown): string | undefined {
+  if (raw === undefined || raw === null || raw === '') return undefined;
+  const pin = typeof raw === 'string' ? raw.trim() : '';
+  const easy =
+    /^(\d)\1+$/.test(pin) ||
+    '01234567890123'.includes(pin) ||
+    '98765432109876'.includes(pin);
+  if (!/^\d{6,12}$/.test(pin) || easy) {
+    throw new Error(
+      'Variável de ambiente PLATFORM_ADMIN_PIN inválida: use de 6 a 12 números, sem repetir o mesmo ' +
+        'número nem usar uma sequência (123456).',
+    );
+  }
+  return pin;
 }
 
 /**
@@ -98,5 +117,6 @@ export function validateEnv(raw: Record<string, unknown>): Env {
     EMAIL_USER: (raw.EMAIL_USER as string) || undefined,
     EMAIL_PASS: (raw.EMAIL_PASS as string) || undefined,
     EMAIL_FROM: (raw.EMAIL_FROM as string) || undefined,
+    PLATFORM_ADMIN_PIN: platformPin(raw.PLATFORM_ADMIN_PIN),
   };
 }

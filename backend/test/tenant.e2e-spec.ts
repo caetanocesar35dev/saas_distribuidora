@@ -52,9 +52,9 @@ describe('Isolamento de tenant, papéis e assinatura (e2e)', () => {
         .set(s.owner)
         .expect(404);
       await t.http
-        .post(`/api/organizations/${s.b.organization.id}/companies`)
+        .patch(`/api/organizations/${s.b.organization.id}/plan`)
         .set(s.owner)
-        .send({})
+        .send({ planId: s.b.plan.id })
         .expect(404);
 
       // o dono da B continua enxergando a própria
@@ -158,23 +158,17 @@ describe('Isolamento de tenant, papéis e assinatura (e2e)', () => {
       await invite("Joana D'Arc").expect(201);
     });
 
-    it('só o responsável pela cobrança cria empresa na organização', async () => {
+    it('não existe rota para criar outra empresa (uma por assinatura)', async () => {
       const s = await scenario();
-      const body = {
-        cnpj: '11222333000181',
-        razaoSocial: 'Filial',
-        storeName: 'F1',
-      };
-      await t.http
-        .post(`/api/organizations/${s.a.organization.id}/companies`)
-        .set(s.manager)
-        .send(body)
-        .expect(403);
       await t.http
         .post(`/api/organizations/${s.a.organization.id}/companies`)
         .set(s.owner)
-        .send(body)
-        .expect(201);
+        .send({
+          cnpj: '11222333000181',
+          razaoSocial: 'Filial',
+          storeName: 'F1',
+        })
+        .expect(404);
     });
 
     it('um membro enxerga a empresa só se tiver acesso a alguma loja dela', async () => {

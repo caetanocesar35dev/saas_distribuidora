@@ -3,16 +3,21 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { Prisma } from '@prisma/client';
 import { AuditContext } from '../audit/audit-context';
+import { AuthService } from '../auth/auth.service';
+import { TokenService } from '../auth/token.service';
 import { paginate, pageArgs } from '../common/dto/pagination.dto';
+import { Env } from '../config/env';
+import { MailService } from '../mail/mail.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { isReferralCodeTaken } from './referral-rewards';
 import {
   buildReferralCode,
-  REFERRAL_DISCOUNT_MONTHS,
-  REFERRAL_DISCOUNT_PERCENT,
-  REFERRAL_MAX_MONTHS,
+  normalizeReferralCode,
+  REFERRAL_RULES,
+  referralTotals,
   remainingMonths,
 } from './referral-rules';
 import {
@@ -21,18 +26,26 @@ import {
   UpdateRepresentativeDto,
 } from './referrals.dto';
 
-const REPRESENTATIVE_SELECT = {
+const REPRESENTATIVE_FIELDS = {
   id: true,
   name: true,
   phone: true,
   email: true,
   pixKey: true,
+  pixKeyChangedAt: true,
   code: true,
-  commissionPercent: true,
   notes: true,
   createdAt: true,
   deletedAt: true,
+  user: { select: { id: true, email: true } },
 } satisfies Prisma.SalesRepresentativeSelect;
+
+type RepresentativeRow = Prisma.SalesRepresentativeGetPayload<{
+  select: typeof REPRESENTATIVE_FIELDS;
+}>;
+
+/** Situação do acesso ao portal: convidado (nunca entrou) ou ativo (já entrou alguma vez). */
+export type PortalStatus = 'INVITED' | 'ACTIVE';
 
 const REFERRAL_SELECT = {
   id: true,
@@ -47,6 +60,8 @@ const REFERRAL_SELECT = {
   commissionPaidAt: true,
   commissionNote: true,
   confirmedPlan: { select: { id: true, name: true } },
+  // a compra do sistema que confirmou (null = confirmada pela 1ª mensalidade)
+  confirmedPurchase: { select: { id: true, amountInCents: true } },
   referredOrganization: {
     select: {
       id: true,
@@ -60,12 +75,6 @@ const REFERRAL_SELECT = {
   representative: { select: { id: true, name: true, code: true } },
 } satisfies Prisma.ReferralSelect;
 
-const RULES = {
-  discountPercent: REFERRAL_DISCOUNT_PERCENT,
-  discountMonths: REFERRAL_DISCOUNT_MONTHS,
-  maxMonths: REFERRAL_MAX_MONTHS,
-};
-
 /**
  * Programa de indicação (decisão do usuário, 2026-10-30): a tela "Indique e ganhe" do responsável
  * pela assinatura e, na plataforma, os representantes, as indicações e o painel. As regras de
@@ -76,6 +85,10 @@ export class ReferralsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditContext,
+    private readonly auth: AuthService,
+    private readonly tokens: TokenService,
+    private readonly mail: MailService,
+    private readonly config: ConfigService<Env, true>,
   ) {}
 
   // ---- Responsável pela assinatura ---------------------------------------------------------------
@@ -122,7 +135,7 @@ export class ReferralsService {
 
     return {
       code,
-      rules: RULES,
+      rules: REFERRAL_RULES,
       remainingMonths: remainingMonths(discounts),
       referredBy,
       referrals: made.map((r) => ({
@@ -185,7 +198,7 @@ export class ReferralsService {
       this.prisma.salesRepresentative.findMany({
         where: { deletedAt: deleted ? { not: null } : null },
         select: {
-          ...REPRESENTATIVE_SELECT,
+          ...REPRESENTATIVE_FIELDS,
           referrals: {
             select: {
               status: true,
@@ -198,28 +211,31 @@ export class ReferralsService {
         orderBy: deleted ? { deletedAt: 'desc' } : { name: 'asc' },
       }),
     );
-    return reps.map(({ referrals, ...rep }) => ({
+    const views = await this.toViews(reps);
+    return views.map(({ referrals, ...rep }) => ({
       ...rep,
       ...referralTotals(referrals.filter((r) => r.deletedAt === null)),
     }));
   }
 
   async createRepresentative(dto: CreateRepresentativeDto) {
-    const code = dto.code ?? (await this.freeCode(dto.name));
-    if (dto.code) await this.assertCodeFree(dto.code);
+    // o DTO já padroniza; aqui de novo para quem chama o service direto
+    const given = dto.code ? normalizeReferralCode(dto.code) : undefined;
+    const code = given ?? (await this.freeCode(dto.name));
+    if (given) await this.assertCodeFree(given);
     try {
-      return await this.prisma.salesRepresentative.create({
+      const created = await this.prisma.salesRepresentative.create({
         data: {
           name: dto.name,
           phone: dto.phone,
           email: dto.email ?? null,
           pixKey: dto.pixKey,
           code,
-          commissionPercent: dto.commissionPercent,
           notes: dto.notes ?? null,
         },
-        select: REPRESENTATIVE_SELECT,
+        select: REPRESENTATIVE_FIELDS,
       });
+      return this.view(created);
     } catch (error) {
       if (isUniqueViolation(error)) throw codeTaken(code);
       throw error;
@@ -227,25 +243,193 @@ export class ReferralsService {
   }
 
   /**
-   * Mudar a % só vale para as indicações confirmadas depois; mudar o código não mexe nas
-   * indicações já feitas (cada uma guarda o código usado).
+   * Mudar o código não mexe nas indicações já feitas (cada uma guarda o código usado). O valor da
+   * comissão é do plano (Plataforma › Comissões), igual para todos os representantes. Trocar a
+   * chave Pix aqui apaga o aviso de "chave trocada pelo representante" (a plataforma conferiu).
    */
   async updateRepresentative(id: string, dto: UpdateRepresentativeDto) {
-    await this.getRepresentative(id);
+    const current = await this.getRepresentative(id);
+    if (dto.code) dto = { ...dto, code: normalizeReferralCode(dto.code) };
     if (dto.code) await this.assertCodeFree(dto.code, id);
+    // Com acesso ao portal, o e-mail é o login dele: troca-se tirando o acesso e convidando o novo.
+    if (
+      current.user &&
+      dto.email !== undefined &&
+      (dto.email ?? '').toLowerCase() !== current.user.email
+    )
+      throw new ConflictException(
+        'O e-mail é o de acesso ao portal. Para trocar, tire o acesso ao portal e convide o e-mail novo.',
+      );
+    const pixChanged =
+      dto.pixKey !== undefined && dto.pixKey !== current.pixKey;
     try {
-      return await this.prisma.salesRepresentative.update({
+      const saved = await this.prisma.salesRepresentative.update({
         where: { id },
-        data: dto,
-        select: REPRESENTATIVE_SELECT,
+        data: { ...dto, ...(pixChanged ? { pixKeyChangedAt: null } : {}) },
+        select: REPRESENTATIVE_FIELDS,
       });
+      return this.view(saved);
     } catch (error) {
       if (isUniqueViolation(error) && dto.code) throw codeTaken(dto.code);
       throw error;
     }
   }
 
-  /** O código deixa de valer no cadastro; as indicações e comissões dele continuam na tela. */
+  /**
+   * Libera o portal do representante para o e-mail informado, que vira o login dele. Conta nova
+   * nasce com senha inutilizável e recebe o link para criar a senha (7 dias); quem já tem conta no
+   * sistema (um dono de distribuidora, por exemplo) usa a mesma conta e recebe o link do login.
+   * Convidar de novo o mesmo e-mail reenvia o e-mail (com link novo, se ainda não entrou).
+   */
+  async invitePortal(id: string, email: string) {
+    const rep = await this.getRepresentative(id);
+    if (rep.user && rep.user.email !== email)
+      throw new ConflictException(
+        `Este representante já tem acesso ao portal com ${rep.user.email}. Tire o acesso antes de convidar outro e-mail.`,
+      );
+
+    const existing = await this.audit.withDeleted(() =>
+      this.prisma.user.findUnique({
+        where: { email },
+        select: {
+          id: true,
+          passwordHash: true,
+          isActive: true,
+          deletedAt: true,
+        },
+      }),
+    );
+    if (existing?.deletedAt)
+      throw new ConflictException(
+        'Este e-mail pertence a um usuário removido.',
+      );
+    if (existing && !existing.isActive)
+      throw new ConflictException(
+        'Este e-mail pertence a uma conta desativada.',
+      );
+    if (existing && rep.user?.id !== existing.id) {
+      const other = await this.audit.withDeleted(() =>
+        this.prisma.salesRepresentative.findFirst({
+          where: { userId: existing.id },
+          select: { deletedAt: true },
+        }),
+      );
+      if (other)
+        throw new ConflictException(
+          other.deletedAt
+            ? 'Este e-mail é o acesso ao portal de um representante excluído.'
+            : 'Este e-mail já é o acesso ao portal de outro representante.',
+        );
+    }
+
+    // Quem já tem conta mas nunca entrou (convidado antes e não criou a senha) recebe de novo o
+    // link para criar a senha, como no convite da equipe.
+    const hasUsedAccount = existing
+      ? (await this.audit.withDeleted(() =>
+          this.prisma.refreshToken.count({ where: { userId: existing.id } }),
+        )) > 0
+      : false;
+    const passwordHash =
+      existing?.passwordHash ?? (await this.auth.unusablePasswordHash());
+
+    let userId: string;
+    try {
+      userId = await this.prisma.$transaction(async (tx) => {
+        const user =
+          existing ??
+          (await tx.user.create({
+            data: { name: rep.name, email, passwordHash },
+            select: { id: true },
+          }));
+        await tx.salesRepresentative.update({
+          where: { id },
+          data: { userId: user.id, email },
+        });
+        return user.id;
+      });
+    } catch (error) {
+      if (isUniqueViolation(error))
+        throw new ConflictException(
+          'Este e-mail já é o acesso ao portal de outro representante.',
+        );
+      throw error;
+    }
+
+    const appUrl = this.config.get('APP_URL', { infer: true });
+    const link = hasUsedAccount
+      ? `${appUrl}/login`
+      : `${appUrl}/redefinir-senha?token=${encodeURIComponent(
+          await this.tokens.signPasswordToken(
+            { id: userId, passwordHash },
+            '7d',
+          ),
+        )}`;
+    await this.mail.sendRepresentativeInvite(
+      email,
+      rep.name,
+      rep.code,
+      link,
+      hasUsedAccount,
+    );
+    return {
+      ...(await this.view(await this.getRepresentative(id))),
+      /** true = foi o link para criar a senha; false = a pessoa já usa o sistema e só entra. */
+      passwordSetupSent: !hasUsedAccount,
+    };
+  }
+
+  /**
+   * Tira o acesso ao portal. A conta de login continua existindo (pode ser também a de um dono de
+   * distribuidora), mas o portal recusa na hora, mesmo com a sessão aberta.
+   */
+  async removePortal(id: string) {
+    const rep = await this.getRepresentative(id);
+    if (!rep.user)
+      throw new ConflictException(
+        'Este representante não tem acesso ao portal.',
+      );
+    const saved = await this.prisma.salesRepresentative.update({
+      where: { id },
+      data: { userId: null },
+      select: REPRESENTATIVE_FIELDS,
+    });
+    return this.view(saved);
+  }
+
+  /** Como o representante aparece na plataforma: sem o id do usuário, com a situação do portal. */
+  private async toViews<T extends RepresentativeRow>(reps: T[]) {
+    const userIds = reps.flatMap((r) => (r.user ? [r.user.id] : []));
+    const tokens =
+      userIds.length === 0
+        ? []
+        : await this.audit.withDeleted(() =>
+            this.prisma.refreshToken.findMany({
+              where: { userId: { in: userIds } },
+              distinct: ['userId'],
+              select: { userId: true },
+            }),
+          );
+    const used = new Set(tokens.map((t) => t.userId));
+    return reps.map(({ user, ...rep }) => ({
+      ...rep,
+      portal: user
+        ? {
+            email: user.email,
+            status: used.has(user.id) ? 'ACTIVE' : 'INVITED',
+          }
+        : null,
+    }));
+  }
+
+  private async view(rep: RepresentativeRow) {
+    const [view] = await this.toViews([rep]);
+    return view;
+  }
+
+  /**
+   * O código deixa de valer no cadastro e o portal fecha (o guard não acha representante excluído);
+   * as indicações e comissões dele continuam na tela. Reativar devolve também o portal.
+   */
   async removeRepresentative(id: string) {
     await this.getRepresentative(id);
     await this.prisma.salesRepresentative.update({
@@ -271,13 +455,13 @@ export class ReferralsService {
         data: { deletedAt: null },
       }),
     );
-    return this.getRepresentative(id);
+    return this.view(await this.getRepresentative(id));
   }
 
   private async getRepresentative(id: string) {
     const rep = await this.prisma.salesRepresentative.findFirst({
       where: { id },
-      select: REPRESENTATIVE_SELECT,
+      select: REPRESENTATIVE_FIELDS,
     });
     if (!rep) throw new NotFoundException('Representante não encontrado.');
     return rep;
@@ -316,6 +500,7 @@ export class ReferralsService {
             status: 'CONFIRMED',
             representativeId: { not: null },
             commissionPaidAt: null,
+            commissionInCents: { gt: 0 }, // R$ 0 (plano sem comissão) não tem o que pagar
           }
         : query.commission === 'PAID'
           ? { commissionPaidAt: { not: null } }
@@ -446,7 +631,7 @@ export class ReferralsService {
     const count = (fn: (r: (typeof referrals)[number]) => boolean) =>
       referrals.filter(fn).length;
     return {
-      rules: RULES,
+      rules: REFERRAL_RULES,
       totals: {
         all: referrals.length,
         pending: count((r) => r.status === 'PENDING'),
@@ -457,11 +642,10 @@ export class ReferralsService {
       },
       commissions: referralTotals(referrals),
       representatives: representatives
-        .map(({ id, name, code, commissionPercent, ...totals }) => ({
+        .map(({ id, name, code, ...totals }) => ({
           id,
           name,
           code,
-          commissionPercent,
           referrals: totals.referrals,
           confirmed: totals.confirmed,
           toPayInCents: totals.toPayInCents,
@@ -477,11 +661,16 @@ export class ReferralsService {
     };
   }
 
-  /** "Pix enviado": só indicação de representante, confirmada e ainda não paga. */
+  /** "Pix enviado": só indicação de representante, confirmada, com comissão e ainda não paga. */
   async markCommissionPaid(id: string, note?: string) {
     const referral = await this.prisma.referral.findFirst({
       where: { id },
-      select: { status: true, representativeId: true, commissionPaidAt: true },
+      select: {
+        status: true,
+        representativeId: true,
+        commissionInCents: true,
+        commissionPaidAt: true,
+      },
     });
     if (!referral) throw new NotFoundException('Indicação não encontrada.');
     if (!referral.representativeId)
@@ -490,7 +679,11 @@ export class ReferralsService {
       );
     if (referral.status !== 'CONFIRMED')
       throw new ConflictException(
-        'A comissão só vale quando o indicado paga a 1ª mensalidade.',
+        'A comissão só vale quando o indicado paga pela 1ª vez (mensalidade ou compra do sistema).',
+      );
+    if (!referral.commissionInCents)
+      throw new ConflictException(
+        'Esta indicação não tem comissão: o plano estava com comissão de R$ 0.',
       );
     if (referral.commissionPaidAt)
       throw new ConflictException('Esta comissão já foi paga.');
@@ -544,28 +737,6 @@ export class ReferralsService {
       });
     });
   }
-}
-
-function referralTotals(
-  referrals: {
-    status: string;
-    commissionInCents: number | null;
-    commissionPaidAt: Date | null;
-  }[],
-) {
-  let toPayInCents = 0;
-  let paidInCents = 0;
-  for (const r of referrals) {
-    if (r.status !== 'CONFIRMED' || r.commissionInCents === null) continue;
-    if (r.commissionPaidAt) paidInCents += r.commissionInCents;
-    else toPayInCents += r.commissionInCents;
-  }
-  return {
-    referrals: referrals.filter((r) => r.status !== 'CANCELED').length,
-    confirmed: referrals.filter((r) => r.status === 'CONFIRMED').length,
-    toPayInCents,
-    paidInCents,
-  };
 }
 
 function isUniqueViolation(error: unknown) {

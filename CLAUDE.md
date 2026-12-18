@@ -33,6 +33,9 @@ os campos é a extensão do Prisma).
   testes (contados em 2026-10-28; os últimos pedidos têm testes escritos, mas a suíte não foi
   rodada de novo). **Só a cobrança com Asaas (Fase 10) não foi feita**, por decisão do usuário:
   hoje o status da assinatura é ajustado manualmente por `PATCH /api/platform/organizations/:id`.
+  **Antes de começar a Fase 10 ou de cobrar de verdade**, repasse com o usuário a lista
+  "Antes de cobrar de verdade: configurações financeiras" no topo de `docs/a_fazer.md` (CNPJ,
+  conta e variáveis do Asaas, nota fiscal, taxas, termos da compra; pedido do usuário, 2026-11-30).
 - **Frontend em Next.js implementado** (`plano_implementacao_frontend.md`, relatório nele):
   login/cadastro, seleção de empresa e loja, PDV, caixa, comandas, vendas, estoque, produtos,
   vasilhames, clientes/fiado, painéis, histórico de alterações, equipe, lojas, assinatura
@@ -127,14 +130,21 @@ os campos é a extensão do Prisma).
   de fiado**, até a assinatura ser paga.
 - Gateway: **Asaas** (cartão recorrente + Pix Automático). O número do cartão nunca
   passa pela nossa API nem pelo nosso frontend.
-- **Planos (decidido pelo usuário, 2026-10-30):** Trial R$ 0 (1 empresa, 2 lojas; só para o
-  período de teste), Essencial R$ 99 (1 loja), Básico R$ 179 (até 3 lojas), Profissional R$ 349
-  (3 empresas, até 10 lojas cada) e Rede R$ 599 (5 empresas, até 50 lojas cada; **nenhum plano
-  ilimitado**, decidido pelo usuário: arriscado demais). Ficam no seed (`syncPlans`, roda
-  sempre e atualiza pelo nome) e se editam em Plataforma › Planos. **Contra a divisão de conta
-  entre comerciantes (decidido pelo usuário):** preço ÷ empresas do plano nunca fica abaixo do
-  Essencial (R$ 99), e os Termos de Uso proíbem dividir a assinatura entre titulares diferentes.
-  Plano novo ou preço novo: confira essa conta.
+- **Planos limitados por lojas e funcionários (decidido pelo usuário, 2026-11-27; substitui o limite
+  por empresas):** `Plan.maxStores` e `Plan.maxEmployees`. Trial R$ 0 (3 lojas, 30 funcionários; só
+  para o período de teste), Essencial R$ 99 (1 loja, 7), Básico R$ 179 (2 lojas, 15), Avançado R$ 249
+  (3 lojas, 25), Profissional R$ 499 (10 lojas, 60) e Rede R$ 999 (30 lojas, 200; **nenhum plano
+  ilimitado**, decidido pelo usuário: arriscado demais). Ficam no `db:seed:demo` (`syncPlans`, roda sempre e
+  atualiza pelo nome) e se editam em Plataforma › Planos.
+- **1 empresa (CNPJ) por assinatura** (decidido pelo usuário, 2026-11-27): não existe mais "Nova
+  empresa"; outro CNPJ precisa de outra conta. Isso também impede comerciantes diferentes de
+  dividirem uma assinatura (os Termos de Uso proíbem). As lojas são da mesma empresa.
+- **Quem conta como funcionário:** toda pessoa da Equipe: com acesso à empresa (atendente, gerente, gerente
+  geral e outros donos), **inclusive convidado que ainda não entrou**, e **sem acesso ao sistema**
+  (`Employee`; decidido pelo usuário, 2026-12-02); o **responsável pela
+  assinatura não conta** e removido não conta. Convidar ou reativar alguém além do limite → 409;
+  criar ou reativar loja além do limite → 409. A conta é da organização inteira
+  (`src/account/plan-limits.ts`).
 - **O dono troca de plano sozinho** (`PATCH /organizations/:id/plan`, só o responsável pela
   assinatura; tela Assinatura › Planos): upgrade e downgrade valem **na hora**, o valor novo vale
   na próxima cobrança, e a situação da assinatura não muda. Downgrade que não cabe (mais empresas,
@@ -150,26 +160,150 @@ os campos é a extensão do Prisma).
   tela) e `exemptReason` (motivo, só a plataforma vê).
 - Passou de `exemptUntil`: **somente leitura** (motivo `EXEMPTION_EXPIRED`), como o teste vencido, até
   assinar ou a plataforma mudar a situação.
-- A isenta **não troca de plano sozinha** (só a plataforma) e **não confirma indicação** (a
-  recompensa é pela 1ª mensalidade paga).
+- A isenta **não troca de plano sozinha** (só a plataforma) e pôr em Isenta **não confirma
+  indicação** (a recompensa é pelo 1º pagamento; a compra do sistema confirma, ver abaixo).
+
+**Comprar o sistema em vez de assinar (decidido pelo usuário, 2026-11-27)**
+- Cada plano pode ter um **preço único** (`Plan.purchasePriceInCents`; null = não vendido): no seed,
+  **36 mensalidades**; edita em Plataforma › Planos. A compra vale **para sempre**.
+- Enquanto o Asaas não existe: o responsável pela assinatura pede a compra em Assinatura (pedido
+  `PlanPurchase` com o valor, situação `PENDING`) e paga pelo WhatsApp; a plataforma confirma em
+  Plataforma › Compras (`PAID`) e a conta vira **Isenta vitalícia** com o plano comprado. Um pedido
+  novo cancela o que estava esperando; o dono pode cancelar o dele.
+- **Subir de plano depois de comprar** paga só a **diferença pelos preços de hoje**: preço único do
+  plano novo − preço único do plano comprado (só para plano mais caro; não existe descer nem
+  reembolso). Isenta sem compra (parceira) não compra sozinha: fala com o suporte.
+- **Mensalidades já pagas não abatem do preço único** (decidido pelo usuário, 2026-11-27): quem
+  assinava e depois compra paga o preço cheio.
+- A página de apresentação mostra os preços únicos e a regra da diferença.
 
 **Indicação e descontos (decidido pelo usuário, 2026-10-30)**
 - Dois jeitos de indicar: o **cliente** (o responsável pela assinatura, pelo código da organização,
   na tela "Indique e ganhe" do menu do usuário, `/indique`) e o **representante** (não usa o
-  sistema e não tem login; a plataforma o cadastra em Plataforma › Representantes com contato e
-  chave Pix). O código só é informado **no cadastro** (`referralCode`; o link `/cadastro?ref=` já
-  preenche) e é único entre clientes e representantes.
-- Quem se cadastra com qualquer código ganha **20% por 2 meses** depois do trial. O cliente que
-  indicou ganha o mesmo, **acumulando até 12 meses**; o representante ganha uma comissão em
-  dinheiro, **proporcional ao plano** que o indicado assinou (`commissionPercent` % do preço mensal),
-  para incentivar planos maiores. Valores em `backend/src/referrals/referral-rules.ts`.
-- **A recompensa de quem indicou (desconto ou comissão) só vale quando o indicado paga a 1ª
-  mensalidade.** Enquanto o Asaas não existe, "pagou" = a plataforma pôr a assinatura em `ACTIVE`
-  (`confirmReferral` em `referral-rewards.ts`); na Fase 10, o webhook do pagamento chama o mesmo
-  e a cobrança aplica os descontos (`SubscriptionDiscount.monthsUsed`).
+  sistema; a plataforma o cadastra em Plataforma › Representantes com contato e chave Pix e pode
+  liberar o **portal do representante**, ver abaixo). O código só é informado **no cadastro**
+  (`referralCode`; o link `/cadastro?ref=` já preenche) e é único entre clientes e representantes.
+- Quem se cadastra com qualquer código ganha **30% na 1ª mensalidade** depois do trial, e o cliente que
+  indicou ganha o mesmo (**30% em 1 mensalidade** por indicação paga), **acumulando até 12
+  mensalidades** (decidido pelo usuário, 2026-12-14; antes eram 20% por 2 meses para os dois, que
+  continuam valendo para quem já tinha ganhado); o representante ganha uma comissão em
+  dinheiro de **valor fixo por plano** (decidido pelo usuário, 2026-11-27; substitui o percentual por
+  representante): `Plan.subscriptionCommissionInCents` quando o indicado assina e
+  `Plan.purchaseCommissionInCents` quando ele compra o sistema, iguais para todos os representantes
+  e editados em **Plataforma › Comissões** (começaram em meia mensalidade; R$ 0 = não paga). Os
+  valores do desconto ficam em `backend/src/referrals/referral-rules.ts`. **Mudança decidida, ainda
+  não feita** (2026-12-16, junto com o Asaas): a comissão da assinatura passa a ser as 3 primeiras
+  mensalidades, paga em parcelas conforme o cliente paga e nunca acima do que ele pagou
+  (`docs/a_fazer.md`, item 39).
+- **A recompensa de quem indicou (desconto ou comissão) só vale quando o indicado paga pela 1ª
+  vez**: a 1ª mensalidade ou a **compra do sistema** (decidido pelo usuário, 2026-11-27). Enquanto o
+  Asaas não existe, "pagou" = a plataforma pôr a assinatura em `ACTIVE` ou confirmar a compra em
+  Plataforma › Compras (`confirmReferral` em `referral-rewards.ts`, com a compra em
+  `Referral.confirmedPurchaseId`); na Fase 10, o webhook do pagamento chama o mesmo e a cobrança
+  aplica os descontos (`SubscriptionDiscount.monthsUsed`). **Uma comissão só por indicação:** quem
+  assinou e depois compra, ou sobe de plano, não gera outra.
 - O desconto aparece num selo ao lado do sino (`DiscountBadge`), só para o responsável pela
   assinatura. A plataforma vê tudo em Plataforma › Indicações (painel, lista com filtros, "Pix
   enviado" e cancelar indicação fraudulenta).
+
+**Portal do representante (pedido do usuário, 2026-11-27)**
+- O representante pode ter **login**: `SalesRepresentative.userId` (único). A plataforma libera em
+  Plataforma › Representantes › coluna Portal › Convidar (`POST /platform/representatives/:id/portal`,
+  só SUPERADMIN): e-mail novo vira conta com o link para criar a senha (7 dias); quem já tem conta
+  (um dono de distribuidora, por exemplo) usa a mesma e recebe o login. "Tirar acesso" desliga a
+  conta do representante (`userId = null`) sem apagá-la. Excluir o representante fecha o portal;
+  reativar devolve. Com o portal, o e-mail do representante é o login (o `PATCH` não troca: 409).
+- O portal (`/representante`; rotas `/representative`, `@RepresentativeOnly()` +
+  `RepresentativeGuard`, que confere a cada requisição) mostra o código e o link para divulgar, os
+  totais e as indicações. **Das distribuidoras indicadas, só o nome, a data do cadastro e a situação**
+  (em teste até quando, pagou por assinatura ou compra e o plano, cancelada), com a comissão (a
+  receber ou paga em). **Nunca CNPJ, contato, lojas nem vendas**, nem o motivo do cancelamento (LGPD;
+  os Termos e a Política de Privacidade dizem isso).
+- O próprio representante **troca a chave Pix** (`PUT /representative/pix-key`), **confirmando com a
+  senha** (400 se errada), e recebe um e-mail de segurança com só o fim da chave nova. A troca grava
+  `pixKeyChangedAt`: a plataforma vê "Trocada pelo representante em ..." por 30 dias em
+  Representantes e no "Pix enviado" de Indicações; a plataforma editar a chave apaga a marca. Nome e
+  telefone continuam só com a plataforma.
+- Depois do login, quem é só representante cai direto no portal (`resolveHome`, `GET /me` traz
+  `isRepresentative`); quem também tem loja acha o portal no menu do usuário. Seed: representante de
+  demonstração `representante@exemplo.com` (código `RAFAEL-REP`), criado também num banco que já tem
+  o seed e nunca em produção.
+
+**Funcionários, despesas e lucro depois das despesas (decidido pelo usuário, 2026-12-02)**
+- **Salários, contas da loja e o lucro depois das despesas são só do dono** (`@CompanyOwner()`, rotas
+  de empresa com `:targetStoreId`): gerente geral e gerente não veem, nem o histórico (`ownerOnly` em
+  `AUDITABLE`). O gerente lança só as **diárias** da loja dele (`@StoreRole(MANAGER)`); o gerente geral
+  cadastra quem não tem acesso, sem ver salário. Atendente não vê nada.
+- **Todo mundo que trabalha fica na Equipe**, com ou sem acesso ao sistema (`Employee`; faxineira,
+  entregador). **Função não é papel:** `jobTitle` é texto livre; `Role` continua só para acesso. Quem
+  não tem acesso **conta no limite de funcionários do plano** (`plan-limits.ts`). "Dar acesso" convida
+  mantendo o mesmo cadastro (`InviteMemberDto.employeeId`).
+- **O valor repete até mudar** (`ExpenseValue.month` = a partir de quando; 0 = encerrou; "só neste mês"
+  não muda os outros) e a tela diz de que mês ele vem. Mudar hoje não altera os meses passados.
+  Encargo em R$ ou **% do salário** (acompanha o salário). Não é folha de pagamento.
+- **Salário e custos numa tela só (pedido do usuário, 2026-12-09):** o salário e tudo o que repete todo
+  mês (FGTS, 13º, férias, VT, VR...) ficam em "Custos fixos (todo mês)", com um Salvar só
+  (`PUT /companies/:companyId/employees/:id/costs`, numa transação; regras da tela em
+  `lib/fixed-costs.ts`). À parte ficam os **pagamentos só deste mês** (13º pago, bônus, horas extras:
+  `ExpenseLine.oneOff`, que não valia no mês anterior e volta a 0 no seguinte).
+- **Vales e empréstimos (decidido pelo usuário, 2026-12-09):** `EmployeeAdvance` (tipos Vale, Empréstimo,
+  Descontado no salário, Devolveu em dinheiro). **Não é despesa** (não entra no resultado): o saldo
+  devedor = vales + empréstimos − descontos − devoluções, somado em todas as lojas, nunca negativo (baixa
+  maior que a dívida → 409; cancelar vale já descontado → 409). **Dono e gerente lançam**, na loja
+  (`/stores/:storeId/advances`, `@StoreRole(MANAGER)`; Menu › Diárias e vales do gerente, Despesas do
+  dono); o dono também na tela Salário e custos (`GET /companies/:id/employees/:id/advances`). A
+  devolução é **anotada à mão** (sem parcelas automáticas; não mexe no salário anotado). Dinheiro da
+  gaveta lança sangria/entrada sem o nome da pessoa ("Vale de funcionário"). Regras em
+  `src/expenses/advance-rules.ts`.
+- **Uma loja só: pesa nela; mais de uma: custo da empresa** (não pesa em nenhuma loja). A loja fica
+  gravada em cada valor; toda mudança de acesso chama `syncEmployeePlacements` na mesma transação
+  (`src/expenses/employee-costs.ts`). Quem saiu conta até o mês da saída.
+- O resultado **desconta o mês inteiro** mesmo em andamento ("Faltam R$ X para cobrir as despesas") e
+  parte do lucro **recebido** (`ResultsService`, `expense-rules.ts`). Aparece em Menu › Despesas (loja),
+  no Início da loja e no Painel da empresa, com a linha "Custos da empresa".
+- **Diária** (`DailyPayment`): pesa na loja em que a pessoa trabalhou no dia, mesmo quem trabalha em
+  várias. "Paguei com dinheiro do caixa" lança a sangria junto (sem o nome da pessoa, porque o atendente
+  vê o caixa); cancelar devolve e reativar tira de novo. O gerente só altera diarista sem acesso e da
+  loja dele. Detalhes em `docs/BANCO_DE_DADOS.md` §3.9.
+
+**Administradores da plataforma (decidido pelo usuário, 2026-12-02)**
+- Plataforma › Administradores (`/platform/admins`). Dar acesso, trocar o papel ou tirar o acesso exige
+  **PIN + código por e-mail**: o PIN é um só, em `PLATFORM_ADMIN_PIN` no `.env` (6 a 12 números, que **só
+  o usuário sabe**; sem ele a tela não deixa mudar nada), e o código de 6 números vai para o e-mail de
+  quem pede, vale **10 minutos**, uma vez e só para aquela mudança (guardada no backend; a confirmação
+  executa exatamente ela, conferindo as regras de novo). `AdminConfirmations`, em memória.
+- Limites por administrador, além do throttler: 5 PINs errados travam 15 min e avisam todos por e-mail,
+  5 erros cancelam o código, 5 códigos por hora. O DTO usa `adminEmail`, **nunca `email`** (o throttler
+  põe `body.email` na chave, e trocar o e-mail escaparia do limite).
+- **Conta principal protegida:** quem é `SUPERADMIN` há mais tempo, pelo histórico (não pela idade da
+  conta). Ninguém troca o papel nem tira o acesso dela, e ninguém muda o próprio acesso. Cada mudança
+  avisa todos os administradores. `setUserActive` recusa quem tem `platformRole` (409): senão seria um
+  jeito de tirar um administrador sem o PIN.
+- **Primeiro administrador:** `npm run db:seed` (`createFirstAdmin`, `src/platform/first-admin.ts`) cria só
+  ele, com `PLATFORM_ADMIN_NAME`/`_EMAIL`/`_PASSWORD` do `.env` (senha **temporária**, o usuário troca em
+  Minha conta; sem ela, mostra o link para criar), nunca com senha padrão no código, e só
+  enquanto não existe nenhum. Serve para produção. Demonstração é `db:seed:demo`, **nunca em produção**.
+- **Painel** (`/plataforma/painel`, a primeira tela; `GET /platform/analytics`): situação, estado e
+  cidade (cada distribuidora conta uma vez, pela loja mais antiga com endereço), conversão, receita
+  estimada, compras, origem, como conheceram, ranking de representantes e uso. O **suporte** recebe tudo menos dinheiro e
+  comissões (o backend nem manda). Da distribuidora, só dados da conta, a **última venda e quantas em 30
+  dias**: nunca valores, lucro nem clientes (Política de Privacidade). Contas em `analytics-rules.ts`.
+  **Filtro por mês e intervalo** (decidido pelo usuário, 2026-12-02; `from`/`to`, sem filtro = tudo):
+  situação, lugar, plano, origem, como conheceram e uso são das distribuidoras **cadastradas no período**;
+  primeiros pagamentos, compras, cancelamentos e vendas dos representantes contam pela **data em que
+  aconteceram**. Até 62 dias, gráfico por dia (`analytics-period.ts`).
+
+**Comprovante não fiscal (pedido do usuário, 2026-12-02)**
+- Da venda, do pagamento de fiado e do fechamento de caixa, impresso ou por WhatsApp. É **só frontend**
+  (a API não mudou): `lib/receipt.ts` monta as linhas e gera a página do cupom (`receiptHtml`, todo texto
+  por `escapeHtml`) e o texto do WhatsApp; `lib/print.ts` imprime num quadro escondido pelo navegador.
+  Sempre com "NÃO É DOCUMENTO FISCAL" e **nunca** custo nem lucro.
+- Troco e "Ainda deve" só na hora (não ficam gravados); "Ainda deve" só para quem vê a dívida total. Fiado
+  sai com linha de assinatura; venda cancelada sai marcada.
+- Preferências (bobina 80/58 mm, imprimir sozinho, página do tamanho do cupom) ficam no `localStorage`:
+  a impressora é de cada computador. Imprimir sozinho: PDV e fechamento de comanda (`?nova=1` na tela da
+  venda, tirado do endereço depois). Sem janela: Chrome com `--kiosk-printing` (artigo
+  `vendas-comprovante`). **Ainda não testado numa impressora de verdade.**
 
 **Código**
 - Bodies tipados com classe DTO (class-validator), nunca `any` ou `Dto & {...}` (isso
@@ -316,6 +450,30 @@ os campos é a extensão do Prisma).
   `InviteMemberDto`) e `frontend/src/lib/format.ts` (`PersonNameInput` descarta o que não vale ao
   digitar ou colar). Nome de loja, empresa, produto e cliente **pode** ter número.
 
+**Senha forte (decidido pelo usuário, 2026-12-14)**
+- Toda senha **nova** precisa de no mínimo 8 caracteres (máximo 72, limite do bcrypt), **uma letra
+  maiúscula, um número e um caractere especial** (qualquer coisa que não seja letra, número ou espaço).
+  Vale no cadastro, no link do e-mail (criar a senha do convite ou do portal e redefinir), em Minha conta
+  e na `PLATFORM_ADMIN_PASSWORD` do primeiro administrador.
+- **Não** vale no login nem onde se confirma a senha atual (troca de senha, autorização do gerente,
+  chave Pix do representante): as contas de antes da regra continuam entrando, e as do `db:seed:demo`
+  seguem com a senha de demonstração.
+- Regra única em `backend/src/common/utils/password.ts` (`@IsNewPassword()` nos DTOs, mensagem dizendo o
+  que falta) e `frontend/src/lib/password.ts` (`newPasswordField` no Zod e a lista `PasswordRules` embaixo
+  do campo, que marca cada item enquanto a pessoa digita). Mudou um, mude o outro.
+
+**Senha redefinida pela plataforma (decidido pelo usuário, 2026-12-14)**
+- Para quem esqueceu a senha **e** perdeu o acesso ao e-mail (o "Esqueci a senha" não serve). Plataforma ›
+  Usuários › Redefinir senha, **administrador e suporte** (`/platform/password-resets`). Confirma com
+  um **código por e-mail** para quem pede (10 minutos, uma vez, só para aquele usuário; **sem PIN**), na
+  mesma `AdminConfirmations`, em instância própria (`PASSWORD_RESET_CONFIRMATIONS`).
+- A senha vira a provisória **`SenhaDistribuidora123!`** (`PLATFORM_RESET_PASSWORD` no backend e no
+  `frontend/src/lib/password.ts`), as sessões são encerradas e a pessoa recebe um aviso por e-mail **sem**
+  a senha. Conta da plataforma, a própria conta e conta desativada são recusadas (409).
+- **Troca obrigatória no 1º acesso:** `User.mustChangePassword`. Até criar uma nova, o `AuthGuard` responde
+  403 `PASSWORD_CHANGE_REQUIRED` fora das rotas `@AllowPendingPasswordChange()` (`GET /me`, troca de senha
+  e sair de todos os lugares); o frontend leva a `/trocar-senha`. A troca recusa a senha igual à atual.
+
 **Caixa que abre e fecha sozinho (decidido pelo usuário)**
 - Nenhuma operação exige abrir o caixa à mão: venda (inclusive antiga), fechamento de comanda,
   recebimento de fiado, cancelamento e entrada/sangria chamam `ensureOpenCash`
@@ -346,6 +504,11 @@ os campos é a extensão do Prisma).
   `src/common/utils/phone.ts`); editável em Minha conta. O endereço da primeira loja **não** é
   perguntado: vai em `storeAddress` com o que a consulta do CNPJ trouxe. No Início, o dono vê
   "Primeiros passos" (`GET /stores/:storeId/onboarding`: endereço, produtos, caixa, equipe).
+- **Como conheceu o sistema (decidido pelo usuário, 2026-12-02):** pergunta **obrigatória** do cadastro
+  (`Organization.discoverySource`; em Outro, o texto em `discoveryDetail`). As opções são fixas e ficam nos
+  dois lados: `backend/src/auth/discovery.ts` e `frontend/src/lib/discovery.ts`. O link do representante
+  (`&via=representante`) já vem com Representante marcado, e dá para trocar. Contas de antes: "Não
+  informado". É a **resposta** da pessoa; a origem (`bySource`) continua sendo o código usado.
 - **Endereço da loja é obrigatório** ao criar e editar (CEP, rua, número, bairro, cidade e UF;
   complemento, telefone e CNPJ opcionais), no `CreateStoreDto` e na tela. A primeira loja do
   cadastro é a exceção: pode ficar sem endereço se a consulta do CNPJ falhar.
@@ -357,6 +520,12 @@ os campos é a extensão do Prisma).
   `LEGAL_OPERATOR_NAME`, `LEGAL_OPERATOR_CNPJ`, `LEGAL_CONTACT_EMAIL` e `LEGAL_FORUM` do
   ambiente do frontend (decidido pelo usuário; ver `frontend/.env.example`). Mudou o texto: troque
   `TERMS_VERSION` nos dois lugares (`backend/src/auth/terms.ts` e o `legal.ts`).
+- **Prazos prometidos nos termos (decididos pelo usuário, 2026-12-16; `LEGAL_DEADLINES` no `legal.ts`):**
+  desistência da compra do sistema em **7 dias** da confirmação, com o valor inteiro de volta (mensalidade
+  paga não é devolvida); reajuste da mensalidade com **30 dias** de aviso, e quem comprou não paga mais;
+  se o serviço acabar, **90 dias** de aviso e cópia dos dados, sem reembolso ("para sempre" = enquanto o
+  serviço existir). Termos novos **não** pedem novo aceite: a plataforma avisa por notificação e continuar
+  usando é aceitar. Regra nova que os termos citam: atualize o texto deles.
 
 **Frontend (decidido pelo usuário)**
 - O sistema tem uma **Central de Dúvidas** que ensina donos, gerentes e atendentes a usar
@@ -376,7 +545,7 @@ os campos é a extensão do Prisma).
 - **CNPJ é alfanumérico** (12 primeiros caracteres letras ou dígitos, 2 verificadores numéricos):
   nunca tratar com `onlyDigits`; usar `normalizeCnpj`/`isValidCnpj` (backend em
   `src/common/utils/document.ts`, frontend em `src/lib/format.ts`). Grava sem máscara e em
-  maiúsculas. No cadastro, em "Nova empresa" e em Lojas (CNPJ opcional da loja), o **navegador**
+  maiúsculas. No cadastro e em Lojas (CNPJ opcional da loja), o **navegador**
   consulta `publica.cnpj.ws` (3 consultas/min por IP, por isso não passa pelo BFF) e preenche
   razão social e nome fantasia, ou o endereço e telefone da loja (`useCnpjAutofill`); a consulta é
   só sugestão (decidido pelo usuário).
@@ -419,18 +588,23 @@ npx prisma generate
 npm run build
 npm run lint                       # formata (Prettier) e confere; deve terminar sem erros
 npm test                           # todos os testes (unitários, de service e e2e)
-npm run db:seed                    # dados de demonstração (dev; não duplica)
+npm run db:seed                    # cria o 1º administrador (PLATFORM_ADMIN_NAME/EMAIL); serve para produção
+npm run db:seed:demo               # dados de demonstração (dev; não duplica; nunca em produção)
 npm run docs:api                   # regenera docs/API.md
-npm run mail:test -- dest@x.com    # envia de verdade os 7 e-mails de exemplo (confere o SMTP)
+npm run mail:test -- dest@x.com    # envia de verdade os 16 e-mails de exemplo (confere o SMTP)
 ```
 
 - **E-mail (configurado pelo usuário em 2026-10-30, Gmail com senha de app):** textos em
   `src/mail/templates.ts` (HTML de e-mail em tabelas com estilos inline + texto puro). E-mail novo:
   crie a função lá e use-a no `MailService`, no `FakeMailService` dos testes e no
-  `scripts/send-test-emails.ts`. Hoje são 6: redefinir senha, convite (duas versões: quem nunca entrou recebe o link para criar a
+  `scripts/send-test-emails.ts`. Hoje são 14: redefinir senha, convite (duas versões: quem nunca entrou recebe o link para criar a
   senha, mesmo convidado de novo; quem já usa o sistema recebe o login), lembretes da assinatura (3 e
   1 dia antes do fim do teste, carência acabando, e teste/carência terminou), boas-vindas, senha
-  alterada e indicação confirmada. Os de pagamento ficam para o Asaas (`docs/a_fazer.md`, item 21).
+  alterada, indicação confirmada, acesso ao portal do representante (as mesmas duas versões do
+  convite), chave Pix do representante alterada, código para mexer nos administradores, acesso à
+  plataforma, mudança nos administradores, PIN errado muitas vezes, código para redefinir a senha de um
+  usuário e senha redefinida pelo suporte. Os de pagamento ficam para o Asaas
+  (`docs/a_fazer.md`, item 21).
 
 - `prisma migrate dev` **não funciona em sessão não interativa**. Para criar uma
   migration: alterar o schema, gerar o SQL com

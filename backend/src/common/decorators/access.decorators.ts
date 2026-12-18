@@ -15,6 +15,11 @@ export interface AuthUser {
   platformRole: PlatformRole | null;
 }
 
+/** Representante ligado ao usuário logado (rotas do portal, `@RepresentativeOnly()`). */
+export interface RepresentativeContext {
+  representativeId: string;
+}
+
 /** Contexto de uma rota de organização (/organizations/:organizationId/...). */
 export interface OrgTenant {
   organizationId: string;
@@ -69,6 +74,7 @@ export const COMPANY_ROLE_KEY = 'companyRole';
 export const COMPANY_ADMIN_KEY = 'companyAdmin';
 export const BILLING_OWNER_KEY = 'billingOwner';
 export const PLATFORM_ROLE_KEY = 'platformRoles';
+export const REPRESENTATIVE_KEY = 'representativeOnly';
 export const ALLOW_READ_ONLY_KEY = 'allowWhenReadOnly';
 
 /** Rota sem autenticação. */
@@ -101,14 +107,38 @@ export const BillingOwner = () => SetMetadata(BILLING_OWNER_KEY, true);
 export const RequirePlatformRole = (...roles: PlatformRole[]) =>
   SetMetadata(PLATFORM_ROLE_KEY, roles);
 
+/**
+ * Rota do portal do representante: o usuário logado precisa estar ligado a um representante ativo
+ * (`SalesRepresentative.userId`, não excluído). O `RepresentativeGuard` confere a cada requisição.
+ */
+export const RepresentativeOnly = () => SetMetadata(REPRESENTATIVE_KEY, true);
+
 /** Rota que continua funcionando com a assinatura em somente leitura (lista fechada). */
 export const AllowWhenReadOnly = () => SetMetadata(ALLOW_READ_ONLY_KEY, true);
+
+export const ALLOW_PENDING_PASSWORD_KEY = 'allowPendingPassword';
+/** Mensagem e código do 403 de quem precisa trocar a senha (o frontend leva à tela da troca). */
+export const PASSWORD_CHANGE_REQUIRED = 'PASSWORD_CHANGE_REQUIRED';
+
+/**
+ * Rota liberada para quem teve a senha redefinida pela plataforma e ainda não criou uma nova
+ * (`User.mustChangePassword`). Lista fechada: o perfil, trocar a senha e sair de todos os lugares.
+ */
+export const AllowPendingPasswordChange = () =>
+  SetMetadata(ALLOW_PENDING_PASSWORD_KEY, true);
 
 // ---- Decorators de parâmetro -------------------------------------------------------------------
 
 export const CurrentUser = createParamDecorator(
   (_: unknown, ctx: ExecutionContext): AuthUser => {
     return ctx.switchToHttp().getRequest().user;
+  },
+);
+
+/** Representante resolvido pelo RepresentativeGuard (rotas `@RepresentativeOnly()`). */
+export const CurrentRepresentative = createParamDecorator(
+  (_: unknown, ctx: ExecutionContext): RepresentativeContext => {
+    return ctx.switchToHttp().getRequest().representative;
   },
 );
 

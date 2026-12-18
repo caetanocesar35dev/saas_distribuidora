@@ -5,10 +5,11 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
-import { Controller, useForm } from "react-hook-form";
+import { Controller, useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
 import { FormField } from "@/components/app/form";
 import { PasswordInput, PersonNameInput } from "@/components/app/inputs";
+import { PasswordRules } from "@/components/app/password-rules";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -28,6 +29,9 @@ import {
   onlyDigits,
   PERSON_NAME_MESSAGE,
 } from "@/lib/format";
+import { DISCOVERY_OPTIONS, discoveryFromLink, type DiscoverySource } from "@/lib/discovery";
+import { planLimits } from "@/lib/plans";
+import { newPasswordField } from "@/lib/password";
 import { normalizeReferralCode } from "@/lib/referral";
 import { resolveHome } from "@/lib/session/last-selection";
 import { sessionKeys } from "@/lib/session/queries";
@@ -62,10 +66,7 @@ const schema = z
       .refine(isValidPersonName, PERSON_NAME_MESSAGE),
     email: z.email("Informe um e-mail válido."),
     phone: z.string().refine(isValidMobile, "Informe um celular válido com DDD."),
-    password: z
-      .string()
-      .min(8, "A senha deve ter no mínimo 8 caracteres.")
-      .max(72, "A senha deve ter no máximo 72 caracteres."),
+    password: newPasswordField,
     confirm: z.string(),
     cnpj: z.string().refine(isValidCnpj, "CNPJ inválido."),
     razaoSocial: z.string().trim().min(1, "Informe a razão social.").max(200),
@@ -73,6 +74,10 @@ const schema = z
     storeName: z.string().trim().min(1, "Informe o nome da primeira loja.").max(120),
     planId: z.string().optional(),
     referralCode: z.string().trim().max(40).optional(),
+    discoverySource: z
+      .enum(["", ...DISCOVERY_OPTIONS.map((o) => o.value)])
+      .refine((v): boolean => v !== "", "Diga como você conheceu o sistema."),
+    discoveryDetail: z.string().trim().max(120).optional(),
     acceptTerms: z.boolean().refine((v) => v, {
       message: "Para criar a conta, aceite os termos de uso e a política de privacidade.",
     }),
@@ -80,25 +85,20 @@ const schema = z
   .refine((v) => v.password === v.confirm, {
     path: ["confirm"],
     message: "As senhas não são iguais.",
+  })
+  .refine((v) => v.discoverySource !== "OTHER" || !!v.discoveryDetail, {
+    path: ["discoveryDetail"],
+    message: "Escreva como você conheceu o sistema.",
   });
 type Values = z.infer<typeof schema>;
-
-function planSummary(plan: Plan) {
-  const companies =
-    plan.maxCompanies === null ? "empresas ilimitadas" : `${plan.maxCompanies} empresa(s)`;
-  const stores =
-    plan.maxStoresPerCompany === null
-      ? "lojas ilimitadas"
-      : `até ${plan.maxStoresPerCompany} loja(s) por empresa`;
-  return `${companies}, ${stores}`;
-}
 
 export function SignupForm() {
   const router = useRouter();
   const client = useQueryClient();
   const [formError, setFormError] = useState<string | null>(null);
   // Link de indicação (/cadastro?ref=CODIGO) já preenche o código.
-  const referralFromLink = normalizeReferralCode(useSearchParams().get("ref") ?? "");
+  const params = useSearchParams();
+  const referralFromLink = normalizeReferralCode(params.get("ref") ?? "");
 
   const plans = useQuery({
     queryKey: ["plans"],
@@ -115,8 +115,17 @@ export function SignupForm() {
     formState: { errors },
   } = useForm<Values>({
     resolver: zodResolver(schema),
-    defaultValues: { cnpj: "", phone: "", acceptTerms: false, referralCode: referralFromLink },
+    defaultValues: {
+      cnpj: "",
+      phone: "",
+      acceptTerms: false,
+      referralCode: referralFromLink,
+      discoverySource: discoveryFromLink(params.get("via")),
+      discoveryDetail: "",
+    },
   });
+  const discoverySource = useWatch({ control, name: "discoverySource" });
+  const password = useWatch({ control, name: "password" }) ?? "";
   const cnpjLookup = useCnpjAutofill({
     get: (name) => getValues(name),
     set: (name, value) => setValue(name, value, { shouldDirty: true, shouldValidate: true }),
@@ -153,6 +162,8 @@ export function SignupForm() {
           storeName: v.storeName,
           planId: v.planId || undefined,
           acceptTerms: v.acceptTerms,
+          discoverySource: v.discoverySource as DiscoverySource,
+          discoveryDetail: v.discoverySource === "OTHER" ? v.discoveryDetail : undefined,
           phone: onlyDigits(v.phone),
           referralCode: v.referralCode ? normalizeReferralCode(v.referralCode) : undefined,
           // Endereço e telefone da primeira loja vêm da consulta do CNPJ (sem campo na tela).
@@ -205,12 +216,12 @@ export function SignupForm() {
             )}
           />
         </FormField>
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid items-start gap-4 sm:grid-cols-2">
           <FormField
             label="Senha"
             htmlFor="password"
             error={errors.password?.message}
-            hint="Mínimo de 8 caracteres."
+            hint={<PasswordRules password={password} />}
           >
             <PasswordInput
               id="password"
@@ -330,7 +341,7 @@ export function SignupForm() {
                               : `${formatCents(plan.priceInCents)}/mês`}
                           </span>
                         </span>
-                        <span className="text-xs text-muted-foreground">{planSummary(plan)}</span>
+                        <span className="text-xs text-muted-foreground">{planLimits(plan)}</span>
                       </span>
                     </label>
                   );
@@ -344,11 +355,67 @@ export function SignupForm() {
         </p>
       </fieldset>
 
+      <fieldset className="space-y-2">
+        <legend className="mb-2 text-sm font-medium">
+          Como você conheceu o Minha Distribuidora Online?
+        </legend>
+        <Controller
+          control={control}
+          name="discoverySource"
+          render={({ field }) => (
+            <div className="flex flex-wrap gap-2">
+              {DISCOVERY_OPTIONS.map((option) => {
+                const selected = field.value === option.value;
+                return (
+                  <label
+                    key={option.value}
+                    className={cn(
+                      "relative cursor-pointer rounded-full border px-3 py-1.5 text-sm transition-colors has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-ring/50",
+                      selected
+                        ? "border-primary bg-primary text-primary-foreground"
+                        : "hover:bg-muted",
+                    )}
+                  >
+                    <input
+                      type="radio"
+                      name="discoverySource"
+                      className="sr-only"
+                      checked={selected}
+                      onChange={() => field.onChange(option.value)}
+                    />
+                    {option.label}
+                  </label>
+                );
+              })}
+            </div>
+          )}
+        />
+        {errors.discoverySource && (
+          <p role="alert" className="text-xs text-destructive">
+            {errors.discoverySource.message}
+          </p>
+        )}
+        {discoverySource === "OTHER" && (
+          <FormField
+            label="Conte como"
+            htmlFor="discoveryDetail"
+            error={errors.discoveryDetail?.message}
+          >
+            <Input
+              id="discoveryDetail"
+              maxLength={120}
+              aria-invalid={!!errors.discoveryDetail}
+              {...register("discoveryDetail")}
+            />
+          </FormField>
+        )}
+      </fieldset>
+
       <FormField
         label="Código de indicação (opcional)"
         htmlFor="referralCode"
         error={errors.referralCode?.message}
-        hint="Foi indicado por alguém? Com o código, você ganha desconto nos primeiros meses depois do teste. Só dá para informar agora, no cadastro."
+        hint="Foi indicado por alguém? Com o código, você ganha 30% de desconto na primeira mensalidade depois do teste. Só dá para informar agora, no cadastro."
       >
         <Input
           id="referralCode"

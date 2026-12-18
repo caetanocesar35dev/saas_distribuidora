@@ -9,11 +9,8 @@ import { AuditContext } from '../audit/audit-context';
 import { paginate, pageArgs } from '../common/dto/pagination.dto';
 import { PrismaService } from '../prisma/prisma.service';
 import { MailService } from '../mail/mail.service';
-import { confirmReferral } from '../referrals/referral-rewards';
-import {
-  REFERRAL_DISCOUNT_PERCENT,
-  remainingMonths,
-} from '../referrals/referral-rules';
+import { confirmReferral, notifyReferrer } from '../referrals/referral-rewards';
+import { remainingMonths } from '../referrals/referral-rules';
 import {
   CreatePlanDto,
   ListOrganizationsQuery,
@@ -26,8 +23,12 @@ const PLAN_SELECT = {
   id: true,
   name: true,
   priceInCents: true,
-  maxCompanies: true,
-  maxStoresPerCompany: true,
+  maxStores: true,
+  maxEmployees: true,
+  purchasePriceInCents: true,
+  // só a plataforma vê (a lista pública de planos não traz)
+  subscriptionCommissionInCents: true,
+  purchaseCommissionInCents: true,
   createdAt: true,
 } satisfies Prisma.PlanSelect;
 
@@ -37,6 +38,7 @@ const USER_SELECT = {
   email: true,
   isActive: true,
   platformRole: true,
+  mustChangePassword: true,
   createdAt: true,
 } satisfies Prisma.UserSelect;
 
@@ -71,8 +73,11 @@ export class PlatformService {
       data: {
         name: dto.name,
         priceInCents: dto.priceInCents,
-        maxCompanies: dto.maxCompanies ?? null,
-        maxStoresPerCompany: dto.maxStoresPerCompany ?? null,
+        maxStores: dto.maxStores ?? null,
+        maxEmployees: dto.maxEmployees ?? null,
+        purchasePriceInCents: dto.purchasePriceInCents ?? null,
+        subscriptionCommissionInCents: dto.subscriptionCommissionInCents ?? 0,
+        purchaseCommissionInCents: dto.purchaseCommissionInCents ?? 0,
       },
       select: PLAN_SELECT,
     });
@@ -219,6 +224,8 @@ export class PlatformService {
         plan: { select: PLAN_SELECT },
         owner: { select: { id: true, name: true, email: true } },
         referralCode: true,
+        discoverySource: true,
+        discoveryDetail: true,
         // Quem indicou esta organização e os descontos dela (programa de indicação).
         referredBy: {
           select: {
@@ -307,7 +314,8 @@ export class PlatformService {
    * Ajuste manual da assinatura. Mantém `pastDueSince` coerente: marca o início do atraso ao
    * entrar em PAST_DUE e limpa ao sair dele (a carência é contada a partir dessa data).
    * Isenta (EXEMPT): `exemptUntil` (null = vitalícia) e `exemptReason` só valem nela e são
-   * limpos ao sair dela; a isenção não confirma indicação (não é mensalidade paga).
+   * limpos ao sair dela; a isenção não confirma indicação (não é pagamento; a compra do sistema
+   * confirma, em `PurchasesService.confirm`).
    */
   async updateOrganization(
     id: string,
@@ -370,31 +378,14 @@ export class PlatformService {
         ? confirmReferral(tx, id)
         : null;
     });
-    if (confirmed && confirmed.grantedMonths > 0)
-      await this.notifyReferrer(confirmed.referral.id, confirmed.grantedMonths);
+    if (confirmed)
+      await notifyReferrer(
+        this.prisma,
+        this.mail,
+        confirmed.referral.id,
+        confirmed.grantedMonths,
+      );
     return this.getOrganization(id);
-  }
-
-  /** E-mail para o responsável pela assinatura de quem indicou: ganhou desconto. */
-  private async notifyReferrer(referralId: string, months: number) {
-    const referral = await this.prisma.referral.findFirst({
-      where: { id: referralId },
-      select: {
-        referredOrganization: { select: { name: true } },
-        referrerOrganization: {
-          select: { owner: { select: { name: true, email: true } } },
-        },
-      },
-    });
-    const owner = referral?.referrerOrganization?.owner;
-    if (!referral || !owner) return;
-    await this.mail.sendReferralReward(
-      owner.email,
-      owner.name,
-      referral.referredOrganization.name,
-      months,
-      REFERRAL_DISCOUNT_PERCENT,
-    );
   }
 
   // ---- Usuários ------------------------------------------------------------------------------------
@@ -432,9 +423,14 @@ export class PlatformService {
       throw new ConflictException('Você não pode desativar o próprio usuário.');
     const user = await this.prisma.user.findFirst({
       where: { id },
-      select: { id: true },
+      select: { id: true, platformRole: true },
     });
     if (!user) throw new NotFoundException('Usuário não encontrado.');
+    // Senão, desativar seria um jeito de tirar um administrador sem o PIN e o código.
+    if (user.platformRole)
+      throw new ConflictException(
+        'Esta conta tem acesso à plataforma. Tire o acesso em Administradores antes de desativá-la.',
+      );
 
     await this.prisma.$transaction(async (tx) => {
       await tx.user.update({ where: { id }, data: { isActive } });

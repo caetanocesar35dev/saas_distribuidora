@@ -8,6 +8,7 @@ import { ErrorState, LoadingRows, Money, PageHeader, StatCard } from "@/componen
 import { FormField } from "@/components/app/form";
 import { ActionButton, RequireRole } from "@/components/app/guards";
 import { MoneyInput } from "@/components/app/inputs";
+import { ReceiptButtons } from "@/components/app/receipt-actions";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -27,6 +28,7 @@ import {
 } from "@/lib/api/hooks/cash";
 import type { CloseCashResponse, CurrentCashRegister } from "@/lib/api/types";
 import { formatDateTime, formatMoney } from "@/lib/format";
+import { cashReceipt } from "@/lib/receipt";
 import { useStore } from "@/lib/session/context";
 import { CashHistory } from "./cash-history";
 
@@ -166,6 +168,11 @@ function CloseDialog({
               </p>
             </div>
             <DialogFooter>
+              <ReceiptButtons
+                build={(store) =>
+                  cashReceipt({ ...register, ...result.register, summary: result.summary }, store)
+                }
+              />
               <Button onClick={onClose}>Concluir</Button>
             </DialogFooter>
           </>
@@ -196,9 +203,17 @@ function CloseDialog({
   );
 }
 
-function CurrentCash({ register, storeId }: { register: CurrentCashRegister; storeId: string }) {
+function CurrentCash({
+  register,
+  storeId,
+  onCloseCash,
+}: {
+  register: CurrentCashRegister;
+  storeId: string;
+  /** Abre a janela de fechamento, que fica fora daqui: este bloco some quando o caixa fecha. */
+  onCloseCash: () => void;
+}) {
   const [movement, setMovement] = useState<"IN" | "OUT" | null>(null);
-  const [closing, setClosing] = useState(false);
 
   return (
     <div className="space-y-5">
@@ -218,7 +233,7 @@ function CurrentCash({ register, storeId }: { register: CurrentCashRegister; sto
           </ActionButton>
         </RequireRole>
         {/* Fechar o caixa já aberto continua liberado mesmo com a assinatura em somente leitura. */}
-        <ActionButton variant="destructive" allowWhenReadOnly onClick={() => setClosing(true)}>
+        <ActionButton variant="destructive" allowWhenReadOnly onClick={onCloseCash}>
           <LockIcon /> Fechar caixa
         </ActionButton>
       </div>
@@ -231,9 +246,6 @@ function CurrentCash({ register, storeId }: { register: CurrentCashRegister; sto
       {movement && (
         <MovementDialog storeId={storeId} type={movement} onClose={() => setMovement(null)} />
       )}
-      {closing && (
-        <CloseDialog storeId={storeId} register={register} onClose={() => setClosing(false)} />
-      )}
     </div>
   );
 }
@@ -241,6 +253,9 @@ function CurrentCash({ register, storeId }: { register: CurrentCashRegister; sto
 export function CashView() {
   const { storeId } = useStore();
   const current = useCurrentCash(storeId);
+  // Guarda o caixa que está sendo fechado: depois de fechar, `current` fica vazio e o resultado
+  // (com o comprovante) continua na tela.
+  const [closing, setClosing] = useState<CurrentCashRegister | null>(null);
 
   return (
     <div>
@@ -260,7 +275,11 @@ export function CashView() {
           ) : current.isError ? (
             <ErrorState error={current.error} onRetry={() => void current.refetch()} />
           ) : current.data ? (
-            <CurrentCash register={current.data} storeId={storeId} />
+            <CurrentCash
+              register={current.data}
+              storeId={storeId}
+              onCloseCash={() => setClosing(current.data)}
+            />
           ) : (
             <OpenCashCard storeId={storeId} />
           )}
@@ -269,6 +288,9 @@ export function CashView() {
           <CashHistory />
         </TabsContent>
       </Tabs>
+      {closing && (
+        <CloseDialog storeId={storeId} register={closing} onClose={() => setClosing(null)} />
+      )}
     </div>
   );
 }

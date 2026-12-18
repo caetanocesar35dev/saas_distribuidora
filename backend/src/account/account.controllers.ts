@@ -26,7 +26,6 @@ import type {
 import { CompaniesService } from './companies.service';
 import {
   ChangePlanDto,
-  CreateCompanyDto,
   CreateStoreDto,
   InviteMemberDto,
   SetGeneralManagerDto,
@@ -61,20 +60,6 @@ export class OrganizationsController {
   @Patch(':organizationId/plan')
   changePlan(@Tenant() tenant: OrgTenant, @Body() dto: ChangePlanDto) {
     return this.organizations.changePlan(tenant.organizationId, dto.planId);
-  }
-
-  @BillingOwner()
-  @Post(':organizationId/companies')
-  createCompany(
-    @Tenant() tenant: OrgTenant,
-    @CurrentUser() user: AuthUser,
-    @Body() dto: CreateCompanyDto,
-  ) {
-    return this.organizations.createCompany(
-      tenant.organizationId,
-      user.id,
-      dto,
-    );
   }
 }
 

@@ -14,6 +14,7 @@ export const CATEGORIES = [
   { id: "gestao", title: "Gestão da empresa" },
   { id: "assinatura", title: "Assinatura" },
   { id: "perguntas", title: "Perguntas frequentes" },
+  { id: "representante", title: "Representantes" },
   { id: "plataforma", title: "Plataforma (equipe do sistema)" },
 ] as const;
 

@@ -14,16 +14,12 @@ import { Brand } from "@/components/app/brand";
 import {
   ContactChannels,
   InstagramIcon,
+  WHATSAPP_BUTTON,
   WhatsAppIcon,
 } from "@/components/app/contact-channels";
 import { LinkButton } from "@/components/app/link-button";
 import { buttonVariants } from "@/components/ui/button";
-import {
-  INSTAGRAM_URL,
-  LIFETIME_MESSAGE,
-  SALES_MESSAGE,
-  whatsappUrl,
-} from "@/content/contact";
+import { INSTAGRAM_URL, LIFETIME_MESSAGE, SALES_MESSAGE, whatsappUrl } from "@/content/contact";
 import type { Plan } from "@/lib/api/types";
 import { formatCents } from "@/lib/format";
 import { planLimits } from "@/lib/plans";
@@ -109,7 +105,7 @@ const FAQ = [
   {
     question: "O sistema emite nota fiscal?",
     answer:
-      "Ainda não. Ele cuida de vendas, caixa, estoque, fiado e vasilhames, mas não emite NFC-e nem NF-e. Se a sua loja precisa emitir pelo sistema, fale com a gente antes de decidir.",
+      "Ainda não. Ele cuida de vendas, caixa, estoque, fiado e vasilhames e imprime o comprovante da venda (não fiscal) na impressora de cupom ou manda pelo WhatsApp, mas não emite NFC-e nem NF-e. Se a sua loja precisa emitir pelo sistema, fale com a gente antes de decidir.",
   },
   {
     question: "Funciona sem internet?",
@@ -124,12 +120,12 @@ const FAQ = [
   {
     question: "Dá para não pagar mensalidade?",
     answer:
-      "Dá. Além dos planos mensais, você pode pagar um valor único e ficar isento da mensalidade. O valor e as condições são combinados pelo WhatsApp do suporte.",
+      "Dá. Cada plano também pode ser comprado de uma vez, e aí você usa para sempre, sem mensalidade (o preço aparece em cada plano, acima). Se depois precisar de mais lojas ou funcionários, paga só a diferença entre o preço do plano maior e o do seu. Você pede a compra dentro do sistema, em Assinatura, e combina o pagamento pelo WhatsApp do suporte.",
   },
   {
     question: "Posso mudar de plano ou cancelar depois?",
     answer:
-      "Sim. Você troca de plano sozinho, em Assinatura, desde que as suas lojas e empresas caibam no plano novo. E pode cancelar quando quiser.",
+      "Sim. Você troca de plano sozinho, em Assinatura, desde que as suas lojas e a sua equipe caibam no plano novo. E pode cancelar quando quiser.",
   },
 ];
 
@@ -173,9 +169,7 @@ function ProductIllustration() {
 
       <div className="mt-3 rounded-xl border bg-card px-4 py-3 text-sm shadow-lg shadow-primary/10 sm:absolute sm:-bottom-6 sm:-left-8 sm:mt-0 sm:w-64">
         <p className="font-medium">Última venda no fiado: R$ 28,00</p>
-        <p className="mt-0.5 text-xs text-muted-foreground">
-          2 litrões · 2 cascos para devolver
-        </p>
+        <p className="mt-0.5 text-xs text-muted-foreground">2 litrões · 2 cascos para devolver</p>
       </div>
       <figcaption className="sr-only">
         Ilustração com dados de exemplo: a dívida e os vasilhames de um cliente, separados por loja.
@@ -189,7 +183,12 @@ function Plans({ plans }: { plans: Plan[] }) {
     return (
       <p className="mt-8 rounded-xl border bg-card p-6 text-center text-sm text-muted-foreground">
         Fale com a gente pelo{" "}
-        <a href={WHATSAPP} target="_blank" rel="noopener noreferrer" className="text-primary underline">
+        <a
+          href={WHATSAPP}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="text-primary underline"
+        >
           WhatsApp
         </a>{" "}
         para conhecer os planos e os preços.
@@ -197,7 +196,7 @@ function Plans({ plans }: { plans: Plan[] }) {
     );
   }
   return (
-    <ul className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+    <ul className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
       {plans.map((plan) => (
         <li key={plan.id} className="flex flex-col rounded-2xl border bg-card p-5">
           <h3 className="font-semibold">{plan.name}</h3>
@@ -207,6 +206,15 @@ function Plans({ plans }: { plans: Plan[] }) {
             </span>
             <span className="text-sm text-muted-foreground"> /mês</span>
           </p>
+          {plan.purchasePriceInCents ? (
+            <p className="mt-1 text-sm">
+              ou{" "}
+              <span className="font-semibold tabular-nums">
+                {formatCents(plan.purchasePriceInCents)}
+              </span>{" "}
+              <span className="text-muted-foreground">uma vez, para sempre</span>
+            </p>
+          ) : null}
           <p className="mt-2 flex-1 text-sm text-muted-foreground">{planLimits(plan)}</p>
           <LinkButton href={SIGNUP} variant="outline" className="mt-5 w-full">
             Testar grátis
@@ -271,8 +279,8 @@ export function LandingPage({ plans }: { plans: Plan[] }) {
                 Saiba quem deve, em dinheiro e em vasilhame
               </h1>
               <p className="mt-5 max-w-xl text-lg text-pretty text-muted-foreground">
-                Vendas, caixa, estoque e comandas num sistema só, com o que o PDV comum não controla:
-                o fiado de cada cliente e os cascos que ainda não voltaram, loja por loja.
+                Vendas, caixa, estoque e comandas num sistema só, com o que o PDV comum não
+                controla: o fiado de cada cliente e os cascos que ainda não voltaram, loja por loja.
               </p>
               <div className="mt-8 flex flex-col gap-3 sm:flex-row">
                 <LinkButton href={SIGNUP} size="lg" className="w-full sm:w-auto">
@@ -282,7 +290,11 @@ export function LandingPage({ plans }: { plans: Plan[] }) {
                   href={WHATSAPP}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className={cn(buttonVariants({ variant: "outline", size: "lg" }), "w-full sm:w-auto")}
+                  className={cn(
+                    buttonVariants({ size: "lg" }),
+                    WHATSAPP_BUTTON,
+                    "w-full sm:w-auto",
+                  )}
                 >
                   <WhatsAppIcon /> Falar no WhatsApp
                 </a>
@@ -345,27 +357,29 @@ export function LandingPage({ plans }: { plans: Plan[] }) {
           <div className="mx-auto max-w-6xl px-4 sm:px-6">
             <h2 className="text-3xl font-semibold tracking-tight">Planos</h2>
             <p className="mt-3 text-muted-foreground">
-              Todos com os mesmos recursos. O que muda é o número de empresas e de lojas. Os 14 dias
-              grátis valem para qualquer um.
+              Todos com os mesmos recursos. O que muda é o número de lojas e de funcionários. Os 14
+              dias grátis valem para qualquer um.
             </p>
             <Plans plans={plans} />
             <div className="mt-6 flex flex-col gap-3 rounded-xl border bg-card px-4 py-4 text-sm sm:flex-row sm:items-center sm:justify-between">
               <p>
-                <strong className="font-semibold">Prefere não pagar mensalidade?</strong> Pague um
-                valor único e fique isento da mensalidade. Fale com o suporte para saber o valor.
+                <strong className="font-semibold">Prefere não pagar mensalidade?</strong> Compre o
+                plano de uma vez e use para sempre. Se a distribuidora crescer, você paga só a
+                diferença para o plano maior. Dá para pedir a compra dentro do sistema, em
+                Assinatura, ou pelo WhatsApp.
               </p>
               <a
                 href={whatsappUrl(LIFETIME_MESSAGE)}
                 target="_blank"
                 rel="noopener noreferrer"
-                className={cn(buttonVariants({ variant: "outline" }), "shrink-0")}
+                className={cn(buttonVariants(), WHATSAPP_BUTTON, "shrink-0")}
               >
                 <WhatsAppIcon /> Falar no WhatsApp
               </a>
             </div>
             <p className="mt-3 rounded-xl bg-primary/10 px-4 py-3 text-sm">
               <strong className="font-semibold">Foi indicado por alguém?</strong> Cadastre-se com o
-              código de indicação e ganhe 20% de desconto nos 2 primeiros meses depois do teste.
+              código de indicação e ganhe 30% de desconto na primeira mensalidade depois do teste.
             </p>
           </div>
         </section>
@@ -436,7 +450,7 @@ export function LandingPage({ plans }: { plans: Plan[] }) {
         rel="noopener noreferrer"
         aria-label="Falar no WhatsApp"
         title="Falar no WhatsApp"
-        className="fixed right-4 bottom-4 z-40 flex size-14 items-center justify-center rounded-full bg-emerald-600 text-white shadow-lg transition-colors hover:bg-emerald-700"
+        className="fixed right-4 bottom-4 z-40 flex size-14 items-center justify-center rounded-full bg-emerald-700 text-white shadow-lg transition-colors hover:bg-emerald-800"
       >
         <WhatsAppIcon className="size-7" />
       </a>

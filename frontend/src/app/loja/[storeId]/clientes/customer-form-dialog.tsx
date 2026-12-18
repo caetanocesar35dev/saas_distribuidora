@@ -18,7 +18,7 @@ import { useCepAutofill } from "@/hooks/use-cep-autofill";
 import { useSaveCustomer } from "@/lib/api/hooks/customers";
 import type { Customer } from "@/lib/api/types";
 import { maskCep } from "@/lib/cep-lookup";
-import { formatMoney } from "@/lib/format";
+import { formatMoney, maskPhone, onlyDigits, optionalPhoneError } from "@/lib/format";
 import { useHasRole } from "@/lib/session/context";
 
 type Address = {
@@ -61,7 +61,10 @@ export function CustomerFormDialog({
 }) {
   const save = useSaveCustomer(companyId);
   const [name, setName] = useState(customer?.name ?? "");
-  const [phone, setPhone] = useState(customer?.phone ?? "");
+  const [phone, setPhone] = useState(maskPhone(customer?.phone ?? ""));
+  // O aviso de telefone incompleto só aparece depois de sair do campo (ou ao tentar salvar).
+  const [phoneTouched, setPhoneTouched] = useState(false);
+  const phoneError = optionalPhoneError(phone);
   // Limite de crédito do fiado: só gerente e dono definem (o backend recusa o atendente).
   const canSetLimit = useHasRole("MANAGER");
   const [creditLimit, setCreditLimit] = useState<number | undefined>(
@@ -104,12 +107,17 @@ export function CustomerFormDialog({
           className="space-y-4"
           onSubmit={(e) => {
             e.preventDefault();
+            if (phoneError) {
+              setPhoneTouched(true);
+              return;
+            }
             save.mutate(
               {
                 id: customer?.id,
                 body: {
                   name: name.trim(),
-                  phone: phone.trim() || undefined,
+                  // Só os dígitos (a máscara é da tela). Ao editar, vazio apaga o telefone.
+                  phone: onlyDigits(phone) || (customer ? "" : undefined),
                   // Endereço: ao editar, texto vazio apaga o campo; ao criar, só vai o que foi preenchido.
                   ...addressBody(address, !!customer),
                   // vazio = sem limite (null); o atendente não envia o campo
@@ -135,13 +143,18 @@ export function CustomerFormDialog({
               autoFocus
             />
           </FormField>
-          <FormField label="Telefone (opcional)" htmlFor="cu-phone">
+          <FormField
+            label="Telefone (opcional)"
+            htmlFor="cu-phone"
+            error={phoneTouched ? phoneError : undefined}
+          >
             <Input
               id="cu-phone"
               inputMode="tel"
-              maxLength={30}
+              placeholder="(81) 99999-0000"
               value={phone}
-              onChange={(e) => setPhone(e.target.value)}
+              onChange={(e) => setPhone(maskPhone(e.target.value))}
+              onBlur={() => setPhoneTouched(true)}
             />
           </FormField>
           <fieldset className="space-y-3 rounded-lg border p-3">

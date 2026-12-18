@@ -43,8 +43,11 @@ function PlanDialog({ plan, onClose }: { plan: PlatformPlan | null; onClose: () 
   const save = useSavePlan();
   const [name, setName] = useState(plan?.name ?? "");
   const [price, setPrice] = useState<number | undefined>(plan ? plan.priceInCents / 100 : 0);
-  const [companies, setCompanies] = useState<number | undefined>(plan?.maxCompanies ?? undefined);
-  const [stores, setStores] = useState<number | undefined>(plan?.maxStoresPerCompany ?? undefined);
+  const [stores, setStores] = useState<number | undefined>(plan?.maxStores ?? undefined);
+  const [employees, setEmployees] = useState<number | undefined>(plan?.maxEmployees ?? undefined);
+  const [purchase, setPurchase] = useState<number | undefined>(
+    plan?.purchasePriceInCents ? plan.purchasePriceInCents / 100 : undefined,
+  );
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
@@ -66,8 +69,9 @@ function PlanDialog({ plan, onClose }: { plan: PlatformPlan | null; onClose: () 
                 body: {
                   name: name.trim(),
                   priceInCents: Math.round(price * 100),
-                  maxCompanies: companies ?? null,
-                  maxStoresPerCompany: stores ?? null,
+                  maxStores: stores ?? null,
+                  maxEmployees: employees ?? null,
+                  purchasePriceInCents: purchase ? Math.round(purchase * 100) : null,
                 },
               },
               {
@@ -91,22 +95,33 @@ function PlanDialog({ plan, onClose }: { plan: PlatformPlan | null; onClose: () 
           <FormField label="Preço por mês" htmlFor="plan-price" hint="Zero = grátis.">
             <MoneyInput id="plan-price" value={price} onChange={setPrice} />
           </FormField>
+          <FormField
+            label="Preço para comprar (opcional)"
+            htmlFor="plan-purchase"
+            hint="Pagamento único, para sempre, sem mensalidade. Vazio = o plano não é vendido assim. Quem já comprou paga a diferença para subir."
+          >
+            <MoneyInput id="plan-purchase" value={purchase} onChange={setPurchase} />
+          </FormField>
           <div className="grid gap-3 sm:grid-cols-2">
-            <FormField label="Máx. de empresas" htmlFor="plan-companies">
-              <IntInput
-                id="plan-companies"
-                min={1}
-                value={companies}
-                onChange={setCompanies}
-                placeholder="Ilimitado"
-              />
-            </FormField>
-            <FormField label="Máx. de lojas por empresa" htmlFor="plan-stores">
+            <FormField label="Máx. de lojas" htmlFor="plan-stores">
               <IntInput
                 id="plan-stores"
                 min={1}
                 value={stores}
                 onChange={setStores}
+                placeholder="Ilimitado"
+              />
+            </FormField>
+            <FormField
+              label="Máx. de funcionários"
+              htmlFor="plan-employees"
+              hint="O responsável pela assinatura não conta."
+            >
+              <IntInput
+                id="plan-employees"
+                min={1}
+                value={employees}
+                onChange={setEmployees}
                 placeholder="Ilimitado"
               />
             </FormField>
@@ -149,8 +164,8 @@ function DeletedPlans() {
                     <TableRow>
                       <TableHead>Plano</TableHead>
                       <TableHead className="text-right">Preço/mês</TableHead>
-                      <TableHead className="text-right">Empresas</TableHead>
-                      <TableHead className="text-right">Lojas por empresa</TableHead>
+                      <TableHead className="text-right">Lojas</TableHead>
+                      <TableHead className="text-right">Funcionários</TableHead>
                       <TableHead>Excluído em</TableHead>
                       <TableHead />
                     </TableRow>
@@ -162,9 +177,9 @@ function DeletedPlans() {
                         <TableCell className="text-right">
                           <Money value={plan.priceInCents / 100} />
                         </TableCell>
-                        <TableCell className="text-right">{limit(plan.maxCompanies)}</TableCell>
+                        <TableCell className="text-right">{limit(plan.maxStores)}</TableCell>
                         <TableCell className="text-right">
-                          {limit(plan.maxStoresPerCompany)}
+                          {limit(plan.maxEmployees)}
                         </TableCell>
                         <TableCell className="whitespace-nowrap">
                           {plan.deletedAt ? formatDateTime(plan.deletedAt) : "—"}
@@ -228,8 +243,9 @@ export function PlansView() {
                   <TableRow>
                     <TableHead>Plano</TableHead>
                     <TableHead className="text-right">Preço/mês</TableHead>
-                    <TableHead className="text-right">Empresas</TableHead>
-                    <TableHead className="text-right">Lojas por empresa</TableHead>
+                    <TableHead className="text-right">Lojas</TableHead>
+                    <TableHead className="text-right">Funcionários</TableHead>
+                    <TableHead className="text-right">Para comprar</TableHead>
                     <TableHead className="text-right">Em uso por</TableHead>
                     <TableHead />
                   </TableRow>
@@ -241,8 +257,15 @@ export function PlansView() {
                       <TableCell className="text-right">
                         <Money value={plan.priceInCents / 100} />
                       </TableCell>
-                      <TableCell className="text-right">{limit(plan.maxCompanies)}</TableCell>
-                      <TableCell className="text-right">{limit(plan.maxStoresPerCompany)}</TableCell>
+                      <TableCell className="text-right">{limit(plan.maxStores)}</TableCell>
+                      <TableCell className="text-right">{limit(plan.maxEmployees)}</TableCell>
+                      <TableCell className="text-right">
+                        {plan.purchasePriceInCents ? (
+                          <Money value={plan.purchasePriceInCents / 100} />
+                        ) : (
+                          "Não vendido"
+                        )}
+                      </TableCell>
                       <TableCell className="text-right tabular-nums">
                         {plan.organizations ?? 0}
                       </TableCell>

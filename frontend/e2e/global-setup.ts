@@ -33,7 +33,7 @@ export default async function globalSetup(config: FullConfig) {
   } catch (error) {
     throw new Error(
       "Não foi possível preparar os testes de ponta a ponta. Confira se o banco e o backend " +
-        "(porta 3001) estão de pé e se o seed foi rodado (`npm run db:seed` em backend/). " +
+        "(porta 3001) estão de pé e se o seed foi rodado (`npm run db:seed:demo` em backend/). " +
         `Detalhe: ${error instanceof Error ? error.message : String(error)}`,
     );
   }

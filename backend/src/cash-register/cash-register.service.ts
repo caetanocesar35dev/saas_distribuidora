@@ -54,6 +54,48 @@ export async function computeCashBalance(
   return fromCents(cents);
 }
 
+/**
+ * Entrada ou saída no caixa, dentro da transação de quem chama (que deve começar por aqui: a trava
+ * exclusiva vem primeiro). Usada na movimentação à mão e na diária paga com o dinheiro da gaveta.
+ */
+export async function registerCashMovement(
+  tx: PrismaTx,
+  storeId: string,
+  dto: CashMovementDto,
+) {
+  await lockCashExclusive(tx, storeId);
+  await openCashIfNeeded(tx, storeId);
+  const register = await tx.cashRegister.findFirst({
+    where: { storeId, status: 'OPEN' },
+  });
+  if (!register)
+    throw new ConflictException(
+      'Não há caixa aberto: abra o caixa para registrar movimentações.',
+    );
+
+  if (dto.type === 'OUT') {
+    const balance = await computeCashBalance(
+      tx,
+      register.id,
+      register.initialBalance,
+    );
+    if (toCents(balance) < toCents(dto.amount)) {
+      throw new ConflictException(
+        `Saldo insuficiente em caixa. Saldo atual: R$ ${balance.toFixed(2)}.`,
+      );
+    }
+  }
+  return tx.cashMovement.create({
+    data: {
+      cashRegisterId: register.id,
+      type: dto.type,
+      amount: roundMoney(dto.amount),
+      description: dto.description,
+    },
+    select: MOVEMENT_SELECT,
+  });
+}
+
 @Injectable()
 export class CashRegisterService {
   constructor(private readonly prisma: PrismaService) {}
@@ -169,39 +211,9 @@ export class CashRegisterService {
    * abre um sozinho (com o saldo do último fechamento).
    */
   async addMovement(storeId: string, dto: CashMovementDto) {
-    return this.prisma.$transaction(async (tx) => {
-      await lockCashExclusive(tx, storeId);
-      await openCashIfNeeded(tx, storeId);
-      const register = await tx.cashRegister.findFirst({
-        where: { storeId, status: 'OPEN' },
-      });
-      if (!register)
-        throw new ConflictException(
-          'Não há caixa aberto: abra o caixa para registrar movimentações.',
-        );
-
-      if (dto.type === 'OUT') {
-        const balance = await computeCashBalance(
-          tx,
-          register.id,
-          register.initialBalance,
-        );
-        if (toCents(balance) < toCents(dto.amount)) {
-          throw new ConflictException(
-            `Saldo insuficiente em caixa. Saldo atual: R$ ${balance.toFixed(2)}.`,
-          );
-        }
-      }
-      return tx.cashMovement.create({
-        data: {
-          cashRegisterId: register.id,
-          type: dto.type,
-          amount: roundMoney(dto.amount),
-          description: dto.description,
-        },
-        select: MOVEMENT_SELECT,
-      });
-    });
+    return this.prisma.$transaction((tx) =>
+      registerCashMovement(tx, storeId, dto),
+    );
   }
 
   /** Caixas fechados, do mais recente para o mais antigo. */

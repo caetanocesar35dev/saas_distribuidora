@@ -1,7 +1,7 @@
 /**
  * Envia de verdade os e-mails do sistema (redefinição de senha, convite, lembrete de assinatura,
- * boas-vindas, senha alterada e indicação confirmada), com dados de exemplo, para conferir a
- * configuração do SMTP e a aparência.
+ * boas-vindas, senha alterada, indicação confirmada, portal do representante, chave Pix alterada,
+ * administradores da plataforma e senha redefinida pelo suporte), com dados de exemplo, para conferir a configuração do SMTP e a aparência.
  *
  *   npm run mail:test -- destino@exemplo.com
  *
@@ -78,6 +78,72 @@ async function main() {
         'Bar do Zé Bebidas',
         2,
         20,
+      ),
+    ],
+    [
+      'Portal do representante',
+      await mail.sendRepresentativeInvite(
+        to,
+        'Rafael Exemplo',
+        'RAFAEL-REP',
+        sample,
+      ),
+    ],
+    [
+      'Portal do representante (quem já tem conta)',
+      await mail.sendRepresentativeInvite(
+        to,
+        'Rafael Exemplo',
+        'RAFAEL-REP',
+        `${env.APP_URL}/login`,
+        true,
+      ),
+    ],
+    [
+      'Chave Pix alterada',
+      await mail.sendPixKeyChanged(to, 'Rafael Exemplo', '4321'),
+    ],
+    [
+      'Código para mexer nos administradores',
+      await mail.sendAdminCode(
+        to,
+        'Maria Exemplo',
+        '048213',
+        'dar acesso de Administrador a João Exemplo (joao@exemplo.com)',
+      ),
+    ],
+    [
+      'Acesso à plataforma',
+      await mail.sendAdminInvite(to, 'João Exemplo', 'Administrador', sample),
+    ],
+    [
+      'Mudança nos administradores',
+      await mail.sendAdminChanged(
+        to,
+        'Maria Exemplo',
+        'João Exemplo (joao@exemplo.com) agora tem acesso à plataforma como Administrador.',
+        'Maria Exemplo',
+      ),
+    ],
+    [
+      'Código para redefinir uma senha',
+      await mail.sendPasswordResetCode(
+        to,
+        'Maria Exemplo',
+        '731905',
+        'redefinir a senha de Ana Exemplo (ana@exemplo.com)',
+      ),
+    ],
+    [
+      'Senha redefinida pelo suporte',
+      await mail.sendPasswordResetByPlatform(to, 'Ana Exemplo'),
+    ],
+    [
+      'PIN errado muitas vezes',
+      await mail.sendAdminPinLocked(
+        to,
+        'Maria Exemplo',
+        'João Exemplo (joao@exemplo.com)',
       ),
     ],
   ] as const;

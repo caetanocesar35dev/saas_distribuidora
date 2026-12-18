@@ -24,12 +24,33 @@ describe("dados de quem opera o sistema (variáveis LEGAL_*)", () => {
     vi.stubEnv("LEGAL_FORUM", "Recife/PE");
     expect(legalOperator().cnpj).toBe("12.ABC.345/01DE-35");
 
-    const terms = termsSections().flatMap((s) => s.paragraphs).join(" ");
+    const terms = termsSections()
+      .flatMap((s) => s.paragraphs)
+      .join(" ");
     expect(terms).toContain("Sistema Bebidas LTDA (CNPJ 12.ABC.345/01DE-35)");
     expect(terms).toContain("foro da comarca de Recife/PE");
     expect(terms).not.toContain("[");
-    const privacy = privacySections().flatMap((s) => s.paragraphs).join(" ");
+    const privacy = privacySections()
+      .flatMap((s) => s.paragraphs)
+      .join(" ");
     expect(privacy).toContain("dpo@exemplo.com");
     expect(privacy).not.toContain("[");
+  });
+});
+
+describe("prazos prometidos nos termos (decididos pelo usuário)", () => {
+  const terms = termsSections()
+    .flatMap((s) => s.paragraphs)
+    .join(" ");
+
+  it("desistência da compra em 7 dias, reajuste com 30 e encerramento com 90 dias de aviso", () => {
+    expect(terms).toContain("desistir da compra em até 7 dias");
+    expect(terms).toContain("pelo menos 30 dias de antecedência");
+    expect(terms).toContain("pelo menos 90 dias de antecedência");
+  });
+
+  it("explica a compra do sistema e a senha provisória do suporte", () => {
+    expect(termsSections().map((s) => s.title)).toContain("4. Compra do sistema (pagamento único)");
+    expect(terms).toContain("senha por uma provisória");
   });
 });

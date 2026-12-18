@@ -20,7 +20,8 @@ npm run dev          # desenvolvimento com watch
 npm run build        # compila para dist/
 npm run start:prod   # roda o build (node dist/src/main)
 npm run lint         # formata (Prettier) e confere
-npm run db:seed      # dados de demonstração (não duplica; recusa rodar em produção)
+npm run db:seed      # cria o primeiro administrador da plataforma (PLATFORM_ADMIN_NAME/EMAIL/PASSWORD do .env)
+npm run db:seed:demo # dados de demonstração (não duplica; nunca em produção)
 npm run docs:api     # regenera ../docs/API.md a partir dos controllers
 npm run mail:test -- destino@exemplo.com   # envia os 3 e-mails de exemplo (confere o SMTP)
 npm test             # todos os testes (services e e2e)

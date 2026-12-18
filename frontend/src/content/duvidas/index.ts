@@ -7,6 +7,7 @@ import { gestao } from "./gestao";
 import { perguntas } from "./perguntas";
 import { plataforma } from "./plataforma";
 import { produtos } from "./produtos";
+import { representante } from "./representante";
 import { CATEGORIES, type Article, type Audience, type CategoryId } from "./types";
 import { vasilhames } from "./vasilhames";
 import { vendas } from "./vendas";
@@ -29,6 +30,7 @@ export const ARTICLES: Article[] = [
   ...gestao,
   ...assinatura,
   ...perguntas,
+  ...representante,
   ...plataforma,
 ];
 

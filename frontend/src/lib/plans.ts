@@ -1,39 +1,54 @@
-import type { OrganizationSummary, Plan } from "@/lib/api/types";
+import type { Plan, PlanUsage } from "@/lib/api/types";
 import { formatInt } from "@/lib/format";
 
-/** Resumo dos limites do plano (ex.: "1 empresa · até 3 lojas"). */
-export function planLimits(plan: Pick<Plan, "maxCompanies" | "maxStoresPerCompany">): string {
-  const companies =
-    plan.maxCompanies === null
-      ? "empresas ilimitadas"
-      : `${formatInt(plan.maxCompanies)} ${plan.maxCompanies === 1 ? "empresa" : "empresas"}`;
+type Limits = Pick<Plan, "maxStores" | "maxEmployees">;
+
+/**
+ * Resumo dos limites do plano (ex.: "até 3 lojas · até 25 funcionários"). Decidido pelo usuário em
+ * 2026-11-27: o plano limita lojas e funcionários de uma só empresa; o responsável pela assinatura
+ * não conta como funcionário.
+ */
+export function planLimits(plan: Limits): string {
   const stores =
-    plan.maxStoresPerCompany === null
+    plan.maxStores === null
       ? "lojas ilimitadas"
-      : plan.maxStoresPerCompany === 1
-        ? "1 loja por empresa"
-        : `até ${formatInt(plan.maxStoresPerCompany)} lojas por empresa`;
-  return `${companies} · ${stores}`;
+      : plan.maxStores === 1
+        ? "1 loja"
+        : `até ${formatInt(plan.maxStores)} lojas`;
+  const employees =
+    plan.maxEmployees === null
+      ? "funcionários ilimitados"
+      : plan.maxEmployees === 1
+        ? "1 funcionário"
+        : `até ${formatInt(plan.maxEmployees)} funcionários`;
+  return `${stores} · ${employees}`;
+}
+
+/** Quanto do plano está em uso (ex.: "2 de 3 lojas · 5 de 25 funcionários"). */
+export function planUsageText(plan: Limits, usage: PlanUsage): string {
+  const part = (used: number, max: number | null, one: string, many: string) =>
+    max === null
+      ? `${formatInt(used)} ${used === 1 ? one : many}`
+      : `${formatInt(used)} de ${formatInt(max)} ${max === 1 ? one : many}`;
+  return `${part(usage.stores, plan.maxStores, "loja", "lojas")} · ${part(
+    usage.employees,
+    plan.maxEmployees,
+    "funcionário",
+    "funcionários",
+  )}`;
 }
 
 /**
  * O que a organização usa hoje cabe no plano? Mesma conta do backend (que confere de novo): o
- * downgrade é recusado se houver mais empresas, ou uma empresa com mais lojas, que o plano permite.
- * Devolve o motivo em texto quando não cabe.
+ * downgrade é recusado com mais lojas ou mais funcionários do que o plano permite. Devolve o motivo
+ * em texto quando não cabe.
  */
-export function planFit(
-  plan: Pick<Plan, "maxCompanies" | "maxStoresPerCompany">,
-  companies: OrganizationSummary["companies"],
-): string | null {
-  if (plan.maxCompanies !== null && companies.length > plan.maxCompanies) {
-    return `Permite ${formatInt(plan.maxCompanies)} empresa(s) e você tem ${formatInt(companies.length)}.`;
+export function planFit(plan: Limits, usage: PlanUsage): string | null {
+  if (plan.maxStores !== null && usage.stores > plan.maxStores) {
+    return `Permite ${formatInt(plan.maxStores)} loja(s) e você tem ${formatInt(usage.stores)}.`;
   }
-  if (plan.maxStoresPerCompany !== null) {
-    const max = plan.maxStoresPerCompany;
-    const over = companies.find((c) => c.storeCount > max);
-    if (over) {
-      return `Permite ${formatInt(max)} loja(s) por empresa e ${over.nomeFantasia || over.razaoSocial} tem ${formatInt(over.storeCount)}.`;
-    }
+  if (plan.maxEmployees !== null && usage.employees > plan.maxEmployees) {
+    return `Permite ${formatInt(plan.maxEmployees)} funcionário(s) e sua equipe tem ${formatInt(usage.employees)}.`;
   }
   return null;
 }

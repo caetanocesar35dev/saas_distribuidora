@@ -1,13 +1,15 @@
 "use client";
 
-import { PencilIcon, PlusIcon, RotateCcwIcon, Trash2Icon } from "lucide-react";
+import { MailIcon, PencilIcon, PlusIcon, RotateCcwIcon, Trash2Icon } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/app/confirm-dialog";
 import { EmptyState, Money, PageHeader, QueryBoundary } from "@/components/app/common";
 import { FormField } from "@/components/app/form";
+import { PixKeyInfo } from "@/components/app/pix-key-info";
 import { PlatformActionButton } from "@/components/app/platform-button";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -30,6 +32,8 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import {
   useDeleteRepresentative,
+  useInviteRepresentative,
+  useRemoveRepresentativePortal,
   useRepresentatives,
   useRestoreRepresentative,
   useSaveRepresentative,
@@ -37,9 +41,6 @@ import {
 import type { SalesRepresentative } from "@/lib/api/types";
 import { formatDateTime, formatPhone, isValidPhone, maskPhone, onlyDigits } from "@/lib/format";
 import { normalizeReferralCode } from "@/lib/referral";
-
-/** Comissão padrão sugerida: % do preço mensal do plano que o indicado assinar. */
-const DEFAULT_COMMISSION = 50;
 
 function RepresentativeDialog({
   rep,
@@ -54,17 +55,9 @@ function RepresentativeDialog({
   const [email, setEmail] = useState(rep?.email ?? "");
   const [pixKey, setPixKey] = useState(rep?.pixKey ?? "");
   const [code, setCode] = useState(rep?.code ?? "");
-  const [percent, setPercent] = useState(String(rep?.commissionPercent ?? DEFAULT_COMMISSION));
   const [notes, setNotes] = useState(rep?.notes ?? "");
 
-  const percentValue = Number(percent.replace(",", "."));
-  const valid =
-    name.trim() !== "" &&
-    isValidPhone(phone) &&
-    pixKey.trim() !== "" &&
-    percent.trim() !== "" &&
-    percentValue >= 0 &&
-    percentValue <= 100;
+  const valid = name.trim() !== "" && isValidPhone(phone) && pixKey.trim() !== "";
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
@@ -72,8 +65,10 @@ function RepresentativeDialog({
         <DialogHeader>
           <DialogTitle>{rep ? "Editar representante" : "Novo representante"}</DialogTitle>
           <DialogDescription>
-            Quem indica o sistema sem usá-lo. Ele não tem login: você paga a comissão por Pix
-            quando o indicado paga a primeira mensalidade.
+            Quem indica o sistema sem usá-lo. Você paga a comissão por Pix quando o indicado paga
+            pela primeira vez (a 1ª mensalidade ou a compra do sistema). O valor da comissão é do
+            plano, igual para todos, e fica em Comissões. Para ele acompanhar as indicações, libere
+            o portal na coluna Portal.
           </DialogDescription>
         </DialogHeader>
         <form
@@ -87,11 +82,11 @@ function RepresentativeDialog({
                 body: {
                   name: name.trim(),
                   phone: onlyDigits(phone),
-                  email: email.trim() || null,
+                  // com o portal, o e-mail é o login: não vai no PATCH (o backend recusaria a troca)
+                  ...(rep?.portal ? {} : { email: email.trim() || null }),
                   pixKey: pixKey.trim(),
                   // Sem código, o sistema cria um a partir do nome.
                   ...(code.trim() ? { code: normalizeReferralCode(code) } : {}),
-                  commissionPercent: percentValue,
                   notes: notes.trim() || null,
                 },
               },
@@ -126,11 +121,20 @@ function RepresentativeDialog({
                 onChange={(e) => setPhone(maskPhone(e.target.value))}
               />
             </FormField>
-            <FormField label="E-mail (opcional)" htmlFor="rep-email">
+            <FormField
+              label="E-mail (opcional)"
+              htmlFor="rep-email"
+              hint={
+                rep?.portal
+                  ? "É o login do portal. Para trocar, tire o acesso e convide o e-mail novo."
+                  : undefined
+              }
+            >
               <Input
                 id="rep-email"
                 type="email"
                 value={email}
+                disabled={Boolean(rep?.portal)}
                 onChange={(e) => setEmail(e.target.value)}
               />
             </FormField>
@@ -143,38 +147,20 @@ function RepresentativeDialog({
               onChange={(e) => setPixKey(e.target.value)}
             />
           </FormField>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <FormField
-              label="Código de indicação"
-              htmlFor="rep-code"
-              hint={rep ? "Mudar não afeta quem já se cadastrou." : "Vazio = o sistema cria um."}
-            >
-              <Input
-                id="rep-code"
-                maxLength={20}
-                autoCapitalize="characters"
-                placeholder="Ex.: JOAO-REP"
-                value={code}
-                onChange={(e) => setCode(normalizeReferralCode(e.target.value))}
-              />
-            </FormField>
-            <FormField
-              label="Comissão (% do plano)"
-              htmlFor="rep-percent"
-              hint="Da 1ª mensalidade do plano que o indicado assinar."
-            >
-              <Input
-                id="rep-percent"
-                type="number"
-                inputMode="decimal"
-                min={0}
-                max={100}
-                step="0.5"
-                value={percent}
-                onChange={(e) => setPercent(e.target.value)}
-              />
-            </FormField>
-          </div>
+          <FormField
+            label="Código de indicação"
+            htmlFor="rep-code"
+            hint={rep ? "Mudar não afeta quem já se cadastrou." : "Vazio = o sistema cria um."}
+          >
+            <Input
+              id="rep-code"
+              maxLength={20}
+              autoCapitalize="characters"
+              placeholder="Ex.: JOAO-REP"
+              value={code}
+              onChange={(e) => setCode(normalizeReferralCode(e.target.value))}
+            />
+          </FormField>
           <FormField label="Observações (opcional)" htmlFor="rep-notes">
             <Textarea
               id="rep-notes"
@@ -195,6 +181,126 @@ function RepresentativeDialog({
         </form>
       </DialogContent>
     </Dialog>
+  );
+}
+
+/** Libera o portal do representante: o e-mail vira o login dele. */
+function InviteDialog({ rep, onClose }: { rep: SalesRepresentative; onClose: () => void }) {
+  const invite = useInviteRepresentative();
+  const [email, setEmail] = useState(rep.email ?? "");
+  const valid = /^\S+@\S+\.\S+$/.test(email.trim());
+
+  return (
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Liberar o portal para {rep.name}</DialogTitle>
+          <DialogDescription>
+            No portal ele vê as distribuidoras que usaram o código {rep.code}, as comissões a
+            receber e as já pagas, e troca a chave Pix. Não vê nada além do nome e da situação de
+            cada distribuidora.
+          </DialogDescription>
+        </DialogHeader>
+        <form
+          className="space-y-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!valid) return;
+            invite.mutate(
+              { id: rep.id, email: email.trim() },
+              {
+                onSuccess: (result) => {
+                  toast.success(inviteToast(result.portal?.email ?? email, result.passwordSetupSent));
+                  onClose();
+                },
+              },
+            );
+          }}
+        >
+          <FormField
+            label="E-mail do representante"
+            htmlFor="invite-email"
+            hint="Vira o login dele. Ele recebe um e-mail para criar a senha (o link vale 7 dias)."
+          >
+            <Input
+              id="invite-email"
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              autoFocus
+            />
+          </FormField>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={onClose}>
+              Cancelar
+            </Button>
+            <Button type="submit" disabled={!valid || invite.isPending}>
+              {invite.isPending ? "Enviando..." : "Enviar convite"}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function inviteToast(email: string, passwordSetupSent: boolean) {
+  return passwordSetupSent
+    ? `Convite enviado para ${email}: ele cria a senha pelo link do e-mail.`
+    : `${email} já usa o sistema: avisamos por e-mail para entrar com a senha de sempre.`;
+}
+
+/** Situação do portal na linha do representante, com as ações. */
+function PortalCell({
+  rep,
+  onInvite,
+  onRemove,
+}: {
+  rep: SalesRepresentative;
+  onInvite: () => void;
+  onRemove: () => void;
+}) {
+  const resend = useInviteRepresentative();
+  if (!rep.portal) {
+    return (
+      <div className="space-y-1">
+        <p className="text-xs text-muted-foreground">Sem acesso</p>
+        <PlatformActionButton variant="outline" size="sm" onClick={onInvite}>
+          <MailIcon /> Convidar
+        </PlatformActionButton>
+      </div>
+    );
+  }
+  const { email, status } = rep.portal;
+  return (
+    <div className="space-y-1">
+      <Badge variant={status === "ACTIVE" ? "default" : "secondary"}>
+        {status === "ACTIVE" ? "Ativo" : "Convite enviado"}
+      </Badge>
+      <p className="max-w-44 truncate text-xs text-muted-foreground" title={email}>
+        {email}
+      </p>
+      <div className="flex flex-wrap gap-1">
+        {status === "INVITED" && (
+          <PlatformActionButton
+            variant="ghost"
+            size="sm"
+            disabled={resend.isPending}
+            onClick={() =>
+              resend.mutate(
+                { id: rep.id, email },
+                { onSuccess: (r) => toast.success(inviteToast(email, r.passwordSetupSent)) },
+              )
+            }
+          >
+            Reenviar
+          </PlatformActionButton>
+        )}
+        <PlatformActionButton variant="ghost" size="sm" onClick={onRemove}>
+          Tirar acesso
+        </PlatformActionButton>
+      </div>
+    </div>
   );
 }
 
@@ -273,8 +379,11 @@ function DeletedRepresentatives() {
 export function RepresentativesView() {
   const reps = useRepresentatives();
   const remove = useDeleteRepresentative();
+  const removePortal = useRemoveRepresentativePortal();
   const [dialog, setDialog] = useState<{ rep: SalesRepresentative | null } | null>(null);
   const [deleting, setDeleting] = useState<SalesRepresentative | null>(null);
+  const [inviting, setInviting] = useState<SalesRepresentative | null>(null);
+  const [closingPortal, setClosingPortal] = useState<SalesRepresentative | null>(null);
 
   return (
     <div>
@@ -303,7 +412,7 @@ export function RepresentativesView() {
                     <TableHead>Representante</TableHead>
                     <TableHead>Chave Pix</TableHead>
                     <TableHead>Código</TableHead>
-                    <TableHead className="text-right">Comissão</TableHead>
+                    <TableHead>Portal</TableHead>
                     <TableHead className="text-right">Indicações</TableHead>
                     <TableHead className="text-right">A pagar</TableHead>
                     <TableHead className="text-right">Já pago</TableHead>
@@ -320,12 +429,16 @@ export function RepresentativesView() {
                           {rep.email ? ` · ${rep.email}` : ""}
                         </p>
                       </TableCell>
-                      <TableCell className="max-w-48 truncate" title={rep.pixKey}>
-                        {rep.pixKey}
+                      <TableCell className="max-w-56">
+                        <PixKeyInfo pixKey={rep.pixKey} changedAt={rep.pixKeyChangedAt} />
                       </TableCell>
                       <TableCell className="font-mono">{rep.code}</TableCell>
-                      <TableCell className="text-right tabular-nums">
-                        {rep.commissionPercent}%
+                      <TableCell>
+                        <PortalCell
+                          rep={rep}
+                          onInvite={() => setInviting(rep)}
+                          onRemove={() => setClosingPortal(rep)}
+                        />
                       </TableCell>
                       <TableCell className="text-right tabular-nums">
                         <Link
@@ -370,7 +483,11 @@ export function RepresentativesView() {
       </QueryBoundary>
       <p className="mt-2 text-xs text-muted-foreground">
         Indicações: confirmadas (o indicado já pagou) de cadastradas. A comissão de cada indicação
-        se marca como paga em Indicações.
+        se marca como paga em Indicações. Quanto cada plano paga de comissão fica em{" "}
+        <Link href="/plataforma/comissoes" className="text-primary hover:underline">
+          Comissões
+        </Link>
+        .
       </p>
       <DeletedRepresentatives />
 
@@ -381,6 +498,27 @@ export function RepresentativesView() {
           onClose={() => setDialog(null)}
         />
       )}
+      {inviting && (
+        <InviteDialog key={inviting.id} rep={inviting} onClose={() => setInviting(null)} />
+      )}
+      <ConfirmDialog
+        open={closingPortal !== null}
+        onOpenChange={(open) => !open && setClosingPortal(null)}
+        title={`Tirar o acesso de ${closingPortal?.name ?? ""} ao portal?`}
+        description="O portal fecha na hora, mesmo que ele esteja com ele aberto. A conta de login continua existindo, e você pode convidar de novo quando quiser. O código e as indicações não mudam."
+        confirmLabel="Tirar acesso"
+        destructive
+        pending={removePortal.isPending}
+        onConfirm={() =>
+          closingPortal &&
+          removePortal.mutate(closingPortal.id, {
+            onSuccess: () => {
+              toast.success("Acesso ao portal encerrado.");
+              setClosingPortal(null);
+            },
+          })
+        }
+      />
       <ConfirmDialog
         open={deleting !== null}
         onOpenChange={(open) => !open && setDeleting(null)}

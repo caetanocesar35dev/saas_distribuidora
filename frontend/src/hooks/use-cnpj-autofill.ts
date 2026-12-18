@@ -6,7 +6,7 @@ import { isValidCnpj } from "@/lib/format";
 
 type Status = "idle" | "loading" | CnpjLookupResult["status"];
 
-/** Razão social e nome fantasia: cadastro e "Nova empresa". */
+/** Razão social e nome fantasia: cadastro. */
 export const companyFieldsFromCnpj = (data: CnpjData) => ({
   razaoSocial: data.razaoSocial,
   nomeFantasia: data.nomeFantasia,

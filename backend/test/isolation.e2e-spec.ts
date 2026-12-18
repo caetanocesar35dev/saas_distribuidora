@@ -388,9 +388,9 @@ describe('Isolamento entre empresas em todos os módulos (e2e)', () => {
       .expect(404);
     // e o responsável pela cobrança da A não gere a organização da B
     await t.http
-      .post(`/api/organizations/${x.b.organization.id}/companies`)
+      .patch(`/api/organizations/${x.b.organization.id}/plan`)
       .set(x.attacker)
-      .send({ cnpj: '11222333000181', razaoSocial: 'X', storeName: 'Y' })
+      .send({ planId: x.b.plan.id })
       .expect(404);
   });
 });

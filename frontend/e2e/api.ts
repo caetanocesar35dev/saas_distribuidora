@@ -7,7 +7,7 @@ import { accessTokenOf } from "./session";
  */
 const API = process.env.E2E_API_URL ?? "http://localhost:3001/api";
 
-export const PASSWORD = "123456";
+export const PASSWORD = "Senha123!";
 
 export async function backend<T>(
   method: string,
@@ -97,6 +97,7 @@ export async function signupByApi(name: string, referralCode?: string) {
       nomeFantasia: name,
       storeName: "Matriz",
       acceptTerms: true,
+      discoverySource: "GOOGLE",
       phone: "81999990000",
       referralCode,
     },

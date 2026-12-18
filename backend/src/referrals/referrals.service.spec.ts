@@ -14,7 +14,7 @@ import { TokenService } from '../auth/token.service';
 import { PlatformService } from '../platform/platform.service';
 import {
   buildReferralCode,
-  commissionInCents,
+  commissionFor,
   isValidReferralCode,
   normalizeReferralCode,
   REFERRAL_MAX_MONTHS,
@@ -40,18 +40,22 @@ describe('regras de indicação', () => {
     expect(buildReferralCode('!!')).toMatch(/^INDICA-/);
   });
 
-  it('acumula meses até o limite e calcula a comissão pelo plano', () => {
+  it('acumula meses até o limite e usa a comissão fixa do plano', () => {
     expect(
       remainingMonths([
         { months: 2, monthsUsed: 1 },
         { months: 2, monthsUsed: 0 },
       ]),
     ).toBe(3);
-    expect(referrerMonthsToGrant(0)).toBe(2);
+    expect(referrerMonthsToGrant(0)).toBe(1);
     expect(referrerMonthsToGrant(REFERRAL_MAX_MONTHS - 1)).toBe(1);
     expect(referrerMonthsToGrant(REFERRAL_MAX_MONTHS)).toBe(0);
-    expect(commissionInCents(34900, 50)).toBe(17450);
-    expect(commissionInCents(9900, 33.33)).toBe(3300);
+    const plan = {
+      subscriptionCommissionInCents: 8950,
+      purchaseCommissionInCents: 30000,
+    };
+    expect(commissionFor(plan, 'SUBSCRIPTION')).toBe(8950);
+    expect(commissionFor(plan, 'PURCHASE')).toBe(30000);
   });
 });
 
@@ -95,6 +99,7 @@ describe('ReferralsService', () => {
       nomeFantasia: `Bebidas ${n}`,
       storeName: 'Matriz',
       acceptTerms: true,
+      discoverySource: 'GOOGLE' as const,
       phone: '81999990000',
       ...over,
     };
@@ -121,13 +126,12 @@ describe('ReferralsService', () => {
   const codeOf = (organizationId: string) =>
     as(() => referrals.forOrganization(organizationId)).then((r) => r.code);
 
-  const newRep = (over: { code?: string; commissionPercent?: number } = {}) =>
+  const newRep = (over: { code?: string; notes?: string } = {}) =>
     as(() =>
       referrals.createRepresentative({
         name: 'João Representante',
         phone: '81988887777',
         pixKey: 'joao@pix.com',
-        commissionPercent: 50,
         ...over,
       }),
     );
@@ -142,7 +146,13 @@ describe('ReferralsService', () => {
         remainingMonths: 0,
         referrals: [],
         referredBy: null,
-        rules: { discountPercent: 20, discountMonths: 2, maxMonths: 12 },
+        rules: {
+          referredPercent: 30,
+          referredMonths: 1,
+          referrerPercent: 30,
+          referrerMonths: 1,
+          maxMonths: 12,
+        },
       });
     });
 
@@ -170,13 +180,13 @@ describe('ReferralsService', () => {
       });
 
       const view = await as(() => referrals.forOrganization(referred.id));
-      expect(view.remainingMonths).toBe(2);
+      expect(view.remainingMonths).toBe(1);
       expect(view.referredBy).toMatchObject({ code, status: 'PENDING' });
       expect(view.discounts).toEqual([
         expect.objectContaining({
           reason: 'REFERRED',
-          percent: 20,
-          months: 2,
+          percent: 30,
+          months: 1,
           from: referrer.name,
         }),
       ]);
@@ -202,7 +212,7 @@ describe('ReferralsService', () => {
       });
       expect(referral.representativeId).toBe(rep.id);
       const view = await as(() => referrals.forOrganization(referred.id));
-      expect(view.remainingMonths).toBe(2);
+      expect(view.remainingMonths).toBe(1);
       expect(view.discounts[0].from).toBe('João Representante');
     });
 
@@ -237,7 +247,7 @@ describe('ReferralsService', () => {
       expect(referral.commissionInCents).toBeNull();
 
       const view = await as(() => referrals.forOrganization(referrer.id));
-      expect(view.remainingMonths).toBe(2);
+      expect(view.remainingMonths).toBe(1);
       expect(view.discounts).toEqual([
         expect.objectContaining({ reason: 'REFERRER', from: referred.name }),
       ]);
@@ -250,7 +260,7 @@ describe('ReferralsService', () => {
         .sentTo(owner.email)
         .filter((m) => m.subject.startsWith('Você ganhou'));
       expect(rewards).toHaveLength(1);
-      expect(rewards[0].subject).toContain('2 meses com 20% de desconto');
+      expect(rewards[0].subject).toContain('1 mês com 30% de desconto');
       expect(rewards[0].text).toContain(referred.name);
     });
 
@@ -273,7 +283,8 @@ describe('ReferralsService', () => {
     it('os descontos de quem indica se acumulam até o limite', async () => {
       const referrer = await signup();
       const code = await codeOf(referrer.id);
-      for (let i = 0; i < 7; i++) {
+      // 1 mês por indicação paga: a 13ª já não cabe no limite de 12.
+      for (let i = 0; i < REFERRAL_MAX_MONTHS + 1; i++) {
         const referred = await signup({ referralCode: code });
         await pay(referred.id);
       }
@@ -281,7 +292,7 @@ describe('ReferralsService', () => {
       expect(view.remainingMonths).toBe(REFERRAL_MAX_MONTHS);
       expect(
         view.referrals.filter((r) => r.status === 'CONFIRMED'),
-      ).toHaveLength(7);
+      ).toHaveLength(REFERRAL_MAX_MONTHS + 1);
 
       const last = await ctx.prisma.referral.findFirstOrThrow({
         where: { referrerOrganizationId: referrer.id },
@@ -290,11 +301,13 @@ describe('ReferralsService', () => {
       expect(last.note).toMatch(/limite/);
     });
 
-    it('representante: comissão proporcional ao plano do indicado na confirmação', async () => {
-      await newRep({ code: 'ANA-REP', commissionPercent: 50 });
+    it('representante: a comissão de assinatura fixa do plano do indicado na confirmação', async () => {
+      await newRep({ code: 'ANA-REP' });
       const pro = await ctx.factory.plan({
         name: 'Profissional',
         priceInCents: 34900,
+        subscriptionCommissionInCents: 15000,
+        purchaseCommissionInCents: 50000,
       });
       const referred = await signup({ referralCode: 'ANA-REP' });
       await pay(referred.id, pro.id);
@@ -306,9 +319,43 @@ describe('ReferralsService', () => {
         status: 'CONFIRMED',
         confirmedPlanId: pro.id,
         confirmedPlanPriceInCents: 34900,
-        commissionInCents: 17450,
+        confirmedPurchaseId: null,
+        commissionInCents: 15000,
         commissionPaidAt: null,
       });
+
+      // mudar o valor do plano depois não mexe na comissão já confirmada
+      await as(() =>
+        platform.updatePlan(pro.id, { subscriptionCommissionInCents: 1 }),
+      );
+      const again = await ctx.prisma.referral.findUniqueOrThrow({
+        where: { id: referral.id },
+      });
+      expect(again.commissionInCents).toBe(15000);
+    });
+
+    it('plano com comissão R$ 0: confirma, mas não entra em "a pagar" nem aceita "Pix enviado"', async () => {
+      await newRep({ code: 'ZERO-REP' });
+      const plan = await ctx.factory.plan({ priceInCents: 9900 });
+      const referred = await signup({ referralCode: 'ZERO-REP' });
+      await pay(referred.id, plan.id);
+
+      const referral = await ctx.prisma.referral.findFirstOrThrow({
+        where: { referredOrganizationId: referred.id },
+      });
+      expect(referral).toMatchObject({
+        status: 'CONFIRMED',
+        commissionInCents: 0,
+      });
+      const toPay = await referrals.listReferrals({
+        page: 1,
+        limit: 20,
+        commission: 'TO_PAY',
+      });
+      expect(toPay.data).toHaveLength(0);
+      await expect(
+        as(() => referrals.markCommissionPaid(referral.id)),
+      ).rejects.toThrow(/R\$ 0/);
     });
   });
 
@@ -331,10 +378,10 @@ describe('ReferralsService', () => {
         as(() =>
           referrals.updateRepresentative(generated.id, {
             code: generated.code,
-            commissionPercent: 30,
+            notes: 'Atende o interior',
           }),
         ),
-      ).resolves.toMatchObject({ commissionPercent: 30 });
+      ).resolves.toMatchObject({ notes: 'Atende o interior' });
     });
 
     it('exclui, lista os excluídos e reativa o representante', async () => {
@@ -353,14 +400,17 @@ describe('ReferralsService', () => {
 
     it('marca a comissão como paga só depois da confirmação, e uma vez só', async () => {
       const rep = await newRep({ code: 'CAIO-REP' });
-      const plan = await ctx.factory.plan({ priceInCents: 9900 });
+      const plan = await ctx.factory.plan({
+        priceInCents: 9900,
+        subscriptionCommissionInCents: 4950,
+      });
       const referred = await signup({ referralCode: 'CAIO-REP' });
       const { id } = await ctx.prisma.referral.findFirstOrThrow({
         where: { referredOrganizationId: referred.id },
       });
 
       await expect(as(() => referrals.markCommissionPaid(id))).rejects.toThrow(
-        /1ª mensalidade/,
+        /1ª vez/,
       );
       await pay(referred.id, plan.id);
 
@@ -427,8 +477,11 @@ describe('ReferralsService', () => {
     });
 
     it('lista com filtros e monta o painel', async () => {
-      const rep = await newRep({ code: 'LUIZ-REP', commissionPercent: 10 });
-      const plan = await ctx.factory.plan({ priceInCents: 17900 });
+      const rep = await newRep({ code: 'LUIZ-REP' });
+      const plan = await ctx.factory.plan({
+        priceInCents: 17900,
+        subscriptionCommissionInCents: 1790,
+      });
       const referrer = await signup();
       const viaCustomer = await signup({
         referralCode: await codeOf(referrer.id),
@@ -482,7 +535,7 @@ describe('ReferralsService', () => {
           confirmed: 0,
         }),
       ]);
-      // Os dois indicados têm 2 meses cada; quem indicou ainda não ganhou (indicado não pagou).
+      // Os dois indicados têm 1 mês cada; quem indicou ainda não ganhou (indicado não pagou).
       expect(summary.discounts.map((d) => d.organizationId).sort()).toEqual(
         [viaCustomer.id, viaRep.id].sort(),
       );
@@ -497,8 +550,129 @@ describe('ReferralsService', () => {
         status: 'PENDING',
         representative: { id: rep.id },
       });
-      expect(detail.discountRemainingMonths).toBe(2);
+      expect(detail.discountRemainingMonths).toBe(1);
       expect(detail.referralsMade).toBe(0);
+    });
+  });
+
+  describe('acesso ao portal do representante', () => {
+    const invite = (id: string, email: string) =>
+      as(() => referrals.invitePortal(id, email));
+
+    it('e-mail novo: cria a conta sem senha e manda o link para criar a senha', async () => {
+      const rep = await newRep({ code: 'JOAO-REP' });
+      expect(rep.portal).toBeNull();
+
+      const result = await invite(rep.id, 'joao@rep.com');
+      expect(result).toMatchObject({
+        email: 'joao@rep.com',
+        portal: { email: 'joao@rep.com', status: 'INVITED' },
+        passwordSetupSent: true,
+      });
+      expect(result).not.toHaveProperty('user');
+      const user = await ctx.prisma.user.findUniqueOrThrow({
+        where: { email: 'joao@rep.com' },
+      });
+      expect(user).toMatchObject({ name: 'João Representante' });
+
+      const [mail] = ctx.mail.sentTo('joao@rep.com');
+      expect(mail.subject).toContain('portal do representante');
+      expect(mail.text).toContain('JOAO-REP');
+      expect(ctx.mail.lastLinkTo('joao@rep.com')).toContain(
+        '/redefinir-senha?token=',
+      );
+
+      // convidar de novo o mesmo e-mail reenvia o link (ainda não entrou)
+      await invite(rep.id, 'joao@rep.com');
+      expect(ctx.mail.sentTo('joao@rep.com')).toHaveLength(2);
+    });
+
+    it('quem já usa o sistema usa a mesma conta e recebe o login', async () => {
+      const rep = await newRep();
+      const org = await signup(); // o cadastro já abre uma sessão (refresh token)
+      const owner = await ctx.prisma.user.findUniqueOrThrow({
+        where: { id: org.ownerUserId },
+      });
+      const result = await invite(rep.id, owner.email);
+      expect(result).toMatchObject({
+        portal: { email: owner.email, status: 'ACTIVE' },
+        passwordSetupSent: false,
+      });
+      expect(ctx.mail.lastLinkTo(owner.email)).toMatch(/\/login$/);
+      const linked = await ctx.prisma.salesRepresentative.findUniqueOrThrow({
+        where: { id: rep.id },
+      });
+      expect(linked.userId).toBe(owner.id);
+    });
+
+    it('recusa e-mail de outro representante, de conta removida ou desativada, e trocar sem tirar o acesso', async () => {
+      const a = await newRep({ code: 'REPA-REP' });
+      const b = await newRep({ code: 'REPB-REP' });
+      await invite(a.id, 'a@rep.com');
+      await expect(invite(b.id, 'a@rep.com')).rejects.toThrow(
+        'já é o acesso ao portal de outro representante',
+      );
+      await expect(invite(a.id, 'outro@rep.com')).rejects.toThrow(
+        'Tire o acesso antes',
+      );
+
+      const inactive = await ctx.factory.user({ isActive: false });
+      await expect(invite(b.id, inactive.email)).rejects.toThrow('desativada');
+      const removed = await ctx.factory.user();
+      await ctx.audit.runAsSystem('seed', () =>
+        ctx.prisma.user.update({
+          where: { id: removed.id },
+          data: { deletedAt: new Date() },
+        }),
+      );
+      await expect(invite(b.id, removed.email)).rejects.toBeInstanceOf(
+        ConflictException,
+      );
+
+      // com o portal, o e-mail é o login: o PATCH não troca
+      await expect(
+        as(() => referrals.updateRepresentative(a.id, { email: 'x@rep.com' })),
+      ).rejects.toThrow('tire o acesso ao portal');
+      await as(() =>
+        referrals.updateRepresentative(a.id, {
+          email: 'a@rep.com',
+          notes: 'ok',
+        }),
+      );
+    });
+
+    it('tirar o acesso desliga a conta do representante; a plataforma editar a chave apaga o aviso', async () => {
+      const rep = await newRep();
+      await invite(rep.id, 'r@rep.com');
+      await ctx.audit.runAsSystem('seed', () =>
+        ctx.prisma.salesRepresentative.update({
+          where: { id: rep.id },
+          data: { pixKeyChangedAt: new Date() },
+        }),
+      );
+
+      // editar outra coisa (com a mesma chave) mantém o aviso
+      const same = await as(() =>
+        referrals.updateRepresentative(rep.id, {
+          pixKey: 'joao@pix.com',
+          notes: 'conferido',
+        }),
+      );
+      expect(same.pixKeyChangedAt).not.toBeNull();
+      const edited = await as(() =>
+        referrals.updateRepresentative(rep.id, { pixKey: 'nova@pix.com' }),
+      );
+      expect(edited.pixKeyChangedAt).toBeNull();
+
+      const removed = await as(() => referrals.removePortal(rep.id));
+      expect(removed.portal).toBeNull();
+      // a conta continua existindo (pode ser usada em outro lugar)
+      expect(
+        await ctx.prisma.user.findUnique({ where: { email: 'r@rep.com' } }),
+      ).not.toBeNull();
+      await expect(
+        as(() => referrals.removePortal(rep.id)),
+      ).rejects.toBeInstanceOf(ConflictException);
     });
   });
 });

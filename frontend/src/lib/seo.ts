@@ -26,11 +26,13 @@ export const PRIVATE_PATHS = [
   "/loja/",
   "/empresa/",
   "/plataforma",
+  "/representante",
   "/selecionar",
   "/conta",
   "/indique",
   "/notificacoes",
   "/redefinir-senha",
+  "/trocar-senha",
   "/esqueci-a-senha",
 ];
 

@@ -7,7 +7,6 @@ import { Role } from '@prisma/client';
 import { AuthService } from '../auth/auth.service';
 import { TokenService } from '../auth/token.service';
 import type { CompanyTenant } from '../common/decorators/access.decorators';
-import { buildCnpj } from '../common/utils/document';
 import {
   createServiceTest,
   ServiceTestContext,
@@ -84,64 +83,6 @@ describe('Serviços de conta (organização, empresa, lojas e membros)', () => {
       );
     });
 
-    it('cria nova empresa com primeira loja e dá OWNER ao criador', async () => {
-      const cnpj = buildCnpj('777000000001');
-      const { company, store } = await as(w.owner.id, () =>
-        organizations.createCompany(w.organization.id, w.owner.id, {
-          cnpj,
-          razaoSocial: 'Filial LTDA',
-          storeName: 'Filial 1',
-        }),
-      );
-      const access = await ctx.prisma.membershipStore.findFirstOrThrow({
-        where: {
-          storeId: store.id,
-          membership: { userId: w.owner.id, companyId: company.id },
-        },
-      });
-      expect(access.role).toBe('OWNER');
-      expect(company.organizationId).toBe(w.organization.id);
-    });
-
-    it('respeita maxCompanies do plano, CNPJ inválido e CNPJ repetido', async () => {
-      await ctx.audit.runAsSystem('seed', () =>
-        ctx.prisma.plan.update({
-          where: { id: w.plan.id },
-          data: { maxCompanies: 2 },
-        }),
-      );
-      const create = (cnpj: string) =>
-        as(w.owner.id, () =>
-          organizations.createCompany(w.organization.id, w.owner.id, {
-            cnpj,
-            razaoSocial: 'X',
-            storeName: 'Y',
-          }),
-        );
-
-      await expect(create('11222333000199')).rejects.toBeInstanceOf(
-        BadRequestException,
-      );
-      await create(buildCnpj('777000000002'));
-      await expect(create(buildCnpj('777000000003'))).rejects.toBeInstanceOf(
-        ConflictException,
-      ); // já são 2
-      expect(await ctx.prisma.company.count()).toBe(2);
-    });
-
-    it('rejeita CNPJ já cadastrado', async () => {
-      const company = await ctx.prisma.company.findFirstOrThrow();
-      await expect(
-        as(w.owner.id, () =>
-          organizations.createCompany(w.organization.id, w.owner.id, {
-            cnpj: company.cnpj,
-            razaoSocial: 'X',
-            storeName: 'Y',
-          }),
-        ),
-      ).rejects.toThrow();
-    });
-
     describe('troca de plano pelo responsável', () => {
       const change = (planId: string) =>
         as(w.owner.id, () =>
@@ -172,9 +113,13 @@ describe('Serviços de conta (organização, empresa, lojas e membros)', () => {
         });
       });
 
-      it('a listagem traz quantas lojas cada empresa tem', async () => {
+      it('a listagem traz as lojas de cada empresa e o uso do plano (sem contar o titular)', async () => {
+        await ctx.factory.member(w.company.id, [
+          { storeId: w.storeA.id, role: 'EMPLOYEE' },
+        ]);
         const [org] = await organizations.mine(w.owner.id);
         expect(org.companies[0].storeCount).toBe(2);
+        expect(org.usage).toEqual({ stores: 2, employees: 1 });
       });
 
       it('upgrade vale na hora e não mexe na situação da assinatura', async () => {
@@ -202,10 +147,10 @@ describe('Serviços de conta (organização, empresa, lojas e membros)', () => {
         });
       });
 
-      it('downgrade é recusado se a empresa tem mais lojas que o plano novo', async () => {
-        const essencial = await ctx.factory.plan({ maxStoresPerCompany: 1 });
+      it('downgrade é recusado se a organização tem mais lojas que o plano novo', async () => {
+        const essencial = await ctx.factory.plan({ maxStores: 1 });
         await expect(change(essencial.id)).rejects.toThrow(
-          /1 loja\(s\) por empresa .* tem 2/,
+          /permite 1 loja\(s\) e você tem 2/,
         );
         expect(await planOf()).toBe(w.plan.id);
 
@@ -214,13 +159,27 @@ describe('Serviços de conta (organização, empresa, lojas e membros)', () => {
         expect(await planOf()).toBe(essencial.id);
       });
 
-      it('downgrade é recusado se a organização tem mais empresas que o plano novo', async () => {
-        await ctx.factory.company(w.organization.id);
-        const single = await ctx.factory.plan({ maxCompanies: 1 });
-        await expect(change(single.id)).rejects.toThrow(
-          /1 empresa\(s\) e você tem 2/,
+      it('downgrade é recusado se a equipe tem mais funcionários que o plano novo (o titular não conta)', async () => {
+        const a = await ctx.factory.member(w.company.id, [
+          { storeId: w.storeA.id, role: 'EMPLOYEE' },
+        ]);
+        await ctx.factory.member(w.company.id, [
+          { storeId: w.storeB.id, role: 'MANAGER' },
+        ]);
+        const small = await ctx.factory.plan({ maxEmployees: 1 });
+        await expect(change(small.id)).rejects.toThrow(
+          /1 funcionário\(s\) e sua equipe tem 2/,
         );
         expect(await planOf()).toBe(w.plan.id);
+
+        await ctx.audit.runAsSystem('seed', () =>
+          ctx.prisma.membership.update({
+            where: { id: a.membership.id },
+            data: { deletedAt: new Date() },
+          }),
+        );
+        await change(small.id); // removido não conta
+        expect(await planOf()).toBe(small.id);
       });
 
       it('recusa o plano gratuito (só do teste), o mesmo plano e plano inexistente', async () => {
@@ -320,11 +279,11 @@ describe('Serviços de conta (organização, empresa, lojas e membros)', () => {
       expect(updated.cnpj).toBe('11222333000181');
     });
 
-    it('respeita maxStoresPerCompany do plano', async () => {
+    it('respeita maxStores do plano', async () => {
       await ctx.audit.runAsSystem('seed', () =>
         ctx.prisma.plan.update({
           where: { id: w.plan.id },
-          data: { maxStoresPerCompany: 3 },
+          data: { maxStores: 3 },
         }),
       );
       await as(w.owner.id, () =>
@@ -429,7 +388,7 @@ describe('Serviços de conta (organização, empresa, lojas e membros)', () => {
       await ctx.audit.runAsSystem('seed', () =>
         ctx.prisma.plan.update({
           where: { id: w.plan.id },
-          data: { maxStoresPerCompany: 2 },
+          data: { maxStores: 2 },
         }),
       );
       await as(w.owner.id, () => stores.remove(w.company.id, w.storeB.id));
@@ -467,6 +426,54 @@ describe('Serviços de conta (organização, empresa, lojas e membros)', () => {
     });
     const ownerTenant = (membershipId = 'dono') =>
       tenantOf(membershipId, 'OWNER');
+
+    describe('limite de funcionários do plano', () => {
+      const setMax = (maxEmployees: number) =>
+        ctx.audit.runAsSystem('seed', () =>
+          ctx.prisma.plan.update({
+            where: { id: w.plan.id },
+            data: { maxEmployees },
+          }),
+        );
+      const invite = (email: string, storeId = w.storeA.id) =>
+        as(w.owner.id, () =>
+          members.invite(ownerTenant(), inviter(), {
+            email,
+            name: 'Pessoa Teste',
+            stores: [{ storeId, role: 'EMPLOYEE' }],
+          }),
+        );
+
+      it('o convidado que ainda não entrou já conta; passou do limite, 409', async () => {
+        await setMax(2);
+        await invite('um@teste.com');
+        await invite('dois@teste.com');
+        await expect(invite('tres@teste.com')).rejects.toThrow(
+          /permite 2 funcionário\(s\)/,
+        );
+      });
+
+      it('quem já está na equipe ganha outra loja mesmo com a equipe completa', async () => {
+        await setMax(1);
+        await invite('um@teste.com');
+        const again = await invite('um@teste.com', w.storeB.id);
+        expect(again.invitedNewUser).toBe(false);
+      });
+
+      it('reativar alguém removido também respeita o limite', async () => {
+        await setMax(1);
+        const first = await invite('um@teste.com');
+        await as(w.owner.id, () =>
+          members.remove(ownerTenant(), first.membershipId),
+        );
+        await invite('dois@teste.com');
+        await expect(
+          as(w.owner.id, () =>
+            members.restore(w.company.id, first.membershipId),
+          ),
+        ).rejects.toThrow(/equipe já está completa/);
+      });
+    });
 
     it('convida usuário novo: cria conta sem senha utilizável e envia link de 7 dias', async () => {
       const result = await as(w.owner.id, () =>

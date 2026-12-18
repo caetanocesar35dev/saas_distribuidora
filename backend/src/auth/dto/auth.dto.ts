@@ -1,4 +1,5 @@
 import { Transform, Type } from 'class-transformer';
+import { DISCOVERY_SOURCES, type DiscoverySource } from '../discovery';
 import {
   MOBILE_MESSAGE,
   MOBILE_REGEX,
@@ -8,6 +9,7 @@ import {
   PERSON_NAME_MESSAGE,
   PERSON_NAME_REGEX,
 } from '../../common/utils/person-name';
+import { IsNewPassword } from '../../common/utils/password';
 import {
   PHONE_MESSAGE,
   PHONE_REGEX,
@@ -17,6 +19,7 @@ import {
 import {
   Equals,
   IsEmail,
+  IsIn,
   IsNotEmpty,
   IsOptional,
   IsString,
@@ -24,7 +27,7 @@ import {
   Length,
   Matches,
   MaxLength,
-  MinLength,
+  ValidateIf,
   ValidateNested,
 } from 'class-validator';
 
@@ -79,9 +82,7 @@ export class SignupDto {
   @IsEmail({}, { message: 'E-mail inválido.' })
   email: string;
 
-  @IsString()
-  @MinLength(8, { message: 'A senha deve ter no mínimo 8 caracteres.' })
-  @MaxLength(72)
+  @IsNewPassword()
   password: string;
 
   @IsString()
@@ -121,6 +122,18 @@ export class SignupDto {
   @IsString({ message: MOBILE_MESSAGE })
   @Matches(MOBILE_REGEX, { message: MOBILE_MESSAGE })
   phone: string;
+
+  /** Como conheceu o sistema: obrigatório (decidido pelo usuário, 2026-12-02). */
+  @IsIn(DISCOVERY_SOURCES, { message: 'Diga como você conheceu o sistema.' })
+  discoverySource: DiscoverySource;
+
+  /** Só em "Outro": o que a pessoa escreveu. */
+  @ValidateIf((dto: SignupDto) => dto.discoverySource === 'OTHER')
+  @Transform(trim)
+  @IsString()
+  @IsNotEmpty({ message: 'Escreva como você conheceu o sistema.' })
+  @MaxLength(120)
+  discoveryDetail?: string;
 
   /**
    * Endereço e telefone da primeira loja, opcionais. A tela preenche com o que a consulta pública
@@ -171,9 +184,7 @@ export class ResetPasswordDto {
   @IsNotEmpty()
   token: string;
 
-  @IsString()
-  @MinLength(8, { message: 'A senha deve ter no mínimo 8 caracteres.' })
-  @MaxLength(72)
+  @IsNewPassword()
   newPassword: string;
 }
 
@@ -181,11 +192,10 @@ export class ChangePasswordDto {
   @IsString()
   @IsNotEmpty()
   @MaxLength(72)
+  /** A senha atual não passa pela regra nova: pode ser de antes dela. */
   currentPassword: string;
 
-  @IsString()
-  @MinLength(8, { message: 'A senha deve ter no mínimo 8 caracteres.' })
-  @MaxLength(72)
+  @IsNewPassword()
   newPassword: string;
 }
 

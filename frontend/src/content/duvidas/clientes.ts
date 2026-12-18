@@ -11,7 +11,7 @@ export const clientes: Article[] = [
     audience: ["EMPLOYEE"],
     steps: [
       "Abra Menu › Clientes e fiado e clique em Novo cliente.",
-      "Digite o nome e, se quiser, o telefone. Gerentes e donos também podem definir o Limite de crédito no fiado.",
+      "Digite o nome e, se quiser, o telefone com DDD (os parênteses e o traço entram sozinhos, como (81) 99999-0000; vale fixo ou celular). Para apagar o telefone, edite o cliente e deixe o campo vazio. Gerentes e donos também podem definir o Limite de crédito no fiado.",
       "Se quiser, preencha o Endereço (opcional): digite o CEP e o sistema busca rua, bairro, cidade e UF sozinho; você completa o número e o complemento. O que você já digitou não é trocado; ao editar e trocar o CEP, o endereço salvo passa a ser o do CEP novo. Se o CEP não for encontrado ou a consulta estiver fora do ar, preencha à mão. Salve.",
       "Para achar alguém, use a busca por nome ou telefone. A lista já mostra quanto cada cliente deve no fiado.",
       "Para mudar os dados, abra o cliente e clique em Editar.",
@@ -119,7 +119,7 @@ export const clientes: Article[] = [
       "Se em dinheiro você digitar no Valor a abater mais do que o cliente deve, o sistema quita a dívida inteira e mostra o resto como troco.",
       "No modo Automático o sistema abate primeiro a dívida desta loja e depois as outras, da mais antiga para a mais nova.",
       "Se o cliente deve em mais de uma loja e você quer escolher, use Escolher por loja e divida o valor. A soma tem que fechar com o valor a abater.",
-      "Clique em Receber pagamento.",
+      "Clique em Receber pagamento. Na tela seguinte, veja o troco e use Imprimir ou WhatsApp para dar o recibo; depois, Concluir. A segunda via fica em Pagamentos recebidos, no botão Comprovante.",
     ],
     problems: [
       {
@@ -139,7 +139,12 @@ export const clientes: Article[] = [
         fix: "Com a assinatura vencida não dá para receber pagamento de fiado até regularizar.",
       },
     ],
-    related: ["clientes-pagar-outra-loja", "caixa-abrir", "assinatura-somente-leitura"],
+    related: [
+      "vendas-comprovante",
+      "clientes-pagar-outra-loja",
+      "caixa-abrir",
+      "assinatura-somente-leitura",
+    ],
     keywords: ["receber", "pagamento", "baixa", "quitar", "fiado"],
   },
   {

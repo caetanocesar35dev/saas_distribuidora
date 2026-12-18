@@ -45,7 +45,9 @@ describe("cliente da API", () => {
   });
 
   it("erro de validação (400) traz várias mensagens", async () => {
-    fetchMock.mockImplementation(async () => respond(400, { statusCode: 400, message: ["Nome inválido.", "E-mail inválido."] }));
+    fetchMock.mockImplementation(async () =>
+      respond(400, { statusCode: 400, message: ["Nome inválido.", "E-mail inválido."] }),
+    );
     const error = await request("POST", "/x", { body: {} }).catch((e: unknown) => e);
     expect(error).toBeInstanceOf(ApiError);
     expect((error as ApiError).messages).toEqual(["Nome inválido.", "E-mail inválido."]);
@@ -53,8 +55,12 @@ describe("cliente da API", () => {
   });
 
   it("429 vira mensagem em português (o limitador responde em inglês)", async () => {
-    fetchMock.mockImplementation(async () => respond(429, { statusCode: 429, message: "ThrottlerException: Too Many Requests" }));
-    const error = (await request("POST", "/auth/login", { session: false }).catch((e: unknown) => e)) as ApiError;
+    fetchMock.mockImplementation(async () =>
+      respond(429, { statusCode: 429, message: "ThrottlerException: Too Many Requests" }),
+    );
+    const error = (await request("POST", "/auth/login", { session: false }).catch(
+      (e: unknown) => e,
+    )) as ApiError;
     expect(error.status).toBe(429);
     expect(error.message).toMatch(/Muitas tentativas/);
   });
@@ -69,7 +75,9 @@ describe("cliente da API", () => {
   it("401 avisa a sessão expirada, a menos que seja uma chamada pública (login)", async () => {
     const onUnauthorized = vi.fn();
     const off = apiEvents.onUnauthorized(onUnauthorized);
-    fetchMock.mockImplementation(async () => respond(401, { statusCode: 401, message: "E-mail ou senha incorretos." }));
+    fetchMock.mockImplementation(async () =>
+      respond(401, { statusCode: 401, message: "E-mail ou senha incorretos." }),
+    );
 
     await request("POST", "/auth/login", { body: {}, session: false }).catch(() => undefined);
     expect(onUnauthorized).not.toHaveBeenCalled();
@@ -90,10 +98,34 @@ describe("cliente da API", () => {
         message: "O período de teste terminou.",
       }),
     );
-    const error = (await request("POST", "/stores/s1/sales", { body: {} }).catch((e: unknown) => e)) as ApiError;
+    const error = (await request("POST", "/stores/s1/sales", { body: {} }).catch(
+      (e: unknown) => e,
+    )) as ApiError;
     expect(error.isReadOnly).toBe(true);
     expect(error.reason).toBe("TRIAL_EXPIRED");
     expect(onReadOnly).toHaveBeenCalledTimes(1);
+    off();
+  });
+
+  it("403 de senha redefinida pela plataforma avisa a interface (vai para a troca de senha)", async () => {
+    const onPasswordChange = vi.fn();
+    const off = apiEvents.onPasswordChangeRequired(onPasswordChange);
+    fetchMock.mockResolvedValue(
+      respond(403, {
+        statusCode: 403,
+        code: "PASSWORD_CHANGE_REQUIRED",
+        message: "Crie uma senha nova para continuar usando o sistema.",
+      }),
+    );
+    const error = (await request("GET", "/me/memberships").catch((e: unknown) => e)) as ApiError;
+    expect(error.isPasswordChangeRequired).toBe(true);
+    expect(onPasswordChange).toHaveBeenCalledTimes(1);
+
+    // outro 403 (sem permissão) não leva à troca de senha
+    fetchMock.mockResolvedValue(respond(403, { statusCode: 403, message: "Sem permissão." }));
+    const other = (await request("GET", "/x").catch((e: unknown) => e)) as ApiError;
+    expect(other.isPasswordChangeRequired).toBe(false);
+    expect(onPasswordChange).toHaveBeenCalledTimes(1);
     off();
   });
 });

@@ -78,12 +78,29 @@ enum BottleMovementType {
   MANUAL_ADJUSTMENT // Ajuste manual de estoque
 }
 
+enum PlanPurchaseStatus {
+  PENDING // pedido feito, esperando o pagamento
+  PAID // a plataforma confirmou o pagamento: a organização tem o plano para sempre
+  CANCELED // cancelado pelo dono, pela plataforma ou por um pedido novo
+}
+
 enum SubscriptionStatus {
   TRIAL
   ACTIVE
   PAST_DUE
   CANCELED
   EXEMPT // isenta de mensalidade (parceira ou valor único), até exemptUntil (null = vitalícia)
+}
+
+enum EmployeePayType {
+  MONTHLY // recebe por mês (CLT, PJ, pró-labore): salário e encargos em Expense
+  DAILY // recebe por diária: cada pagamento em DailyPayment
+}
+
+enum ExpenseKind {
+  BILL // conta da loja (aluguel, luz, água, internet...)
+  SALARY // salário do funcionário (no máximo um por pessoa)
+  EMPLOYEE_COST // encargo ou benefício do funcionário (FGTS, 13º, vale-transporte...)
 }
 
 enum BillingProvider {
@@ -120,19 +137,22 @@ enum DiscountReason {
 
 /// Usuário do sistema (login). Não tem papel fixo — o papel é definido por loja via MembershipStore.
 model User {
-  id              String        @id @default(uuid())
-  name            String
-  email           String        @unique
-  passwordHash    String
-  platformRole    PlatformRole? // null = usuário comum (dono/funcionário de alguma distribuidora)
-  isActive        Boolean       @default(true)
+  id                 String        @id @default(uuid())
+  name               String
+  email              String        @unique
+  passwordHash       String
+  platformRole       PlatformRole? // null = usuário comum (dono/funcionário de alguma distribuidora)
+  isActive           Boolean       @default(true)
   /// Celular (WhatsApp) da pessoa, só dígitos com DDD (ex.: 81999990000). Obrigatório no cadastro
   /// público; null em contas antigas, por convite ou do seed.
-  phone           String?
+  phone              String?
   // Aceite dos termos de uso e da política de privacidade (LGPD), gravado no cadastro público.
   // null = conta criada antes da exigência, por convite ou pelo seed.
-  termsAcceptedAt DateTime?
-  termsVersion    String?
+  termsAcceptedAt    DateTime?
+  termsVersion       String?
+  /// A plataforma redefiniu a senha (pessoa sem acesso ao e-mail): só usa o sistema depois de criar
+  /// uma senha nova (decidido pelo usuário, 2026-12-14).
+  mustChangePassword Boolean       @default(false)
 
   memberships Membership[]
 
@@ -145,6 +165,9 @@ model User {
   notificationReads    NotificationRead[]
   notificationVotes    NotificationPollVote[]
   refreshTokens        RefreshToken[]
+  planPurchases        PlanPurchase[]
+  /// Representante de vendas que usa esta conta no portal (null = não é representante).
+  representative       SalesRepresentative?
 
   // Auditoria
   modifierId       String?
@@ -174,6 +197,9 @@ model Company {
   saleChannels      SaleChannel[]
   suppliers         Supplier[]
 
+  employees Employee[]
+  expenses  Expense[]
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -201,7 +227,9 @@ model Membership {
   /// das lojas. Só o dono marca e desmarca.
   isGeneralManager Boolean @default(false)
 
-  stores MembershipStore[]
+  stores   MembershipStore[]
+  /// Cadastro de funcionário desta pessoa (função, salário e encargos). null = nada anotado ainda.
+  employee Employee?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -251,11 +279,18 @@ model Organization {
   /// abre "Indique e ganhe". Único também em relação aos códigos dos representantes.
   referralCode String? @unique
 
+  /// Como conheceu o sistema, respondido no cadastro (códigos em src/auth/discovery.ts). null = conta
+  /// de antes da pergunta (2026-12-02).
+  discoverySource String?
+  /// O que a pessoa escreveu em "Outro".
+  discoveryDetail String?
+
   companies     Company[]
   billingEvents BillingEvent[]
   referredBy    Referral?              @relation("ReferralReferred")
   referralsMade Referral[]             @relation("ReferralReferrer")
   discounts     SubscriptionDiscount[]
+  purchases     PlanPurchase[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -270,15 +305,28 @@ model Organization {
 }
 
 //tabela de planos
+/// Plano da assinatura (decidido pelo usuário, 2026-11-27): limita as lojas e os funcionários da
+/// organização, que tem uma só empresa. Funcionário = quem tem acesso a alguma loja ativa, menos o
+/// responsável pela assinatura (`src/account/plan-limits.ts`).
 model Plan {
-  id                  String @id @default(uuid())
-  name                String @unique
-  priceInCents        Int
-  maxCompanies        Int? // null = ilimitado
-  maxStoresPerCompany Int? // null = ilimitado
+  id                            String @id @default(uuid())
+  name                          String @unique
+  priceInCents                  Int
+  maxStores                     Int? // null = ilimitado
+  maxEmployees                  Int? // null = ilimitado
+  /// Preço para comprar o plano de uma vez, sem mensalidade e para sempre (decidido pelo usuário,
+  /// 2026-11-27). null = o plano não é vendido assim.
+  purchasePriceInCents          Int?
+  /// Comissão do representante por indicação, em valor fixo e igual para todos (decidido pelo
+  /// usuário, 2026-11-27): quando o indicado paga a 1ª mensalidade deste plano ou compra este plano.
+  /// 0 = não paga comissão. Editados em Plataforma › Comissões.
+  subscriptionCommissionInCents Int    @default(0)
+  purchaseCommissionInCents     Int    @default(0)
 
   organizations      Organization[]
   confirmedReferrals Referral[]
+  purchases          PlanPurchase[] @relation("PlanPurchasePlan")
+  purchasesFrom      PlanPurchase[] @relation("PlanPurchaseFromPlan")
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -327,6 +375,12 @@ model Store {
 
   paymentsReceived   CustomerPayment[]           @relation("PaymentsReceivedAtStore")
   paymentAllocations CustomerPaymentAllocation[] @relation("PaymentAllocationsForStore")
+
+  employees        Employee[]
+  expenses         Expense[]
+  expenseValues    ExpenseValue[]
+  dailyPayments    DailyPayment[]
+  employeeAdvances EmployeeAdvance[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -798,7 +852,9 @@ model CashMovement {
   description    String?
   createdAt      DateTime     @default(now())
 
-  cashRegister CashRegister @relation(fields: [cashRegisterId], references: [id], onDelete: Restrict)
+  cashRegister    CashRegister     @relation(fields: [cashRegisterId], references: [id], onDelete: Restrict)
+  dailyPayment    DailyPayment?
+  employeeAdvance EmployeeAdvance?
 
   // Auditoria
   modifierId       String?
@@ -1093,16 +1149,24 @@ model BillingEvent {
 // em dinheiro paga por Pix pela plataforma (representante). As recompensas de quem indicou só valem
 // quando o indicado paga a 1ª mensalidade (Referral CONFIRMED).
 
-/// Representante: indica o sistema sem usá-lo. Não tem login; a plataforma paga a comissão por Pix.
+/// Representante: indica o sistema sem usá-lo; a plataforma paga a comissão por Pix. Pode ter acesso
+/// ao portal do representante (`userId`), onde vê as indicações dele e mantém a chave Pix.
 model SalesRepresentative {
-  id                String  @id @default(uuid())
-  name              String
-  phone             String // só dígitos, com DDD
-  email             String?
-  pixKey            String
-  code              String  @unique // único também em relação a Organization.referralCode
-  commissionPercent Float // % do preço mensal do plano que o indicado assinou
-  notes             String?
+  id     String  @id @default(uuid())
+  name   String
+  phone  String // só dígitos, com DDD
+  email  String?
+  pixKey String
+  code   String  @unique // único também em relação a Organization.referralCode
+  notes  String?
+
+  /// Conta de acesso ao portal do representante (`/representante`), criada pelo convite em
+  /// Plataforma › Representantes. null = sem acesso ao portal.
+  userId          String?   @unique
+  user            User?     @relation(fields: [userId], references: [id], onDelete: Restrict)
+  /// Quando o próprio representante trocou a chave Pix pelo portal (a plataforma vê o aviso antes
+  /// de pagar). Volta a null quando a plataforma edita a chave.
+  pixKeyChangedAt DateTime?
 
   referrals Referral[]
 
@@ -1136,12 +1200,16 @@ model Referral {
   canceledAt  DateTime?
   note        String? // motivo do cancelamento ou observação da plataforma
 
-  // Plano do indicado na confirmação (base da comissão do representante).
+  // Plano do indicado na confirmação (o da compra, quando foi confirmada por uma compra).
   confirmedPlanId           String?
-  confirmedPlan             Plan?   @relation(fields: [confirmedPlanId], references: [id], onDelete: Restrict)
-  confirmedPlanPriceInCents Int?
+  confirmedPlan             Plan?         @relation(fields: [confirmedPlanId], references: [id], onDelete: Restrict)
+  confirmedPlanPriceInCents Int? // mensalidade do plano na confirmação
+  // Compra do sistema que confirmou a indicação (null = confirmada pela 1ª mensalidade).
+  confirmedPurchaseId       String?
+  confirmedPurchase         PlanPurchase? @relation(fields: [confirmedPurchaseId], references: [id], onDelete: Restrict)
 
-  // Comissão do representante (null quando quem indicou é cliente).
+  // Comissão do representante (null quando quem indicou é cliente): o valor fixo do plano
+  // (Plan.subscriptionCommissionInCents ou purchaseCommissionInCents) na confirmação.
   commissionInCents Int?
   commissionPaidAt  DateTime? // quando a plataforma marcou "Pix enviado"
   commissionNote    String?
@@ -1189,6 +1257,205 @@ model SubscriptionDiscount {
   @@map("tb_subscription_discounts")
 }
 
+/// Pedido de compra do plano (pagamento único, para sempre; decidido pelo usuário, 2026-11-27).
+/// O responsável pela assinatura pede; a plataforma confirma o pagamento (PAID) e a organização vira
+/// isenta vitalícia com o plano. `fromPlanId` = plano já comprado antes (subir de plano: o valor é a
+/// diferença pelos preços de hoje); null = primeira compra. O valor fica gravado no pedido.
+model PlanPurchase {
+  id             String             @id @default(uuid())
+  organizationId String
+  planId         String
+  fromPlanId     String?
+  amountInCents  Int
+  status         PlanPurchaseStatus @default(PENDING)
+  requestedById  String
+  paidAt         DateTime?
+  canceledAt     DateTime?
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  plan         Plan         @relation("PlanPurchasePlan", fields: [planId], references: [id], onDelete: Restrict)
+  fromPlan     Plan?        @relation("PlanPurchaseFromPlan", fields: [fromPlanId], references: [id], onDelete: Restrict)
+  requestedBy  User         @relation(fields: [requestedById], references: [id], onDelete: Restrict)
+
+  confirmedReferrals Referral[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Auditoria
+  modifierId       String?
+  modifiedEndpoint String?
+  deletedAt        DateTime?
+
+  @@index([organizationId])
+  @@index([status])
+  @@map("tb_plan_purchases")
+}
+
+// ============================================================
+// FUNCIONÁRIOS E DESPESAS (decidido pelo usuário, 2026-12-02)
+// ============================================================
+
+/// Quem trabalha na empresa, com ou sem acesso ao sistema. `membershipId` liga a quem tem acesso (o
+/// nome e as lojas vêm de lá); null = pessoa sem acesso (faxineira, entregador), que também conta no
+/// limite de funcionários do plano.
+model Employee {
+  id        String          @id @default(uuid())
+  companyId String
+  name      String // de quem não tem acesso; com acesso, vale o nome do usuário
+  jobTitle  String? // função (ex.: "Entregador")
+  payType   EmployeePayType @default(MONTHLY)
+  /// Valor combinado da diária: já vem preenchido ao lançar o pagamento.
+  dailyRate Float?
+
+  membershipId String? @unique
+  /// Só de quem não tem acesso: a loja em que trabalha. null = mais de uma (custo da empresa).
+  storeId      String?
+
+  company          Company           @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  membership       Membership?       @relation(fields: [membershipId], references: [id], onDelete: Restrict)
+  store            Store?            @relation(fields: [storeId], references: [id], onDelete: Restrict)
+  expenses         Expense[]
+  dailyPayments    DailyPayment[]
+  employeeAdvances EmployeeAdvance[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Auditoria
+  modifierId       String?
+  modifiedEndpoint String?
+  deletedAt        DateTime?
+
+  @@index([companyId])
+  @@index([storeId])
+  @@map("tb_employees")
+}
+
+/// Uma despesa que se repete por mês: conta da loja (`storeId`) ou custo de um funcionário
+/// (`employeeId`). Os valores ficam em ExpenseValue. Só o dono vê e lança.
+model Expense {
+  id         String      @id @default(uuid())
+  companyId  String
+  kind       ExpenseKind
+  name       String // ex.: "Aluguel", "Salário", "FGTS"
+  storeId    String?
+  employeeId String?
+
+  company  Company        @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  store    Store?         @relation(fields: [storeId], references: [id], onDelete: Restrict)
+  employee Employee?      @relation(fields: [employeeId], references: [id], onDelete: Restrict)
+  values   ExpenseValue[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Auditoria
+  modifierId       String?
+  modifiedEndpoint String?
+  deletedAt        DateTime?
+
+  @@index([companyId])
+  @@index([storeId])
+  @@index([employeeId])
+  @@map("tb_expenses")
+}
+
+/// Valor de uma despesa A PARTIR de um mês: vale até o próximo valor (0 = deixou de existir). Assim
+/// mudar hoje não altera os meses passados.
+model ExpenseValue {
+  id        String   @id @default(uuid())
+  expenseId String
+  month     DateTime @db.Date // sempre o dia 1º
+  amount    Float    @default(0) // R$ (0 quando é porcentagem)
+  /// Só nos custos de funcionário: % do salário dele no mês. null = valor em R$.
+  percent   Float?
+  /// Loja em que o valor pesa; null = custo da empresa (funcionário de mais de uma loja).
+  storeId   String?
+
+  expense Expense @relation(fields: [expenseId], references: [id], onDelete: Restrict)
+  store   Store?  @relation(fields: [storeId], references: [id], onDelete: Restrict)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Auditoria
+  modifierId       String?
+  modifiedEndpoint String?
+  deletedAt        DateTime?
+
+  @@unique([expenseId, month])
+  @@index([storeId])
+  @@map("tb_expense_values")
+}
+
+/// Diária paga a um funcionário, lançada pelo dono ou pelo gerente. Pesa na loja em que a pessoa
+/// trabalhou no dia. Se foi paga com o dinheiro da gaveta, `cashMovementId` é a sangria criada junto.
+model DailyPayment {
+  id             String   @id @default(uuid())
+  employeeId     String
+  storeId        String
+  day            DateTime @db.Date
+  amount         Float
+  note           String?
+  cashMovementId String?  @unique
+
+  employee     Employee      @relation(fields: [employeeId], references: [id], onDelete: Restrict)
+  store        Store         @relation(fields: [storeId], references: [id], onDelete: Restrict)
+  cashMovement CashMovement? @relation(fields: [cashMovementId], references: [id], onDelete: Restrict)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Auditoria
+  modifierId       String?
+  modifiedEndpoint String?
+  deletedAt        DateTime?
+
+  @@index([storeId, day])
+  @@index([employeeId])
+  @@map("tb_daily_payments")
+}
+
+/// Tipo do lançamento de vale ou empréstimo ao funcionário.
+enum EmployeeAdvanceKind {
+  ADVANCE // vale (adiantamento do salário): a pessoa passa a dever
+  LOAN // empréstimo: a pessoa passa a dever
+  SALARY_DEDUCTION // descontado no salário: a dívida baixa
+  CASH_RETURN // devolveu em dinheiro: a dívida baixa
+}
+
+/// Vales e empréstimos ao funcionário e o que voltou (pedido do usuário, 2026-12-09). NÃO é despesa
+/// (o custo continua sendo o salário): o saldo devedor é a soma de ADVANCE e LOAN menos
+/// SALARY_DEDUCTION e CASH_RETURN, e não é gravado. Lança o dono ou o gerente, na loja; o dinheiro
+/// que passa pela gaveta gera o movimento de caixa (`cashMovementId`).
+model EmployeeAdvance {
+  id             String              @id @default(uuid())
+  employeeId     String
+  storeId        String
+  kind           EmployeeAdvanceKind
+  day            DateTime            @db.Date
+  amount         Float
+  note           String?
+  cashMovementId String?             @unique
+
+  employee     Employee      @relation(fields: [employeeId], references: [id], onDelete: Restrict)
+  store        Store         @relation(fields: [storeId], references: [id], onDelete: Restrict)
+  cashMovement CashMovement? @relation(fields: [cashMovementId], references: [id], onDelete: Restrict)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Auditoria
+  modifierId       String?
+  modifiedEndpoint String?
+  deletedAt        DateTime?
+
+  @@index([storeId, day])
+  @@index([employeeId])
+  @@map("tb_employee_advances")
+}
+
 // ============================================================
 // HISTÓRICO DE AUDITORIA (th_*) — escrito SOMENTE pelo trigger fc_auditoria
 // ============================================================
@@ -1197,16 +1464,17 @@ model SubscriptionDiscount {
 // A coluna "id" (ou a PK composta) aqui é a referência lógica ao registro original.
 
 model UserHistory {
-  historyId       String        @id @default(dbgenerated("(gen_random_uuid())::text"))
-  id              String
-  name            String
-  email           String
-  platformRole    PlatformRole?
-  isActive        Boolean
-  phone           String?
-  createdAt       DateTime
-  termsAcceptedAt DateTime?
-  termsVersion    String?
+  historyId          String        @id @default(dbgenerated("(gen_random_uuid())::text"))
+  id                 String
+  name               String
+  email              String
+  platformRole       PlatformRole?
+  isActive           Boolean
+  phone              String?
+  createdAt          DateTime
+  termsAcceptedAt    DateTime?
+  termsVersion       String?
+  mustChangePassword Boolean       @default(false)
   // passwordHash fica fora do histórico de propósito (segurança)
 
   modifierId       String?
@@ -1275,6 +1543,8 @@ model OrganizationHistory {
   billingSubscriptionId     String?
   billingPixAuthorizationId String?
   referralCode              String?
+  discoverySource           String?
+  discoveryDetail           String?
   createdAt                 DateTime
 
   modifierId       String?
@@ -1288,13 +1558,17 @@ model OrganizationHistory {
 }
 
 model PlanHistory {
-  historyId           String   @id @default(dbgenerated("(gen_random_uuid())::text"))
-  id                  String
-  name                String
-  priceInCents        Int
-  maxCompanies        Int?
-  maxStoresPerCompany Int?
-  createdAt           DateTime
+  historyId                     String   @id @default(dbgenerated("(gen_random_uuid())::text"))
+  id                            String
+  name                          String
+  priceInCents                  Int
+  maxStores                     Int?
+  maxEmployees                  Int?
+  purchasePriceInCents          Int?
+  // nulos só nas linhas de antes da coluna existir
+  subscriptionCommissionInCents Int?
+  purchaseCommissionInCents     Int?
+  createdAt                     DateTime
 
   modifierId       String?
   modifiedEndpoint String?
@@ -1859,16 +2133,17 @@ model RefreshTokenHistory {
 }
 
 model SalesRepresentativeHistory {
-  historyId         String   @id @default(dbgenerated("(gen_random_uuid())::text"))
-  id                String
-  name              String
-  phone             String
-  email             String?
-  pixKey            String
-  code              String
-  commissionPercent Float
-  notes             String?
-  createdAt         DateTime
+  historyId       String    @id @default(dbgenerated("(gen_random_uuid())::text"))
+  id              String
+  name            String
+  phone           String
+  email           String?
+  pixKey          String
+  code            String
+  notes           String?
+  userId          String?
+  pixKeyChangedAt DateTime?
+  createdAt       DateTime
 
   modifierId       String?
   modifiedEndpoint String?
@@ -1893,6 +2168,7 @@ model ReferralHistory {
   note                      String?
   confirmedPlanId           String?
   confirmedPlanPriceInCents Int?
+  confirmedPurchaseId       String?
   commissionInCents         Int?
   commissionPaidAt          DateTime?
   commissionNote            String?
@@ -1927,4 +2203,132 @@ model SubscriptionDiscountHistory {
 
   @@index([id, historyEnd], map: "ix_th_subscription_discount_history_vigente")
   @@map("th_subscription_discount_history")
+}
+
+model PlanPurchaseHistory {
+  historyId      String             @id @default(dbgenerated("(gen_random_uuid())::text"))
+  id             String
+  organizationId String
+  planId         String
+  fromPlanId     String?
+  amountInCents  Int
+  status         PlanPurchaseStatus
+  requestedById  String
+  paidAt         DateTime?
+  canceledAt     DateTime?
+  createdAt      DateTime
+
+  modifierId       String?
+  modifiedEndpoint String?
+  deletedAt        DateTime?
+  historyStart     DateTime
+  historyEnd       DateTime?
+
+  @@index([id, historyEnd], map: "ix_th_plan_purchase_history_vigente")
+  @@map("th_plan_purchase_history")
+}
+
+model EmployeeHistory {
+  historyId    String          @id @default(dbgenerated("(gen_random_uuid())::text"))
+  id           String
+  companyId    String
+  name         String
+  jobTitle     String?
+  payType      EmployeePayType
+  dailyRate    Float?
+  membershipId String?
+  storeId      String?
+  createdAt    DateTime
+
+  modifierId       String?
+  modifiedEndpoint String?
+  deletedAt        DateTime?
+  historyStart     DateTime
+  historyEnd       DateTime?
+
+  @@index([id, historyEnd], map: "ix_th_employee_history_vigente")
+  @@map("th_employee_history")
+}
+
+model ExpenseHistory {
+  historyId  String      @id @default(dbgenerated("(gen_random_uuid())::text"))
+  id         String
+  companyId  String
+  kind       ExpenseKind
+  name       String
+  storeId    String?
+  employeeId String?
+  createdAt  DateTime
+
+  modifierId       String?
+  modifiedEndpoint String?
+  deletedAt        DateTime?
+  historyStart     DateTime
+  historyEnd       DateTime?
+
+  @@index([id, historyEnd], map: "ix_th_expense_history_vigente")
+  @@map("th_expense_history")
+}
+
+model ExpenseValueHistory {
+  historyId String   @id @default(dbgenerated("(gen_random_uuid())::text"))
+  id        String
+  expenseId String
+  month     DateTime @db.Date
+  amount    Float
+  percent   Float?
+  storeId   String?
+  createdAt DateTime
+
+  modifierId       String?
+  modifiedEndpoint String?
+  deletedAt        DateTime?
+  historyStart     DateTime
+  historyEnd       DateTime?
+
+  @@index([id, historyEnd], map: "ix_th_expense_value_history_vigente")
+  @@map("th_expense_value_history")
+}
+
+model DailyPaymentHistory {
+  historyId      String   @id @default(dbgenerated("(gen_random_uuid())::text"))
+  id             String
+  employeeId     String
+  storeId        String
+  day            DateTime @db.Date
+  amount         Float
+  note           String?
+  cashMovementId String?
+  createdAt      DateTime
+
+  modifierId       String?
+  modifiedEndpoint String?
+  deletedAt        DateTime?
+  historyStart     DateTime
+  historyEnd       DateTime?
+
+  @@index([id, historyEnd], map: "ix_th_daily_payment_history_vigente")
+  @@map("th_daily_payment_history")
+}
+
+model EmployeeAdvanceHistory {
+  historyId      String              @id @default(dbgenerated("(gen_random_uuid())::text"))
+  id             String
+  employeeId     String
+  storeId        String
+  kind           EmployeeAdvanceKind
+  day            DateTime            @db.Date
+  amount         Float
+  note           String?
+  cashMovementId String?
+  createdAt      DateTime
+
+  modifierId       String?
+  modifiedEndpoint String?
+  deletedAt        DateTime?
+  historyStart     DateTime
+  historyEnd       DateTime?
+
+  @@index([id, historyEnd], map: "ix_th_employee_advance_history_vigente")
+  @@map("th_employee_advance_history")
 }

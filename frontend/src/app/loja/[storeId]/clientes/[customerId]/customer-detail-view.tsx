@@ -24,6 +24,7 @@ import {
   useCustomerPayments,
   useDeleteCustomer,
 } from "@/lib/api/hooks/customers";
+import { ReceiptButton } from "@/components/app/receipt-actions";
 import { useCommandTabs, useSales } from "@/lib/api/hooks/sales";
 import type { Customer, CustomerBalances } from "@/lib/api/types";
 import {
@@ -36,6 +37,7 @@ import {
   roundMoney,
   SALE_STATUS_LABEL,
 } from "@/lib/format";
+import { paymentReceipt } from "@/lib/receipt";
 import { useStore } from "@/lib/session/context";
 import { CustomerFormDialog } from "../customer-form-dialog";
 import { BottleLoanDialog, BottleReturnDialog } from "./bottle-dialogs";
@@ -160,10 +162,10 @@ function Balances({
   );
 }
 
-function PaymentsHistory({ customerId }: { customerId: string }) {
+function PaymentsHistory({ customer }: { customer: Customer }) {
   const { companyId } = useStore();
   const [page, setPage] = useState(1);
-  const payments = useCustomerPayments(companyId, customerId, page);
+  const payments = useCustomerPayments(companyId, customer.id, page);
 
   return (
     <QueryBoundary query={payments}>
@@ -181,6 +183,7 @@ function PaymentsHistory({ customerId }: { customerId: string }) {
                     <TableHead>Forma</TableHead>
                     <TableHead>Abateu</TableHead>
                     <TableHead className="text-right">Valor</TableHead>
+                    <TableHead />
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -200,6 +203,13 @@ function PaymentsHistory({ customerId }: { customerId: string }) {
                       </TableCell>
                       <TableCell className="text-right">
                         <Money value={p.amount} />
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <ReceiptButton
+                          size="xs"
+                          phone={customer.phone}
+                          build={(store) => paymentReceipt(p, customer.name, store)}
+                        />
                       </TableCell>
                     </TableRow>
                   ))}
@@ -322,7 +332,7 @@ function CustomerBody({ customer }: { customer: Customer }) {
           <>
             <Balances balances={data} activeStoreId={storeId} />
             {dialog === "pay" && (
-              <PayDialog customerId={customer.id} balances={data} onClose={() => setDialog(null)} />
+              <PayDialog customer={customer} balances={data} onClose={() => setDialog(null)} />
             )}
             {dialog === "return" && (
               <BottleReturnDialog
@@ -337,7 +347,7 @@ function CustomerBody({ customer }: { customer: Customer }) {
 
       <section>
         <h2 className="mb-2 font-medium">Pagamentos recebidos</h2>
-        <PaymentsHistory customerId={customer.id} />
+        <PaymentsHistory customer={customer} />
       </section>
       <section>
         <h2 className="mb-2 font-medium">Vendas no fiado nesta loja</h2>

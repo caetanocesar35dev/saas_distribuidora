@@ -1,3 +1,5 @@
+import type { DiscoverySource } from "@/lib/discovery";
+
 /**
  * Contratos da API do backend. O Swagger do backend não descreve corpos nem respostas, então estes
  * tipos foram escritos a partir dos DTOs e dos services (backend/src/**). Datas chegam como texto
@@ -58,11 +60,15 @@ export interface SessionUser {
   name: string;
   email: string;
   platformRole: PlatformRole | null;
+  /** A plataforma redefiniu a senha: só usa o sistema depois de criar uma nova (`/trocar-senha`). */
+  mustChangePassword: boolean;
 }
 
 export interface Profile extends SessionUser {
   /** Celular (WhatsApp), só dígitos; null em contas antigas ou por convite. */
   phone: string | null;
+  /** Tem acesso ao portal do representante (`/representante`). */
+  isRepresentative: boolean;
   createdAt: string;
 }
 
@@ -89,6 +95,9 @@ export interface SignupBody {
   acceptTerms: boolean;
   /** Celular (WhatsApp) do dono, obrigatório; só dígitos com DDD. */
   phone: string;
+  /** Como conheceu o sistema (obrigatório); `discoveryDetail` só em "OTHER". */
+  discoverySource: DiscoverySource;
+  discoveryDetail?: string;
   /** Código de indicação de um cliente ou representante (opcional; desconhecido → 400). */
   referralCode?: string;
   /** Endereço e telefone da primeira loja: o que a consulta pública do CNPJ trouxe (opcional). */
@@ -147,8 +156,49 @@ export interface Plan {
   id: string;
   name: string;
   priceInCents: number;
-  maxCompanies: number | null;
-  maxStoresPerCompany: number | null;
+  /** Lojas da assinatura (uma só empresa). null = ilimitado. */
+  maxStores: number | null;
+  /** Funcionários, sem contar o responsável pela assinatura. null = ilimitado. */
+  maxEmployees: number | null;
+  /** Preço para comprar de uma vez, para sempre, sem mensalidade. null = não é vendido assim. */
+  purchasePriceInCents: number | null;
+}
+
+// ---- Compra do plano (pagamento único) -------------------------------------------------------
+
+export type PlanPurchaseStatus = "PENDING" | "PAID" | "CANCELED";
+
+export interface PlanPurchase {
+  id: string;
+  organizationId: string;
+  plan: { id: string; name: string };
+  /** Plano que já tinha sido comprado (subir de plano pagando a diferença); null = 1ª compra. */
+  fromPlan: { id: string; name: string } | null;
+  amountInCents: number;
+  status: PlanPurchaseStatus;
+  requestedBy: { id: string; name: string; email: string };
+  paidAt: string | null;
+  canceledAt: string | null;
+  createdAt: string;
+}
+
+/** `GET /organizations/:id/purchase` (só o responsável pela assinatura). */
+export interface OrganizationPurchase {
+  /** null = não comprou. */
+  purchasedPlan: Pick<Plan, "id" | "name" | "purchasePriceInCents"> | null;
+  /** Isenta sem compra (parceira): só o suporte muda o plano. */
+  exemptWithoutPurchase: boolean;
+  pending: PlanPurchase | null;
+  paid: PlanPurchase[];
+}
+
+/** `GET /platform/purchases`. */
+export interface PlatformPurchase extends PlanPurchase {
+  organization: { id: string; name: string };
+}
+
+export interface PlatformPurchasesQuery extends PageQuery {
+  status?: PlanPurchaseStatus;
 }
 
 // ---- Empresa, lojas e equipe -----------------------------------------------------------------
@@ -204,6 +254,13 @@ export interface StoreBody {
   cashAutoCloseTime?: string;
 }
 
+/** Cadastro de funcionário ligado a quem tem acesso (o salário só vem em `EmployeeCostsView`). */
+export interface MemberEmployee {
+  id: string;
+  jobTitle: string | null;
+  payType: EmployeePayType;
+}
+
 export interface Member {
   membershipId: string;
   isGeneralManager: boolean;
@@ -213,6 +270,8 @@ export interface Member {
    */
   isBillingOwner?: boolean;
   user: { id: string; name: string; email: string; isActive: boolean };
+  /** null = nada anotado ainda. Não vem na lista de removidos. */
+  employee?: MemberEmployee | null;
   stores: MembershipStoreView[];
 }
 
@@ -225,6 +284,8 @@ export interface InviteMemberBody {
   email: string;
   name: string;
   stores: { storeId: string; role: Role }[];
+  /** Dá o acesso a um funcionário que já está na equipe sem acesso. */
+  employeeId?: string;
 }
 
 export interface InviteMemberResponse {
@@ -235,6 +296,11 @@ export interface InviteMemberResponse {
   passwordSetupSent: boolean;
 }
 
+export interface PlanUsage {
+  stores: number;
+  employees: number;
+}
+
 export interface OrganizationSummary {
   id: string;
   name: string;
@@ -243,19 +309,16 @@ export interface OrganizationSummary {
   pastDueSince: string | null;
   /** Conta isenta: até quando (null = vitalícia). */
   exemptUntil: string | null;
-  plan: {
-    id: string;
-    name: string;
-    maxCompanies: number | null;
-    maxStoresPerCompany: number | null;
-  };
-  /** `storeCount` = lojas ativas da empresa (para saber se cabe num plano menor). */
+  plan: Pick<Plan, "id" | "name" | "maxStores" | "maxEmployees">;
+  /** `storeCount` = lojas ativas da empresa. */
   companies: {
     id: string;
     razaoSocial: string;
     nomeFantasia: string | null;
     storeCount: number;
   }[];
+  /** O que a organização usa do plano (funcionários sem o responsável pela assinatura). */
+  usage: PlanUsage;
   isBillingOwner: boolean;
 }
 
@@ -263,13 +326,6 @@ export interface OrganizationSummary {
 export interface ChangePlanResponse {
   message: string;
   plan: Plan;
-}
-
-export interface CreateCompanyBody {
-  cnpj: string;
-  razaoSocial: string;
-  nomeFantasia?: string;
-  storeName: string;
 }
 
 // ---- Catálogo --------------------------------------------------------------------------------
@@ -851,6 +907,257 @@ export interface Dashboard {
   }[];
 }
 
+// ---- Funcionários, despesas e resultado do mês -----------------------------------------------
+// Meses são "AAAA-MM" e dias, "AAAA-MM-DD".
+
+export type EmployeePayType = "MONTHLY" | "DAILY";
+export type ExpenseKind = "BILL" | "SALARY" | "EMPLOYEE_COST";
+
+/** Funcionário: sem acesso ao sistema (`membershipId` null) ou o cadastro de quem tem acesso. */
+export interface Employee {
+  id: string;
+  name: string;
+  jobTitle: string | null;
+  payType: EmployeePayType;
+  /** Valor combinado da diária. */
+  dailyRate: number | null;
+  membershipId: string | null;
+  /** Loja de quem não tem acesso; null = mais de uma (o custo mensal é da empresa). */
+  storeId: string | null;
+  storeName: string | null;
+  deletedAt: string | null;
+}
+
+export interface EmployeeBody {
+  name: string;
+  jobTitle?: string | null;
+  payType: EmployeePayType;
+  dailyRate?: number | null;
+  storeId: string | null;
+}
+
+/** Função e forma de pagamento de quem tem acesso (só o dono). */
+export interface MemberEmployeeBody {
+  jobTitle?: string | null;
+  payType?: EmployeePayType;
+  dailyRate?: number | null;
+}
+
+/** Diarista da loja. `canEdit` false = tem acesso ao sistema ou trabalha em mais de uma loja. */
+export interface DailyWorker extends Employee {
+  canEdit: boolean;
+}
+
+export interface DailyWorkerBody {
+  name: string;
+  jobTitle?: string | null;
+  dailyRate?: number | null;
+}
+
+/** Uma despesa como aparece num mês. */
+export interface ExpenseLine {
+  id: string;
+  kind: ExpenseKind;
+  name: string;
+  /** Registro do valor que vale no mês (histórico de alterações). */
+  valueId: string;
+  /** Mês em que esse valor foi informado: menor que o mês visto = repetido. */
+  since: string;
+  amount: number;
+  /** % do salário, quando o custo é informado assim. */
+  percent: number | null;
+  /** Próximo mês com outro valor já informado. */
+  nextChange: string | null;
+  ended: boolean;
+  /** Pagamento só deste mês (13º pago, bônus); os outros são custos fixos. */
+  oneOff: boolean;
+}
+
+/** Despesa excluída, para reativar. */
+export interface DeletedExpense {
+  id: string;
+  kind: ExpenseKind;
+  name: string;
+  deletedAt: string;
+  amount: number;
+  percent: number | null;
+}
+
+/** Valor a partir do mês: `amount` (R$) ou `percent` (% do salário, só custo de funcionário). */
+export interface ExpenseValueBody {
+  month: string;
+  amount?: number;
+  percent?: number;
+  onlyThisMonth?: boolean;
+}
+
+export interface CreateBillBody extends ExpenseValueBody {
+  name: string;
+}
+
+export interface CreateEmployeeCostBody extends ExpenseValueBody {
+  kind: "SALARY" | "EMPLOYEE_COST";
+  name?: string;
+}
+
+/** Um custo fixo da tela única: com `id`, muda o valor; sem, cria pelo nome. */
+export interface FixedCostItem {
+  id?: string;
+  name?: string;
+  amount?: number;
+  percent?: number;
+}
+
+/** `PUT /employees/:id/costs`: salário e custos fixos de uma vez, do mês em diante. Só o que mudou. */
+export interface SaveFixedCostsBody {
+  month: string;
+  /** Ausente = não mexe; null = o salário acaba neste mês. */
+  salary?: number | null;
+  costs: FixedCostItem[];
+  /** Ids dos custos que deixam de contar do mês em diante. */
+  ended: string[];
+}
+
+export interface MonthSummary {
+  sales: { revenue: number; profit: number; count: number; fiadoRevenue: number };
+  expenses: { bills: number; employees: number; daily: number; total: number };
+  /** Lucro depois das despesas do mês inteiro. */
+  netProfit: number;
+}
+
+/** Custos mensais de um funcionário no mês. */
+export interface EmployeeCosts {
+  employeeId: string;
+  membershipId: string | null;
+  name: string;
+  jobTitle: string | null;
+  payType: EmployeePayType;
+  /** Já saiu da equipe (conta até o mês da saída). */
+  removed: boolean;
+  storeId: string | null;
+  lines: ExpenseLine[];
+  total: number;
+}
+
+export interface DailyTotal {
+  employeeId: string;
+  name: string;
+  jobTitle: string | null;
+  payType: EmployeePayType;
+  days: number;
+  total: number;
+}
+
+/** Resultado do mês de uma loja (só o dono). */
+export interface StoreResult extends MonthSummary {
+  month: string;
+  currentMonth: string;
+  storeId: string;
+  storeName: string;
+  billLines: ExpenseLine[];
+  employeeCosts: EmployeeCosts[];
+  dailyTotals: DailyTotal[];
+}
+
+/** Resultado do mês da empresa (só o dono). */
+export interface CompanyResult extends MonthSummary {
+  month: string;
+  currentMonth: string;
+  /** Funcionários de mais de uma loja: não pesam em nenhuma loja. */
+  companyCosts: { total: number; employeeCosts: EmployeeCosts[] };
+  byStore: (MonthSummary & { storeId: string; storeName: string })[];
+}
+
+/** Salário e custos de um funcionário num mês (só o dono). */
+export interface EmployeeCostsView {
+  month: string;
+  currentMonth: string;
+  employee: {
+    id: string;
+    membershipId: string | null;
+    name: string;
+    jobTitle: string | null;
+    payType: EmployeePayType;
+    dailyRate: number | null;
+    /** Mês em que saiu da equipe; null = faz parte dela. */
+    endMonth: string | null;
+  };
+  /** Loja em que os custos pesam; null = empresa. */
+  store: { id: string; name: string } | null;
+  lines: ExpenseLine[];
+  total: number;
+}
+
+export interface DailyPayment {
+  id: string;
+  employeeId: string;
+  employeeName: string;
+  jobTitle: string | null;
+  day: string;
+  amount: number;
+  note: string | null;
+  /** Pago com o dinheiro da gaveta (a sangria foi lançada junto). */
+  paidFromCash: boolean;
+  createdAt: string;
+  deletedAt: string | null;
+}
+
+export interface DailyPaymentBody {
+  employeeId: string;
+  day: string;
+  amount: number;
+  note?: string | null;
+  paidFromCash?: boolean;
+}
+
+// ---- Vales e empréstimos (pedido do usuário, 2026-12-09) -------------------------------------
+
+/** Vale e empréstimo: a pessoa passa a dever. Desconto no salário e devolução: a dívida baixa. */
+export type EmployeeAdvanceKind = "ADVANCE" | "LOAN" | "SALARY_DEDUCTION" | "CASH_RETURN";
+
+export interface EmployeeAdvance {
+  id: string;
+  employeeId: string;
+  employeeName: string;
+  jobTitle: string | null;
+  storeId: string;
+  storeName: string;
+  kind: EmployeeAdvanceKind;
+  day: string;
+  amount: number;
+  note: string | null;
+  /** O dinheiro passou pela gaveta (sangria no vale, entrada na devolução). */
+  cash: boolean;
+  createdAt: string;
+  deletedAt: string | null;
+}
+
+/** Quem trabalha na loja, com quanto deve (somado em todas as lojas). */
+export interface AdvancePerson {
+  /** null = tem acesso e nada anotado ainda (o 1º vale cria o cadastro). */
+  employeeId: string | null;
+  membershipId: string | null;
+  name: string;
+  jobTitle: string | null;
+  balance: number;
+}
+
+/** `GET /companies/:id/employees/:id/advances` (só o dono). */
+export interface EmployeeAdvancesView {
+  balance: number;
+  entries: EmployeeAdvance[];
+}
+
+export interface EmployeeAdvanceBody {
+  employeeId?: string;
+  membershipId?: string;
+  kind: EmployeeAdvanceKind;
+  day: string;
+  amount: number;
+  note?: string | null;
+  cash?: boolean;
+}
+
 // ---- Histórico de alterações -----------------------------------------------------------------
 
 export type VersionAction = "CREATED" | "UPDATED" | "DELETED" | "RESTORED";
@@ -879,7 +1186,13 @@ export interface AuditHistory {
 }
 
 export type StoreAuditEntity =
-  "store-products" | "sales" | "command-tabs" | "cash-registers" | "bottle-movements";
+  | "store-products"
+  | "sales"
+  | "command-tabs"
+  | "cash-registers"
+  | "bottle-movements"
+  | "daily-payments"
+  | "employee-advances";
 
 export type CompanyAuditEntity =
   | "products"
@@ -888,6 +1201,9 @@ export type CompanyAuditEntity =
   | "product-categories"
   | "sale-channels"
   | "suppliers"
+  | "employees"
+  | "expenses"
+  | "expense-values"
   | "stores"
   | "memberships"
   | "membership-stores";
@@ -940,6 +1256,10 @@ export interface MarkAllReadResult {
 // ---- Plataforma (SUPERADMIN / SUPPORT) -------------------------------------------------------
 
 export interface PlatformPlan extends Plan {
+  /** Comissão fixa do representante quando o indicado assina este plano (0 = não paga). Só a plataforma vê. */
+  subscriptionCommissionInCents: number;
+  /** Comissão fixa do representante quando o indicado compra este plano (0 = não paga). */
+  purchaseCommissionInCents: number;
   createdAt: string;
   organizations?: number;
   /** Só nos planos excluídos (`GET /platform/plans/deleted`). */
@@ -949,9 +1269,18 @@ export interface PlatformPlan extends Plan {
 export interface PlanBody {
   name: string;
   priceInCents: number;
-  maxCompanies?: number | null;
-  maxStoresPerCompany?: number | null;
+  maxStores?: number | null;
+  maxEmployees?: number | null;
+  purchasePriceInCents?: number | null;
+  subscriptionCommissionInCents?: number;
+  purchaseCommissionInCents?: number;
 }
+
+/** Plataforma › Comissões: só os dois valores do plano (`PATCH /platform/plans/:id`). */
+export type PlanCommissionBody = Pick<
+  PlanBody,
+  "subscriptionCommissionInCents" | "purchaseCommissionInCents"
+>;
 
 export interface PlatformOrganizationRow {
   id: string;
@@ -996,6 +1325,9 @@ export interface PlatformOrganization {
     companyName: string;
     removedAt: string | null;
   }[];
+  /** Como conheceu o sistema; null = conta de antes da pergunta. */
+  discoverySource: string | null;
+  discoveryDetail: string | null;
   /** Código de indicação da organização (null = o responsável ainda não abriu "Indique e ganhe"). */
   referralCode: string | null;
   /** Quem indicou esta organização (null = se cadastrou sem código). */
@@ -1030,6 +1362,8 @@ export interface PlatformUser {
   email: string;
   isActive: boolean;
   platformRole: PlatformRole | null;
+  /** A senha foi redefinida pela plataforma e a pessoa ainda não criou uma nova. */
+  mustChangePassword: boolean;
   createdAt: string;
 }
 
@@ -1058,6 +1392,148 @@ export interface NotificationBody {
   pollMultiple?: boolean;
 }
 
+// ---- Plataforma: administradores e painel ----------------------------------------------------
+
+export interface PlatformAdmin {
+  id: string;
+  name: string;
+  email: string;
+  isActive: boolean;
+  platformRole: PlatformRole;
+  createdAt: string;
+  /** Conta principal: o acesso dela é protegido. */
+  isPrimary: boolean;
+  /** Convidado que ainda não entrou. */
+  invited: boolean;
+}
+
+export interface PlatformAdmins {
+  /** false = falta PLATFORM_ADMIN_PIN no servidor: não dá para mudar nada. */
+  pinConfigured: boolean;
+  admins: PlatformAdmin[];
+}
+
+/** A mudança pedida (o PIN vai junto só no envio). */
+export type AdminChange =
+  | { action: "GRANT"; adminEmail: string; name: string; role: PlatformRole }
+  | { action: "CHANGE_ROLE"; userId: string; role: PlatformRole }
+  | { action: "REVOKE"; userId: string };
+
+export interface AdminChangePending {
+  id: string;
+  expiresAt: string;
+  /** Para onde o código foi ("ma***@gmail.com"). */
+  sentTo: string;
+  description: string;
+}
+
+/** Redefinir a senha de um usuário pela plataforma: o 1º passo manda o código (mesmo formato). */
+export type PasswordResetPending = AdminChangePending;
+
+export interface PasswordResetResult {
+  message: string;
+  email: string;
+  /** A senha provisória, para passar à pessoa (ela cria uma nova ao entrar). */
+  password: string;
+}
+
+export interface AdminChangeResult {
+  message: string;
+  passwordSetupSent: boolean;
+}
+
+export type AnalyticsStatus = SubscriptionStatus | "TRIAL_EXPIRED";
+export type AnalyticsSource = "REPRESENTATIVE" | "CUSTOMER" | "DIRECT";
+export type UsageBucket = "WEEK" | "MONTH" | "STOPPED" | "NEVER";
+
+export interface ConversionStats {
+  signups: number;
+  converted: number;
+  /** Ainda no teste (ou isentas sem compra). */
+  undecided: number;
+  /** % dos que já decidiram; null = ninguém ainda. */
+  rate: number | null;
+}
+
+export interface PlaceRow {
+  /** UF; null = sem endereço. */
+  state: string | null;
+  city?: string;
+  organizations: number;
+  paying: number;
+  stores: number;
+  share: number;
+}
+
+/** Painel da plataforma. Campos de dinheiro (`...InCents`, `money`) só vêm para o administrador. */
+export interface PlatformAnalytics {
+  period: { from: string | null; to: string | null; granularity: "DAY" | "MONTH" };
+  totals: {
+    /** Cadastradas no período. */
+    organizations: number;
+    /** De todas as datas. */
+    allOrganizations: number;
+    stores: number;
+    paying: number;
+    inTrial: number;
+    /** Pagaram pela 1ª vez no período (cadastradas em qualquer data). */
+    converted: number;
+    canceled: number;
+  };
+  conversion: ConversionStats;
+  money: { monthlyInCents: number; purchasesInCents: number; purchases: number } | null;
+  series: {
+    /** "AAAA-MM-DD" ou "AAAA-MM". */
+    bucket: string;
+    signups: number;
+    converted: number;
+    canceled: number;
+    purchasesInCents?: number;
+  }[];
+  byStatus: { status: AnalyticsStatus; count: number; share: number }[];
+  byState: PlaceRow[];
+  byCity: PlaceRow[];
+  byPlan: {
+    planId: string;
+    name: string;
+    paying: number;
+    purchased: number;
+    share: number;
+    monthlyInCents?: number;
+  }[];
+  /** Resposta do cadastro; null = conta de antes da pergunta. */
+  byDiscovery: (ConversionStats & { source: string | null; share: number })[];
+  discoveryOthers: { text: string; count: number }[];
+  bySource: (ConversionStats & { source: AnalyticsSource; share: number })[];
+  representatives: {
+    id: string;
+    name: string;
+    code: string;
+    removed: boolean;
+    signups: number;
+    rate: number | null;
+    sales: number;
+    bySubscription: number;
+    byPurchase: number;
+    monthlyInCents?: number;
+    purchasesInCents?: number;
+    commissionInCents?: number;
+  }[];
+  usage: {
+    total: number;
+    buckets: { bucket: UsageBucket; count: number; share: number }[];
+    inactive: {
+      organizationId: string;
+      name: string;
+      status: AnalyticsStatus;
+      createdAt: string;
+      lastSaleAt: string | null;
+      sales30d: number;
+      bucket: UsageBucket;
+    }[];
+  };
+}
+
 // ---- Indicação e descontos -------------------------------------------------------------------
 
 /** PENDING = indicado ainda não pagou; CONFIRMED = pagou (recompensa liberada); CANCELED = anulada. */
@@ -1066,8 +1542,12 @@ export type ReferralStatus = "PENDING" | "CONFIRMED" | "CANCELED";
 export type DiscountReason = "REFERRED" | "REFERRER";
 
 export interface ReferralRules {
-  discountPercent: number;
-  discountMonths: number;
+  /** Desconto de quem se cadastra com código (30% na 1ª mensalidade, desde 2026-12-14). */
+  referredPercent: number;
+  referredMonths: number;
+  /** Desconto do cliente que indicou, quando o indicado paga pela 1ª vez. */
+  referrerPercent: number;
+  referrerMonths: number;
   maxMonths: number;
 }
 
@@ -1097,21 +1577,75 @@ export interface OrganizationReferral {
   }[];
 }
 
+/** Acesso ao portal: convidado (nunca entrou) ou ativo (já entrou alguma vez). */
+export type PortalStatus = "INVITED" | "ACTIVE";
+
 export interface SalesRepresentative {
   id: string;
   name: string;
   phone: string;
+  /** Com acesso ao portal, é o login dele (a plataforma não troca pelo PATCH). */
   email: string | null;
   pixKey: string;
+  /** Quando o próprio representante trocou a chave pelo portal (null = a plataforma conferiu). */
+  pixKeyChangedAt: string | null;
   code: string;
-  commissionPercent: number;
   notes: string | null;
   createdAt: string;
   deletedAt: string | null;
+  /** null = sem acesso ao portal do representante. */
+  portal: { email: string; status: PortalStatus } | null;
   referrals: number;
   confirmed: number;
   toPayInCents: number;
   paidInCents: number;
+}
+
+/** Resposta do convite ao portal. */
+export type RepresentativeInviteResult = Omit<
+  SalesRepresentative,
+  "referrals" | "confirmed" | "toPayInCents" | "paidInCents"
+> & {
+  /** true = foi o link para criar a senha; false = a pessoa já usa o sistema e só entra. */
+  passwordSetupSent: boolean;
+};
+
+// ---- Portal do representante (/representante) --------------------------------------------------
+
+export interface RepresentativeReferral {
+  id: string;
+  /** Nome da distribuidora indicada (o portal não mostra CNPJ, contato nem lojas). */
+  organizationName: string;
+  createdAt: string;
+  status: ReferralStatus;
+  confirmedAt: string | null;
+  canceledAt: string | null;
+  /** Como pagou pela 1ª vez (só nas confirmadas). */
+  via: "SUBSCRIPTION" | "PURCHASE" | null;
+  planName: string | null;
+  commissionInCents: number | null;
+  commissionPaidAt: string | null;
+  /** Ainda não pagou e está no teste grátis: até quando. */
+  trialEndsAt: string | null;
+}
+
+export interface RepresentativePortal {
+  /** O que quem se cadastra pelo código ganha (vai na mensagem de divulgação). */
+  rules: ReferralRules;
+  id: string;
+  name: string;
+  code: string;
+  phone: string;
+  email: string | null;
+  pixKey: string;
+  pixKeyChangedAt: string | null;
+  totals: { referrals: number; confirmed: number; toPayInCents: number; paidInCents: number };
+  referrals: RepresentativeReferral[];
+}
+
+export interface PixKeyBody {
+  pixKey: string;
+  password: string;
 }
 
 export interface RepresentativeBody {
@@ -1120,7 +1654,6 @@ export interface RepresentativeBody {
   email?: string | null;
   pixKey: string;
   code?: string;
-  commissionPercent: number;
   notes?: string | null;
 }
 
@@ -1137,6 +1670,8 @@ export interface PlatformReferral {
   commissionPaidAt: string | null;
   commissionNote: string | null;
   confirmedPlan: { id: string; name: string } | null;
+  /** A compra do sistema que confirmou (null = confirmada pela 1ª mensalidade, ou ainda não). */
+  confirmedPurchase: { id: string; amountInCents: number } | null;
   referredOrganization: {
     id: string;
     name: string;
@@ -1168,7 +1703,6 @@ export interface ReferralSummary {
     id: string;
     name: string;
     code: string;
-    commissionPercent: number;
     referrals: number;
     confirmed: number;
     toPayInCents: number;
