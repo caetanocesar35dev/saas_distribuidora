@@ -51,6 +51,44 @@ describe('SuppliersService e saldo de cascos por fornecedor', () => {
     );
 
   describe('cadastro', () => {
+    it('cadastro completo: CNPJ normalizado, telefone só com dígitos, contato e observação; vazio apaga', async () => {
+      const s = await as(() =>
+        service.create(w.company.id, {
+          name: 'Ambev',
+          cnpj: '07.526.557/0001-00',
+          phone: '(81) 3333-4444',
+          contactName: 'Carlos',
+          notes: 'Entrega às terças',
+        }),
+      );
+      expect(s).toMatchObject({
+        cnpj: '07526557000100',
+        phone: '8133334444',
+        contactName: 'Carlos',
+        notes: 'Entrega às terças',
+      });
+
+      // campo ausente não mexe; texto vazio apaga
+      const edited = await as(() =>
+        service.update(w.company.id, s.id, { phone: '', notes: '' }),
+      );
+      expect(edited).toMatchObject({
+        cnpj: '07526557000100',
+        phone: null,
+        contactName: 'Carlos',
+        notes: null,
+      });
+
+      await expect(
+        as(() =>
+          service.create(w.company.id, {
+            name: 'Outro',
+            cnpj: '11.111.111/1111-11',
+          }),
+        ),
+      ).rejects.toBeInstanceOf(BadRequestException);
+    });
+
     it('cria, renomeia e lista por nome; nome repetido é recusado, inclusive de excluído', async () => {
       const ambev = await as(() =>
         service.create(w.company.id, { name: 'Ambev' }),

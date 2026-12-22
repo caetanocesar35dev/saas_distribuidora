@@ -191,6 +191,25 @@ Em desenvolvimento, os links de e-mail (redefinir senha, convite) aparecem no lo
   informar") continua funcionando e fica fora do saldo. Em Movimentações, a coluna "Cliente ou
   fornecedor" mostra Ambev e o filtro de fornecedor mostra só as trocas com ele. Como atendente:
   escolhe o fornecedor e vê a aba, mas não vê Configurações.
+- [ ] Transferência entre lojas (2026-12-18), como dono: em Estoque › "Transferir para outra loja",
+  escolher a outra loja, pôr 10 unidades de um produto e 1 fardo de outro, 2 cascos vazios de Litrão e
+  uma observação, e confirmar. As duas lojas mostram a transferência na aba Transferências ("Enviada
+  para ..." / "Recebida de ...") e o estoque muda nas duas na hora. Custo: se o destino tinha 10 a
+  R$ 5,00 e a origem manda 10 a R$ 4,00, o custo lá vira R$ 4,50, e o preço de venda do destino não
+  muda. Produto que o destino não vendia aparece lá com o preço da origem. Em Vasilhames › Movimentações
+  das duas lojas aparecem "Enviado para outra loja" e "Recebido de outra loja" (o casco das garrafas
+  cheias e os vazios). Pedir mais do que tem no estoque é recusado e nada muda.
+- [ ] Quem pode transferir: o gerente geral transfere entre quaisquer lojas; o gerente que é gerente
+  numa loja só não vê o botão (ou só vê as lojas em que também é gerente); o atendente não vê o botão
+  nem as abas Transferências e Movimentações.
+- [ ] Movimentações do produto: dar entrada de 12, ajustar o estoque com o motivo "quebra" e cadastrar
+  um produto numa loja com estoque. No menu do produto, "Movimentações" mostra cada uma com a
+  quantidade, o estoque depois, o motivo e quem fez; a aba Movimentações do Estoque mostra as de todos
+  os produtos, inclusive as transferências ("Para ..." / "De ...").
+- [ ] Fornecedor completo: em Configurações › Fornecedores › "Novo fornecedor", digitar um CNPJ válido
+  (a consulta preenche o nome e o telefone, se vazios), o contato e uma observação, e salvar; a lista
+  mostra CNPJ, telefone e contato. CNPJ inválido é recusado ("CNPJ inválido."). Editar, apagar o
+  contato e salvar: some da lista. Excluir e reativar continuam funcionando.
 - [x] Produtos › Categorias: criar, renomear, tentar excluir uma com produto (recusa), excluir uma
   vazia e reativar em "Mostrar só as excluídas".
 - [x] Filtrar por categoria e por "Sem categoria" em Produtos, Estoque, PDV e comanda.
@@ -287,6 +306,10 @@ Em desenvolvimento, os links de e-mail (redefinir senha, convite) aparecem no lo
   lojas; "Quero comprar" no Básico e "Fazer o pedido": aparece "Pedido esperando pagamento" com o
   valor e o WhatsApp (mensagem com o plano, o valor e a empresa). Pedir o Avançado cancela o do
   Básico. "Cancelar pedido" tira o aviso. Como outro dono ou gerente, a parte de compra não aparece.
+- [ ] "Li e aceito" no pedido de compra (2026-12-18): no diálogo do "Quero comprar", o "Fazer o
+  pedido" fica apagado até marcar "Li e aceito os Termos de uso"; o link abre os Termos direto no
+  item 4 (Compra do sistema). Fechar e abrir de novo desmarca a caixa. Em Plataforma › Compras, o
+  pedido mostra "Aceitou os termos (versão de 16/12/2026) em ...".
 - [ ] Como `admin@plataforma.com`, em Plataforma › Compras: o pedido aparece em "Esperando
   pagamento"; "Pagamento recebido" deixa a organização Isenta (vitalícia) com o plano e o motivo
   "Comprou o plano Básico (R$ 6.444,00 em ...)". Voltando como dono: Assinatura mostra "Sem
@@ -304,6 +327,14 @@ Em desenvolvimento, os links de e-mail (redefinir senha, convite) aparecem no lo
   compra do Básico e "A pagar · compra do Básico"; pedir e confirmar a diferença para o Avançado não
   muda a comissão. Pondo um plano com comissão R$ 0, a indicação confirma com "Sem comissão" e sem o
   botão "Pix enviado".
+- [ ] E-mails da assinatura (2026-12-18), com o SMTP configurado e a conta de teste com um e-mail
+  seu: como dono, trocar de plano em Assinatura › Planos: chega "Plano alterado para ..." com os
+  limites, a mensalidade e "Se não foi você". Como `admin@plataforma.com`, pôr a organização em Ativa
+  (vinda de Teste ou Vencida): chega "Pagamento confirmado" com o plano e o valor por mês; salvar Ativa
+  de novo não manda outro. Pôr em Cancelada: chega "Assinatura cancelada" (somente leitura, o que
+  continua liberado e como voltar). Trocar só o plano pela plataforma: chega "A nossa equipe alterou o
+  plano". Confirmar uma compra em Compras: chega "Compra confirmada" com o valor e os 7 dias para
+  desistir. O botão "Ver minha assinatura" abre a tela Assinatura da empresa.
 
 ## 10a. Indicação e descontos
 
@@ -478,8 +509,8 @@ dois últimos só com a impressora.
 - [x] Usar no celular e no tablet, principalmente o PDV.
 - [x] Botão "?" de várias telas: cada um abre o artigo certo da Central de Dúvidas.
 - [x] testar emails, especialmente de redefinir senha
-- [ ] Rodar `npm run mail:test -- seu@email.com` em `backend/` e conferir os 16 e-mails no Gmail e no
-  celular (boas-vindas, senha alterada, indicação confirmada, portal do representante e chave Pix são novos;
+- [ ] Rodar `npm run mail:test -- seu@email.com` em `backend/` e conferir os 19 e-mails no Gmail e no
+  celular (pagamento confirmado, compra confirmada, plano alterado e assinatura cancelada são novos;
   o convite e o acesso ao portal vêm nas duas versões).
 - [x] Criar uma conta com um e-mail real: chega o de boas-vindas com a data do fim do teste.
 - [x] Trocar a senha em Minha conta: chega "Sua senha foi alterada".

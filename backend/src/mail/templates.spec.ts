@@ -3,7 +3,10 @@ import {
   inviteEmail,
   passwordChangedEmail,
   passwordResetEmail,
+  paymentConfirmedEmail,
+  planChangedEmail,
   referralRewardEmail,
+  subscriptionCanceledEmail,
   subscriptionReminderEmail,
   welcomeEmail,
 } from './templates';
@@ -94,6 +97,106 @@ describe('templates de e-mail', () => {
     const one = referralRewardEmail('Ana', 'Bar do Zé', 1, 20, url);
     expect(one.subject).toContain('1 mês com 20%');
     expect(one.text).toContain('Bar do Zé se cadastrou');
+  });
+
+  describe('assinatura: pagamento, plano e cancelamento', () => {
+    const subscriptionUrl = 'http://localhost:3000/empresa/abc/assinatura';
+
+    it('mensalidade paga: plano e valor por mês, botão para a assinatura, sem nota fiscal', () => {
+      const email = paymentConfirmedEmail(
+        'Ana',
+        {
+          organizationName: 'Bebidas Centro',
+          planName: 'Básico',
+          amount: 'R$ 179,00',
+          kind: 'subscription',
+        },
+        subscriptionUrl,
+      );
+      expect(email.subject).toBe(
+        'Pagamento confirmado - Minha Distribuidora Online',
+      );
+      expect(email.text).toContain('assinatura de Bebidas Centro');
+      expect(email.text).toContain('Plano: Básico, R$ 179,00 por mês.');
+      expect(email.text).toContain(`Ver minha assinatura: ${subscriptionUrl}`);
+      expect(email.text).toContain('não é nota fiscal');
+    });
+
+    it('compra: pagamento único e o prazo de desistência; sem prazo, não fala em desistir', () => {
+      const info = {
+        organizationName: 'Bebidas Centro',
+        planName: 'Avançado',
+        amount: 'R$ 8.964,00',
+        kind: 'purchase' as const,
+      };
+      const email = paymentConfirmedEmail(
+        'Ana',
+        { ...info, withdrawalDays: 7 },
+        subscriptionUrl,
+      );
+      expect(email.subject).toBe(
+        'Compra confirmada - Minha Distribuidora Online',
+      );
+      expect(email.text).toContain('Valor pago: R$ 8.964,00, pagamento único.');
+      expect(email.text).toContain('não paga mais mensalidade');
+      expect(email.text).toContain('desistir em até 7 dias');
+      expect(
+        paymentConfirmedEmail('Ana', info, subscriptionUrl).text,
+      ).not.toContain('desistir');
+    });
+
+    it('plano alterado: limites no singular e sem limite; aviso de segurança quando foi o dono', () => {
+      const base = {
+        organizationName: 'Bebidas Centro',
+        fromPlanName: 'Básico',
+        toPlanName: 'Essencial',
+        maxStores: 1,
+        maxEmployees: 7,
+        monthlyPrice: 'R$ 99,00',
+        changedBy: 'owner' as const,
+      };
+      const byOwner = planChangedEmail('Ana', base, subscriptionUrl);
+      expect(byOwner.subject).toBe(
+        'Plano alterado para Essencial - Minha Distribuidora Online',
+      );
+      expect(byOwner.text).toContain('até 1 loja e até 7 funcionários');
+      expect(byOwner.text).toContain(
+        'R$ 99,00 por mês, vale a partir da próxima mensalidade',
+      );
+      expect(byOwner.text).toContain('Se não foi você');
+
+      const byPlatform = planChangedEmail(
+        'Ana',
+        {
+          ...base,
+          maxStores: null,
+          maxEmployees: null,
+          monthlyPrice: null,
+          changedBy: 'platform',
+        },
+        subscriptionUrl,
+      );
+      expect(byPlatform.text).toContain('A nossa equipe alterou o plano');
+      expect(byPlatform.text).toContain(
+        'lojas sem limite e funcionários sem limite',
+      );
+      expect(byPlatform.text).toContain('continua sem mensalidade');
+    });
+
+    it('cancelada: somente leitura, o que continua liberado e como voltar; escapa o nome no HTML', () => {
+      const email = subscriptionCanceledEmail(
+        'Ana',
+        'Bar & Cia',
+        subscriptionUrl,
+      );
+      expect(email.subject).toBe(
+        'Assinatura cancelada - Minha Distribuidora Online',
+      );
+      expect(email.text).toContain('somente leitura');
+      expect(email.text).toContain('receber fiado ficam bloqueados');
+      expect(email.text).toContain('assinar de novo');
+      expect(email.html).toContain('Bar &amp; Cia');
+    });
   });
 
   it('escapa o texto variável no HTML (nome, empresa) e não no texto puro', () => {

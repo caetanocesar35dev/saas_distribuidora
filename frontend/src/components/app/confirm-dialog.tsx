@@ -25,6 +25,7 @@ export function ConfirmDialog({
   cancelLabel = "Cancelar",
   destructive,
   pending,
+  confirmDisabled,
   onConfirm,
   children,
 }: {
@@ -36,6 +37,8 @@ export function ConfirmDialog({
   cancelLabel?: string;
   destructive?: boolean;
   pending?: boolean;
+  /** Desliga o botão de confirmar sem mostrar "Aguarde..." (ex.: falta marcar "Li e aceito"). */
+  confirmDisabled?: boolean;
   onConfirm: () => void;
   children?: ReactNode;
 }) {
@@ -51,7 +54,7 @@ export function ConfirmDialog({
           <AlertDialogCancel disabled={pending}>{cancelLabel}</AlertDialogCancel>
           <AlertDialogAction
             variant={destructive ? "destructive" : "default"}
-            disabled={pending}
+            disabled={pending || confirmDisabled}
             onClick={onConfirm}
           >
             {pending ? "Aguarde..." : confirmLabel}

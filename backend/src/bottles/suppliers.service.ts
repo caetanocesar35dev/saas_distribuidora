@@ -1,9 +1,11 @@
 import {
+  BadRequestException,
   ConflictException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
 import { AuditContext } from '../audit/audit-context';
+import { isValidCnpj, normalizeCnpj } from '../common/utils/document';
 import { PrismaService } from '../prisma/prisma.service';
 import {
   CreateSupplierDto,
@@ -15,13 +17,38 @@ const SELECT = {
   id: true,
   companyId: true,
   name: true,
+  cnpj: true,
+  phone: true,
+  contactName: true,
+  notes: true,
   createdAt: true,
   deletedAt: true,
 };
 
 /**
- * Fornecedores da empresa (decidido pelo usuário, 2026-11-24): só o nome, para anotar no envio e no
- * recebimento de cascos. Excluir só tira da escolha: as movimentações feitas continuam com ele.
+ * Campos opcionais do cadastro completo: ausente não mexe, texto vazio apaga. O CNPJ é alfanumérico
+ * (normalizeCnpj) e o telefone fica só com os dígitos.
+ */
+function details(dto: UpdateSupplierDto) {
+  const text = (value: string | undefined) =>
+    value === undefined ? undefined : value || null;
+  let cnpj: string | null | undefined = text(dto.cnpj);
+  if (cnpj) {
+    cnpj = normalizeCnpj(cnpj);
+    if (!isValidCnpj(cnpj)) throw new BadRequestException('CNPJ inválido.');
+  }
+  const phone = text(dto.phone);
+  return {
+    cnpj,
+    phone: phone ? phone.replace(/\D/g, '') : phone,
+    contactName: text(dto.contactName),
+    notes: text(dto.notes),
+  };
+}
+
+/**
+ * Fornecedores da empresa (decidido pelo usuário, 2026-11-24; cadastro completo em 2026-12-18), para
+ * anotar no envio e no recebimento de cascos. Excluir só tira da escolha: as movimentações feitas continuam com ele.
  */
 @Injectable()
 export class SuppliersService {
@@ -59,7 +86,7 @@ export class SuppliersService {
   async create(companyId: string, dto: CreateSupplierDto) {
     await this.assertNameFree(companyId, dto.name);
     return this.prisma.supplier.create({
-      data: { companyId, name: dto.name },
+      data: { companyId, name: dto.name, ...details(dto) },
       select: SELECT,
     });
   }
@@ -69,7 +96,7 @@ export class SuppliersService {
     if (dto.name) await this.assertNameFree(companyId, dto.name, id);
     return this.prisma.supplier.update({
       where: { id },
-      data: { name: dto.name },
+      data: { name: dto.name, ...details(dto) },
       select: SELECT,
     });
   }

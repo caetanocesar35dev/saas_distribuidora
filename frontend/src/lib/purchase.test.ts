@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { purchasablePlans, purchaseOffer, purchaseWhatsappMessage } from "./purchase";
+import {
+  purchasablePlans,
+  purchaseOffer,
+  purchaseTermsLabel,
+  purchaseWhatsappMessage,
+} from "./purchase";
 
 const plan = (id: string, purchasePriceInCents: number | null) => ({
   id,
@@ -52,5 +57,21 @@ describe("purchaseWhatsappMessage", () => {
     expect(text).toContain("Empresa: Distribuidora X");
     expect(text).toMatch(/R\$\s?6\.444,00/);
     expect(purchaseWhatsappMessage("X", "Rede", 100, true)).toContain("pagando a diferença");
+  });
+});
+
+describe("purchaseTermsLabel", () => {
+  it("mostra a versão aceita e quando", () => {
+    const label = purchaseTermsLabel({
+      termsAcceptedAt: "2026-12-18T13:30:00.000Z",
+      termsVersion: "2026-12-16",
+    });
+    expect(label).toMatch(/^Aceitou os termos \(versão de 16\/12\/2026\) em 18\/12\/2026/);
+  });
+
+  it("pedido de antes da regra: sem aceite", () => {
+    expect(purchaseTermsLabel({ termsAcceptedAt: null, termsVersion: null })).toBe(
+      "Sem aceite dos termos (pedido de antes da regra)",
+    );
   });
 });

@@ -9,7 +9,7 @@ export function LegalPage({ title, sections }: { title: string; sections: LegalS
         <p className="mt-1 text-sm text-muted-foreground">Versão de {TERMS_UPDATED_AT}</p>
       </header>
       {sections.map((section) => (
-        <section key={section.title} className="space-y-2">
+        <section key={section.title} id={section.id} className="scroll-mt-6 space-y-2">
           <h2 className="font-semibold">{section.title}</h2>
           {section.paragraphs.map((paragraph) => (
             <p key={paragraph} className="text-sm leading-relaxed text-muted-foreground">

@@ -1,7 +1,6 @@
 import {
   ConflictException,
   Injectable,
-  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -11,6 +10,7 @@ import { paginate, pageArgs } from '../common/dto/pagination.dto';
 import { roundMoney, roundUnitCost } from '../common/utils/money';
 import { Env } from '../config/env';
 import { PrismaService } from '../prisma/prisma.service';
+import { recordStockMovement } from '../stock/stock-rules';
 import {
   AddStoreProductDto,
   ListStoreProductsQuery,
@@ -44,8 +44,6 @@ const SELECT = {
 
 @Injectable()
 export class StoreProductsService {
-  private readonly logger = new Logger(StoreProductsService.name);
-
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditContext,
@@ -131,16 +129,33 @@ export class StoreProductsService {
       stock: dto.stock ?? 0,
       isActive: true,
     };
-    const saved = existing
-      ? await this.audit.withDeleted(() =>
-          this.prisma.storeProduct.update({
-            where: { id: existing.id },
-            data: { ...data, deletedAt: null },
-          }),
-        )
-      : await this.prisma.storeProduct.create({
-          data: { storeId, productId: dto.productId, ...data },
+    const saved = await this.prisma.$transaction(async (tx) => {
+      const row = existing
+        ? await this.audit.withDeleted(() =>
+            tx.storeProduct.update({
+              where: { id: existing.id },
+              data: { ...data, deletedAt: null },
+            }),
+          )
+        : await tx.storeProduct.create({
+            data: { storeId, productId: dto.productId, ...data },
+          });
+      // O estoque informado ao pôr o produto na loja também fica nas movimentações.
+      const before = existing?.stock ?? 0;
+      if (row.stock !== before)
+        await recordStockMovement(tx, {
+          storeId,
+          storeProductId: row.id,
+          type: existing ? 'ADJUSTMENT' : 'ENTRY',
+          quantity: row.stock - before,
+          stockAfter: row.stock,
+          costPrice: row.costPrice,
+          reason: existing
+            ? 'Produto posto de volta na loja'
+            : 'Estoque inicial',
         });
+      return row;
+    });
     return this.get(storeId, saved.id);
   }
 
@@ -165,29 +180,58 @@ export class StoreProductsService {
     return this.get(storeId, id);
   }
 
-  /** Entrada de mercadoria: incremento atômico. */
+  /** Entrada de mercadoria: incremento atômico, gravado nas movimentações. */
   async stockEntry(storeId: string, id: string, quantity: number) {
-    const result = await this.prisma.storeProduct.updateMany({
-      where: { id, storeId },
-      data: { stock: { increment: quantity } },
+    await this.prisma.$transaction(async (tx) => {
+      const result = await tx.storeProduct.updateMany({
+        where: { id, storeId },
+        data: { stock: { increment: quantity } },
+      });
+      if (result.count === 0)
+        throw new NotFoundException('Produto não encontrado nesta loja.');
+      const after = await tx.storeProduct.findUniqueOrThrow({
+        where: { id },
+        select: { stock: true, costPrice: true },
+      });
+      await recordStockMovement(tx, {
+        storeId,
+        storeProductId: id,
+        type: 'ENTRY',
+        quantity,
+        stockAfter: after.stock,
+        costPrice: after.costPrice,
+      });
     });
-    if (result.count === 0)
-      throw new NotFoundException('Produto não encontrado nesta loja.');
     return this.get(storeId, id);
   }
 
-  /** Ajuste de inventário: define o estoque contado. O motivo vai para o log (sem coluna própria). */
+  /**
+   * Ajuste de inventário: define o estoque contado. A diferença e o motivo ficam nas movimentações
+   * (item 20 do a_fazer, resolvido junto com a transferência em 2026-12-18).
+   */
   async stockAdjustment(storeId: string, id: string, dto: StockAdjustmentDto) {
-    const before = await this.get(storeId, id);
-    await this.prisma.storeProduct.updateMany({
-      where: { id, storeId },
-      data: { stock: dto.newStock },
+    await this.get(storeId, id);
+    await this.prisma.$transaction(async (tx) => {
+      // Trava a linha: uma venda no meio não pode deixar a diferença gravada errada.
+      await tx.$queryRaw`SELECT id FROM tb_store_products WHERE id = ${id} AND "storeId" = ${storeId} FOR UPDATE`;
+      const before = await tx.storeProduct.findUniqueOrThrow({
+        where: { id },
+        select: { stock: true, costPrice: true },
+      });
+      await tx.storeProduct.update({
+        where: { id },
+        data: { stock: dto.newStock },
+      });
+      await recordStockMovement(tx, {
+        storeId,
+        storeProductId: id,
+        type: 'ADJUSTMENT',
+        quantity: dto.newStock - before.stock,
+        stockAfter: dto.newStock,
+        costPrice: before.costPrice,
+        reason: dto.reason,
+      });
     });
-    // TODO(decisão-produto): o motivo do ajuste não tem coluna no schema, então fica só no log.
-    // Guardá-lo no banco exigiria mudar o schema (parada P9).
-    this.logger.log(
-      `Ajuste de inventário loja=${storeId} item=${id}: ${before.stock} -> ${dto.newStock}. Motivo: ${dto.reason}`,
-    );
     return this.get(storeId, id);
   }
 

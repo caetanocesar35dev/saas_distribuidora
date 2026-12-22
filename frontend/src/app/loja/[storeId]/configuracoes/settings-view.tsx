@@ -62,8 +62,8 @@ export function SettingsView() {
                 Fornecedores
               </CardTitle>
               <CardDescription>
-                Com quem a loja troca vasilhames. Escolha o fornecedor ao enviar ou receber
-                vasilhames para ver o saldo de cascos com cada um.
+                Com quem a loja troca vasilhames, com CNPJ, telefone e contato. Escolha o
+                fornecedor ao enviar ou receber vasilhames para ver o saldo de cascos com cada um.
               </CardDescription>
             </CardHeader>
             <CardContent>

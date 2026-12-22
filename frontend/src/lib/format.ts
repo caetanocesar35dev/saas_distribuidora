@@ -1,5 +1,6 @@
 import type {
   BottleMovementType,
+  StockMovementType,
   NotificationType,
   PaymentMethod,
   Role,
@@ -288,7 +289,10 @@ export function formatMoneyTyping(next: string, prev: string): string {
   const comma = t.indexOf(",");
   if (comma >= 0) {
     int = t.slice(0, comma);
-    dec = t.slice(comma + 1).replace(/\D/g, "").slice(0, 2);
+    dec = t
+      .slice(comma + 1)
+      .replace(/\D/g, "")
+      .slice(0, 2);
   } else if (!typing && (t.match(/\./g) ?? []).length === 1 && !/^\d{1,3}\.\d{3}$/.test(t)) {
     // Colado "10.50": o ponto é a casa decimal.
     [int, dec] = t.split(".");
@@ -336,6 +340,15 @@ export const BOTTLE_MOVEMENT_LABEL: Record<BottleMovementType, string> = {
   SUPPLIER_SEND: "Envio ao fornecedor",
   SUPPLIER_RECEIVE: "Recebimento do fornecedor",
   MANUAL_ADJUSTMENT: "Ajuste manual",
+  TRANSFER_OUT: "Enviado para outra loja",
+  TRANSFER_IN: "Recebido de outra loja",
+};
+
+export const STOCK_MOVEMENT_LABEL: Record<StockMovementType, string> = {
+  ENTRY: "Entrada",
+  ADJUSTMENT: "Ajuste",
+  TRANSFER_OUT: "Enviado para outra loja",
+  TRANSFER_IN: "Recebido de outra loja",
 };
 
 /**
@@ -375,9 +388,7 @@ export function saleBottleSummary(m: {
   const n = Math.abs(m.quantity);
   if (m.type === "CUSTOMER_PURCHASE") {
     const what = `comprou ${formatInt(n)} ${n === 1 ? "casco" : "cascos"}`;
-    return m.unitPrice === null
-      ? what
-      : `${what} (${formatMoney(roundMoney(m.unitPrice * n))})`;
+    return m.unitPrice === null ? what : `${what} (${formatMoney(roundMoney(m.unitPrice * n))})`;
   }
   return m.quantity > 0 ? `devolveu ${formatInt(n)}` : `levou ${formatInt(n)}`;
 }

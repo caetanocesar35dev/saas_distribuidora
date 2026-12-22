@@ -4,7 +4,9 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { MailService } from '../mail/mail.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { notifyPlanChanged } from './billing-notices';
 import {
   countEmployees,
   countStores,
@@ -14,7 +16,10 @@ import {
 
 @Injectable()
 export class OrganizationsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly mail: MailService,
+  ) {}
 
   /** Organizações em que o usuário é o responsável ou tem acesso por alguma company. */
   async mine(userId: string) {
@@ -89,7 +94,11 @@ export class OrganizationsService {
     const [org, plan] = await Promise.all([
       this.prisma.organization.findFirst({
         where: { id: organizationId },
-        select: { planId: true, subscriptionStatus: true },
+        select: {
+          planId: true,
+          subscriptionStatus: true,
+          plan: { select: { name: true } },
+        },
       }),
       this.prisma.plan.findFirst({
         where: { id: planId },
@@ -128,6 +137,13 @@ export class OrganizationsService {
         data: { planId: plan.id },
       });
     });
+    await notifyPlanChanged(
+      this.prisma,
+      this.mail,
+      organizationId,
+      org.plan.name,
+      'owner',
+    );
     return { message: `Plano alterado para ${plan.name}.`, plan };
   }
 }

@@ -5,7 +5,7 @@
 > rotas, mas ainda não descreve os corpos nem as respostas: para isso, veja os DTOs (`src/**/dto/*.ts`) e
 > os services. O frontend mantém esses contratos em `frontend/src/lib/api/types.ts`.
 
-Total: **187 rotas**. Todas começam com `/api`.
+Total: **192 rotas**. Todas começam com `/api`.
 
 ## Como ler
 
@@ -30,6 +30,7 @@ Total: **187 rotas**. Todas começam com `/api`.
 - `POST /companies/:companyId/stores/:id/restore`: reativa a loja excluída respeitando o limite de lojas do plano (409 se já estiver no limite). `POST /companies/:companyId/members/:membershipId/restore` devolve à pessoa removida as lojas e os papéis que ela tinha ao sair (409 se todas essas lojas foram excluídas).
 - **Gerente geral** (`Membership.isGeneralManager`): é MANAGER em todas as lojas da empresa (também nas criadas depois) e passa nas rotas "OWNER ou gerente geral" (painel e histórico da empresa, editar loja, equipe). Na equipe, não mexe em donos nem em outro gerente geral e não dá o papel de dono (403). Mudar o papel ou tirar de uma loja quem é gerente geral → 409 (desmarque antes). `PUT /companies/:companyId/members/:membershipId/general-manager` `{ isGeneralManager }` é só do dono (409 para dono ou a própria pessoa).
 - `POST /auth/signup`: exige `acceptTerms: true` (aceite dos termos de uso e da política de privacidade). `referralCode` (opcional) é o código de indicação de um cliente ou representante: 400 se não existir; grava a indicação pendente e o desconto de quem se cadastrou.
+- `POST /organizations/:organizationId/purchase` `{ planId, acceptTerms }`: pede a compra do sistema; exige `acceptTerms: true` (400 sem ele) e grava no pedido `termsAcceptedAt` e `termsVersion` (a versão dos termos em vigor).
 - `GET /organizations/:organizationId/referral` ("Indique e ganhe"): cria o código da organização na primeira chamada. A recompensa de quem indicou (desconto do cliente ou comissão do representante) só vale quando o indicado paga pela 1ª vez: hoje, quando `PATCH /platform/organizations/:id` põe `subscriptionStatus: ACTIVE` ou `POST /platform/purchases/:id/confirm` confirma uma compra. Uma só por indicação.
 - Comissão do representante: valor fixo por plano, `subscriptionCommissionInCents` (o indicado assinou) e `purchaseCommissionInCents` (comprou), editados por `PATCH /platform/plans/:id` (tela Plataforma › Comissões). `GET /plans` (público) nunca traz esses campos.
 - `POST /platform/referrals/:id/commission-paid`: só indicação de representante já confirmada, com comissão maior que R$ 0 e ainda não paga (409 nos outros casos). `POST /platform/referrals/:id/cancel` anula a indicação e os meses de desconto não usados (409 se a comissão já foi paga).
@@ -315,6 +316,16 @@ Total: **187 rotas**. Todas começam com `/api`.
 | GET | `/api/stores/:storeId/sales/:id` | Loja: EMPLOYEE ou mais | Funciona |
 | POST | `/api/stores/:storeId/sales/:id/cancel` | Loja: MANAGER ou mais | Bloqueada (402) |
 | POST | `/api/stores/:storeId/sales/late` | Loja: MANAGER ou mais | Bloqueada (402) |
+
+## stock
+
+| Método | Rota | Quem pode | Em somente leitura |
+|---|---|---|---|
+| GET | `/api/stores/:storeId/stock-movements` | Loja: MANAGER ou mais | Funciona |
+| GET | `/api/stores/:storeId/stock-transfers` | Loja: MANAGER ou mais | Funciona |
+| POST | `/api/stores/:storeId/stock-transfers` | Loja: MANAGER ou mais | Bloqueada (402) |
+| GET | `/api/stores/:storeId/stock-transfers/:id` | Loja: MANAGER ou mais | Funciona |
+| GET | `/api/stores/:storeId/stock-transfers/destinations` | Loja: MANAGER ou mais | Funciona |
 
 ## stores
 

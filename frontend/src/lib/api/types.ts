@@ -22,7 +22,9 @@ export type BottleMovementType =
   | "CUSTOMER_PURCHASE"
   | "SUPPLIER_SEND"
   | "SUPPLIER_RECEIVE"
-  | "MANUAL_ADJUSTMENT";
+  | "MANUAL_ADJUSTMENT"
+  | "TRANSFER_OUT"
+  | "TRANSFER_IN";
 export type ManualBottleMovementType = "SUPPLIER_SEND" | "SUPPLIER_RECEIVE" | "MANUAL_ADJUSTMENT";
 /** EXEMPT = isenta de mensalidade (parceira ou valor único), até `exemptUntil` (null = vitalícia). */
 export type SubscriptionStatus = "TRIAL" | "ACTIVE" | "PAST_DUE" | "CANCELED" | "EXEMPT";
@@ -179,7 +181,16 @@ export interface PlanPurchase {
   requestedBy: { id: string; name: string; email: string };
   paidAt: string | null;
   canceledAt: string | null;
+  /** "Li e aceito" os termos ao pedir: quando e qual versão. Null nos pedidos de antes da regra. */
+  termsAcceptedAt: string | null;
+  termsVersion: string | null;
   createdAt: string;
+}
+
+/** `POST /organizations/:id/purchase`: sem `acceptTerms: true` a API recusa (400). */
+export interface RequestPurchaseBody {
+  planId: string;
+  acceptTerms: boolean;
 }
 
 /** `GET /organizations/:id/purchase` (só o responsável pela assinatura). */
@@ -501,13 +512,87 @@ export interface ManualBottleMovementBody {
   supplierId?: string;
 }
 
-/** Fornecedor da empresa: só o nome (não tem acesso ao sistema). */
+/** Fornecedor da empresa (não tem acesso ao sistema). Cadastro completo: tudo opcional, menos o nome. */
 export interface Supplier {
   id: string;
   companyId: string;
   name: string;
+  /** CNPJ sem máscara, em maiúsculas. */
+  cnpj: string | null;
+  /** Telefone ou WhatsApp, só dígitos. */
+  phone: string | null;
+  contactName: string | null;
+  notes: string | null;
   createdAt: string;
   deletedAt: string | null;
+}
+
+/** Criar ou editar fornecedor. Na edição, texto vazio apaga o campo. */
+export interface SupplierBody {
+  name: string;
+  cnpj?: string;
+  phone?: string;
+  contactName?: string;
+  notes?: string;
+}
+
+// ---- Transferência entre lojas e movimentações de estoque ------------------------------------
+
+export type StockMovementType = "ENTRY" | "ADJUSTMENT" | "TRANSFER_OUT" | "TRANSFER_IN";
+
+export interface StoreRef {
+  id: string;
+  name: string;
+}
+
+/** `GET /stores/:storeId/stock-transfers`: enviada ou recebida pela loja. */
+export interface StockTransfer {
+  id: string;
+  fromStore: StoreRef;
+  toStore: StoreRef;
+  note: string | null;
+  createdAt: string;
+  /** Nome de quem fez. */
+  author: string | null;
+  items: {
+    storeProductId: string;
+    code: string;
+    name: string;
+    packQuantity: number;
+    /** Unidades transferidas. */
+    quantity: number;
+    /** Custo da unidade na origem. */
+    costPrice?: number;
+  }[];
+  /** Cascos: dentro dos produtos cheios (`empty: false`) ou mandados vazios. */
+  bottles: { bottleType: StoreRef; quantity: number; empty: boolean }[];
+}
+
+export interface StockTransferBody {
+  toStoreId: string;
+  /** Unidades avulsas e embalagens (fardos), como na venda. */
+  items?: { storeProductId: string; quantity: number; packs?: number }[];
+  /** Cascos vazios mandados sozinhos. */
+  bottles?: { bottleTypeId: string; quantity: number }[];
+  note?: string;
+}
+
+/** `GET /stores/:storeId/stock-movements`: entradas, ajustes (com motivo) e transferências. */
+export interface StockMovement {
+  id: string;
+  type: StockMovementType;
+  /** Positivo entra na loja, negativo sai. */
+  quantity: number;
+  stockAfter: number;
+  costPrice?: number;
+  reason: string | null;
+  createdAt: string;
+  storeProductId: string;
+  product: { code: string; name: string };
+  /** A outra loja da transferência (para onde foi ou de onde veio). */
+  otherStore: StoreRef | null;
+  transferId: string | null;
+  author: string | null;
 }
 
 /** `GET /stores/:storeId/supplier-bottle-balances`: cascos com cada fornecedor nesta loja. */

@@ -75,6 +75,7 @@ export const assinatura: Article[] = [
       'Só o responsável pela assinatura pode tratar disso. Os outros donos e funcionários veem o aviso "fale com o responsável".',
       "Não quer pagar mensalidade? Dá para comprar o plano de uma vez e usar para sempre: veja Comprar o sistema, na mesma tela (artigo Comprar o sistema, sem mensalidade). A conta comprada aparece em Assinatura como Isenta, sem mensalidade.",
       "Conta isenta combinada com o suporte (parceira) com data limite: faltando 15 dias aparece um aviso, e depois da data o sistema fica somente para consulta até você falar com o suporte para renovar, assinar ou comprar um plano.",
+      "Quando o pagamento é confirmado, o responsável pela assinatura recebe o e-mail Pagamento confirmado, com o plano e o valor (guarde como comprovante; não é nota fiscal). Se a assinatura for cancelada, chega o e-mail Assinatura cancelada, dizendo o que continua liberado e como voltar.",
     ],
     related: [
       "assinatura-somente-leitura",
@@ -107,9 +108,9 @@ export const assinatura: Article[] = [
     audience: ["OWNER"],
     steps: [
       "Abra Menu › Painel da empresa › Assinatura e desça até Comprar o sistema (sem mensalidade). Cada plano mostra o preço para comprar: é um pagamento único e o plano vale para sempre.",
-      "Clique em Quero comprar no plano que você quer e confirme. O pedido fica esperando o pagamento.",
+      "Clique em Quero comprar no plano que você quer. Leia os Termos de uso (o link abre direto na parte da compra), marque Li e aceito e clique em Fazer o pedido: sem marcar, o botão fica apagado. O pedido guarda a data e a versão dos termos que você aceitou e fica esperando o pagamento.",
       "O pagamento pela internet ainda não está disponível: no aviso do pedido, chame o suporte no WhatsApp (a mensagem já vem escrita com o plano, o valor e a sua empresa) e combine o pagamento.",
-      "Quando o suporte confirmar o pagamento, a conta passa a ter o plano comprado para sempre: em Assinatura, a situação fica Isenta e a mensalidade, Sem mensalidade.",
+      "Quando o suporte confirmar o pagamento, a conta passa a ter o plano comprado para sempre: em Assinatura, a situação fica Isenta e a mensalidade, Sem mensalidade. Você recebe o e-mail Compra confirmada, com o valor pago e o prazo para desistir.",
       "Para crescer depois (mais lojas ou funcionários), volte em Assinatura: a parte vira Subir de plano pagando a diferença. Cada plano maior mostra só a diferença entre o preço de hoje dele e o preço de hoje do plano que você comprou. Clique em Pagar a diferença e siga os mesmos passos.",
       "Fez um pedido errado? Clique em Cancelar pedido, ou faça outro: o pedido novo cancela o que estava esperando.",
       "Desistiu depois de pagar? Em até 7 dias da confirmação do pagamento, chame o suporte: o valor inteiro volta e a conta volta a ser por assinatura (Termos de uso, item 4). Depois disso não há reembolso, e não existe descer de plano.",
@@ -129,6 +130,10 @@ export const assinatura: Article[] = [
       {
         message: "O plano ... permite ... loja(s) e você tem ...",
         fix: "Exclua as lojas que passam do limite (Menu › Painel da empresa › Lojas) ou escolha um plano maior.",
+      },
+      {
+        message: "É preciso aceitar os termos de uso para pedir a compra.",
+        fix: "Marque Li e aceito os Termos de uso, logo acima do botão Fazer o pedido.",
       },
       {
         message: "Sua conta é isenta de mensalidade: para mudar de plano, fale com o suporte.",
@@ -165,7 +170,7 @@ export const assinatura: Article[] = [
       "Os planos são: Essencial (1 loja, até 7 funcionários), Básico (até 2 lojas, 15 funcionários), Avançado (até 3 lojas, 25 funcionários), Profissional (até 10 lojas, 60 funcionários) e Rede (até 30 lojas, 200 funcionários). Precisa de mais? Fale com o suporte.",
       "Funcionário é toda pessoa com acesso à empresa (atendente, gerente, gerente geral ou outro dono), inclusive quem foi convidado e ainda não entrou. Quem trabalha sem acesso ao sistema (faxineira, entregador) também conta. Você, o responsável pela assinatura, não conta. Quem foi removido da equipe também não.",
       "A assinatura é de uma só empresa (um CNPJ), com as lojas dela. Outro CNPJ precisa de outra conta. Dividir uma assinatura entre negócios de donos diferentes não é permitido pelos Termos de Uso e pode levar ao cancelamento.",
-      "Clique em Fazer upgrade (plano maior) ou em Mudar para este plano (plano menor) e confirme. A mudança vale na hora; o valor novo vale a partir da próxima cobrança.",
+      "Clique em Fazer upgrade (plano maior) ou em Mudar para este plano (plano menor) e confirme. A mudança vale na hora; o valor novo vale a partir da próxima cobrança. Você recebe o e-mail Plano alterado, com os limites e o valor novos (ele também chega quando o suporte troca o seu plano).",
       "Para ir para um plano menor, a empresa precisa caber nele: se você tem mais lojas ou mais funcionários do que o plano permite, o botão fica apagado e o motivo aparece embaixo. Exclua as lojas que sobram (Menu › Painel da empresa › Lojas) ou remova pessoas da equipe (Menu › Painel da empresa › Equipe) e tente de novo.",
       "O Trial é o plano do período de teste: depois de escolher um plano pago, não dá para voltar a ele.",
       "Dá para mudar de plano mesmo com o sistema em somente leitura (teste vencido ou mensalidade atrasada).",

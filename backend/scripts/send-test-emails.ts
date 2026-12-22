@@ -1,7 +1,8 @@
 /**
  * Envia de verdade os e-mails do sistema (redefinição de senha, convite, lembrete de assinatura,
  * boas-vindas, senha alterada, indicação confirmada, portal do representante, chave Pix alterada,
- * administradores da plataforma e senha redefinida pelo suporte), com dados de exemplo, para conferir a configuração do SMTP e a aparência.
+ * administradores da plataforma, senha redefinida pelo suporte, pagamento e compra confirmados, plano
+ * alterado e assinatura cancelada), com dados de exemplo, para conferir a configuração do SMTP e a aparência.
  *
  *   npm run mail:test -- destino@exemplo.com
  *
@@ -137,6 +138,61 @@ async function main() {
     [
       'Senha redefinida pelo suporte',
       await mail.sendPasswordResetByPlatform(to, 'Ana Exemplo'),
+    ],
+    [
+      'Pagamento confirmado (mensalidade)',
+      await mail.sendPaymentConfirmed(
+        to,
+        'Maria Exemplo',
+        {
+          organizationName: 'Distribuidora Exemplo',
+          planName: 'Básico',
+          amount: 'R$ 179,00',
+          kind: 'subscription',
+        },
+        null,
+      ),
+    ],
+    [
+      'Compra confirmada',
+      await mail.sendPaymentConfirmed(
+        to,
+        'Maria Exemplo',
+        {
+          organizationName: 'Distribuidora Exemplo',
+          planName: 'Avançado',
+          amount: 'R$ 8.964,00',
+          kind: 'purchase',
+          withdrawalDays: 7,
+        },
+        null,
+      ),
+    ],
+    [
+      'Plano alterado',
+      await mail.sendPlanChanged(
+        to,
+        'Maria Exemplo',
+        {
+          organizationName: 'Distribuidora Exemplo',
+          fromPlanName: 'Básico',
+          toPlanName: 'Avançado',
+          maxStores: 3,
+          maxEmployees: 25,
+          monthlyPrice: 'R$ 249,00',
+          changedBy: 'owner',
+        },
+        null,
+      ),
+    ],
+    [
+      'Assinatura cancelada',
+      await mail.sendSubscriptionCanceled(
+        to,
+        'Maria Exemplo',
+        'Distribuidora Exemplo',
+        null,
+      ),
     ],
     [
       'PIN errado muitas vezes',

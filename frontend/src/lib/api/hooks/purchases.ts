@@ -8,6 +8,7 @@ import type {
   PlanPurchase,
   PlatformPurchase,
   PlatformPurchasesQuery,
+  RequestPurchaseBody,
 } from "@/lib/api/types";
 
 /**
@@ -31,8 +32,8 @@ export function useOrganizationPurchase(organizationId: string, enabled = true) 
 export function useRequestPurchase(organizationId: string) {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (planId: string) =>
-      api.post<PlanPurchase>(`/organizations/${organizationId}/purchase`, { planId }),
+    mutationFn: (body: RequestPurchaseBody) =>
+      api.post<PlanPurchase>(`/organizations/${organizationId}/purchase`, body),
     onSuccess: () =>
       client.invalidateQueries({ queryKey: purchaseKeys.organization(organizationId) }),
   });

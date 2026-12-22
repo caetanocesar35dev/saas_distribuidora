@@ -170,6 +170,10 @@ os campos é a extensão do Prisma).
   `PlanPurchase` com o valor, situação `PENDING`) e paga pelo WhatsApp; a plataforma confirma em
   Plataforma › Compras (`PAID`) e a conta vira **Isenta vitalícia** com o plano comprado. Um pedido
   novo cancela o que estava esperando; o dono pode cancelar o dele.
+- **"Li e aceito" no pedido (decidido pelo usuário, 2026-12-18):** todo pedido de compra (inclusive o
+  de subir de plano) exige `acceptTerms: true` (400 sem ele; caixa no diálogo, link para
+  `/termos#compra`) e grava `PlanPurchase.termsAcceptedAt` e `termsVersion` (`TERMS_VERSION` em vigor),
+  mostrados em Plataforma › Compras. Pedidos de antes ficam com null.
 - **Subir de plano depois de comprar** paga só a **diferença pelos preços de hoje**: preço único do
   plano novo − preço único do plano comprado (só para plano mais caro; não existe descer nem
   reembolso). Isenta sem compra (parceira) não compra sozinha: fala com o suporte.
@@ -376,16 +380,42 @@ os campos é a extensão do Prisma).
   Detalhes em `docs/BANCO_DE_DADOS.md` §3.3. Tela: `CheckoutDialog` (lógica em
   `components/app/pos/bottle-checkout.ts`).
 
-**Fornecedores, só o mínimo (decidido pelo usuário, 2026-11-24)**
-- Tabela `Supplier` por empresa, **só com o nome** (Configurações › Fornecedores; gerente ou dono
-  criam, renomeiam, excluem e reativam; todos listam). O fornecedor **não tem login nem papel**: o
-  sistema só anota com quem a distribuidora trocou cascos.
+**Fornecedores (decidido pelo usuário, 2026-11-24; cadastro completo em 2026-12-18)**
+- Tabela `Supplier` por empresa: nome e, opcionais, `cnpj` (validado com `isValidCnpj`, grava sem
+  máscara), `phone` (só dígitos), `contactName` e `notes` (Configurações › Fornecedores, diálogo
+  "Novo fornecedor"/editar, com a consulta do CNPJ preenchendo nome e telefone; gerente ou dono
+  criam, editam, excluem e reativam; todos listam). Campo ausente não mexe, texto vazio apaga. O
+  fornecedor **não tem login nem papel**: o sistema só anota com quem a distribuidora trocou cascos.
 - "Enviar ao fornecedor" e "Receber do fornecedor" aceitam `supplierId` **opcional** (o ajuste manual
   recusa, 400). A aba Vasilhames › Fornecedores mostra o **saldo de cascos** por fornecedor e tipo
   na loja (`GET /stores/:storeId/supplier-bottle-balances`: recebidos − enviados; positivo = a loja
-  deve). O saldo não é gravado: sai das movimentações com fornecedor. O resto (CNPJ, entrada de
-  mercadoria, preço do casco do fornecedor) ficou **adiado** (`docs/a_fazer.md`, item 30): não
-  aumentar sem pedido do usuário.
+  deve). O saldo não é gravado: sai das movimentações com fornecedor. O resto (entrada de
+  mercadoria por nota, preço do casco do fornecedor, contas a pagar) ficou **adiado**
+  (`docs/a_fazer.md`, "Ideias para depois"): não aumentar sem pedido do usuário.
+
+**Transferência de estoque entre lojas e movimentações (decidido pelo usuário, 2026-12-18)**
+- `POST /stores/:storeId/stock-transfers` (Estoque › "Transferir para outra loja",
+  `/loja/[storeId]/estoque/transferir`): vários produtos (unidades e fardos) e cascos vazios de uma
+  vez, para outra loja da mesma empresa. **Chega na hora** (sem "em trânsito" nem confirmação);
+  chegou diferente, o destino faz um ajuste com motivo. Tudo numa transação: falta estoque de um
+  produto ou de casco vazio → 409 e nada muda.
+- **Quem transfere:** quem é **gerente ou mais nas duas lojas** (`MembershipStore`): dono e gerente
+  geral entre quaisquer lojas, o gerente só entre as lojas em que é gerente (403). Atendente nunca.
+  `GET .../stock-transfers/destinations` lista para onde a pessoa pode mandar.
+- **Custo e preço no destino:** cada unidade leva o custo da origem e o custo do destino vira a
+  **média ponderada** (`weightedCost` em `src/stock/stock-rules.ts`, estoque negativo conta como 0).
+  O **preço de venda é o do destino**; produto que o destino não tinha entra com o preço, o preço
+  da embalagem e o custo da origem, e produto excluído lá volta à venda com o preço que tinha.
+- **Casco vai junto:** produto com vasilhame leva o casco cheio (o estoque de vasilhame conta as
+  cheias), sem travar se o tipo ficar negativo, como na venda; os cascos vazios pedidos à parte não
+  podem passar do estoque (409). Ficam em `BottleMovement` `TRANSFER_OUT`/`TRANSFER_IN` com
+  `transferId`.
+- **Movimentações do produto** (`StockMovement`, append-only, autor = `modifierId`): entrada, estoque
+  inicial, ajuste **com o motivo** e transferência, cada uma com quantidade com sinal, estoque depois e
+  custo. Venda e cancelamento **ainda não** entram (continuam no histórico de vendas). Telas: abas
+  "Transferências" e "Movimentações" do Estoque e "Movimentações" no menu de cada produto, só gerente
+  ou dono (`@StoreRole(MANAGER)` no `StockController`). Entrada ou ajuste nova de estoque: grave com
+  `recordStockMovement` na mesma transação.
 
 **Origem da venda (decidido pelo usuário, 2026-11-22)**
 - Toda venda nova tem uma **origem** (`Sale.channelId` → `SaleChannel`): balcão, WhatsApp, iFood, Zé
@@ -591,20 +621,26 @@ npm test                           # todos os testes (unitários, de service e e
 npm run db:seed                    # cria o 1º administrador (PLATFORM_ADMIN_NAME/EMAIL); serve para produção
 npm run db:seed:demo               # dados de demonstração (dev; não duplica; nunca em produção)
 npm run docs:api                   # regenera docs/API.md
-npm run mail:test -- dest@x.com    # envia de verdade os 16 e-mails de exemplo (confere o SMTP)
+npm run mail:test -- dest@x.com    # envia de verdade os 19 e-mails de exemplo (confere o SMTP)
 ```
 
 - **E-mail (configurado pelo usuário em 2026-10-30, Gmail com senha de app):** textos em
   `src/mail/templates.ts` (HTML de e-mail em tabelas com estilos inline + texto puro). E-mail novo:
   crie a função lá e use-a no `MailService`, no `FakeMailService` dos testes e no
-  `scripts/send-test-emails.ts`. Hoje são 14: redefinir senha, convite (duas versões: quem nunca entrou recebe o link para criar a
+  `scripts/send-test-emails.ts`. Hoje são 17: redefinir senha, convite (duas versões: quem nunca entrou recebe o link para criar a
   senha, mesmo convidado de novo; quem já usa o sistema recebe o login), lembretes da assinatura (3 e
   1 dia antes do fim do teste, carência acabando, e teste/carência terminou), boas-vindas, senha
   alterada, indicação confirmada, acesso ao portal do representante (as mesmas duas versões do
   convite), chave Pix do representante alterada, código para mexer nos administradores, acesso à
   plataforma, mudança nos administradores, PIN errado muitas vezes, código para redefinir a senha de um
-  usuário e senha redefinida pelo suporte. Os de pagamento ficam para o Asaas
-  (`docs/a_fazer.md`, item 21).
+  usuário, senha redefinida pelo suporte e os três da assinatura (pedido do usuário, 2026-12-18):
+  **pagamento confirmado** (mensalidade, compra do sistema com os 7 dias para desistir, ou subida do
+  plano comprado), **plano alterado** (pelo dono ou pela plataforma) e **assinatura cancelada** (o que
+  continua liberado e como voltar). Vão para o responsável pela assinatura, depois da transação, por
+  `src/account/billing-notices.ts`; enquanto o Asaas não existe, quem dispara é a troca de plano pelo
+  dono, a confirmação da compra e o ajuste da plataforma (entrar em Ativa = pagou; um e-mail só por
+  ajuste: cancelada > paga > plano trocado; salvar a mesma situação não avisa). O "pagamento falhou"
+  fica para o Asaas (`docs/a_fazer.md`, item 21).
 
 - `prisma migrate dev` **não funciona em sessão não interativa**. Para criar uma
   migration: alterar o schema, gerar o SQL com

@@ -85,7 +85,15 @@ test.describe("troca de plano pelo dono", () => {
     const card = section.getByRole("listitem").filter({ hasText: "Básico" });
     await expect(card).toContainText("pagamento único, para sempre");
     await card.getByRole("button", { name: "Quero comprar" }).click();
-    await page.getByRole("alertdialog").getByRole("button", { name: "Fazer o pedido" }).click();
+    const dialog = page.getByRole("alertdialog");
+    // sem "Li e aceito" o pedido não sai
+    await expect(dialog.getByRole("button", { name: "Fazer o pedido" })).toBeDisabled();
+    await expect(dialog.getByRole("link", { name: "Termos de uso" })).toHaveAttribute(
+      "href",
+      "/termos#compra",
+    );
+    await dialog.getByRole("checkbox", { name: /Li e aceito os Termos de uso/ }).check();
+    await dialog.getByRole("button", { name: "Fazer o pedido" }).click();
     await expect(page.getByText(/Pedido feito/).first()).toBeVisible();
     await expect(section.getByText("Pedido esperando pagamento:")).toBeVisible();
     await expect(section.getByRole("link", { name: /WhatsApp/ })).toHaveAttribute(
@@ -110,14 +118,22 @@ test.describe("compras na plataforma", () => {
     );
     const basico = plans.find((p) => p.name === "Básico" && p.purchasePriceInCents);
     test.skip(!basico, "Rode o seed para pôr os preços únicos (npm run db:seed:demo).");
+    // sem o aceite dos termos a API recusa o pedido
+    await expect(
+      backend("POST", `/organizations/${company.organizationId}/purchase`, {
+        token: company.token,
+        body: { planId: basico!.id },
+      }),
+    ).rejects.toThrow(/400/);
     await backend("POST", `/organizations/${company.organizationId}/purchase`, {
       token: company.token,
-      body: { planId: basico!.id },
+      body: { planId: basico!.id, acceptTerms: true },
     });
 
     await page.goto("/plataforma/compras");
     const row = page.getByRole("row").filter({ hasText: "Plano Básico" }).first();
     await expect(row).toContainText("Esperando pagamento");
+    await expect(row).toContainText(/Aceitou os termos \(versão de/);
     await row.getByRole("button", { name: "Cancelar" }).click();
     await page.getByRole("alertdialog").getByRole("button", { name: "Cancelar pedido" }).click();
     await expect(page.getByText("Pedido cancelado.")).toBeVisible();

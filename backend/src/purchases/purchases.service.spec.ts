@@ -8,6 +8,7 @@ import {
   createServiceTest,
   ServiceTestContext,
 } from '../../test/helpers/service-module';
+import { TERMS_VERSION } from '../auth/terms';
 import { formatCents, purchaseAmount } from './purchase-rules';
 import { PurchasesService } from './purchases.service';
 
@@ -65,7 +66,16 @@ describe('PurchasesService (comprar o plano, sem mensalidade)', () => {
       plan: { id: basico.id },
       fromPlan: null,
       requestedBy: { id: w.owner.id },
+      termsVersion: TERMS_VERSION,
     });
+    // o aceite dos termos fica gravado no pedido (e no histórico, pelo trigger)
+    expect(p.termsAcceptedAt).toBeInstanceOf(Date);
+    const history = await ctx.prisma.planPurchaseHistory.findMany({
+      where: { id: p.id },
+    });
+    expect(history).toEqual([
+      expect.objectContaining({ termsVersion: TERMS_VERSION }),
+    ]);
     const view = await service.forOrganization(w.organization.id);
     expect(view).toMatchObject({
       purchasedPlan: null,
@@ -149,6 +159,28 @@ describe('PurchasesService (comprar o plano, sem mensalidade)', () => {
     expect(
       (await service.forOrganization(w.organization.id)).paid,
     ).toHaveLength(2);
+  });
+
+  it('confirmar manda o e-mail da compra com o valor e os 7 dias para desistir; a subida cita os dois planos', async () => {
+    ctx.mail.reset();
+    await confirm((await request(basico.id)).id);
+    let [email] = ctx.mail.sentTo(w.owner.email);
+    expect(email.subject).toBe(
+      'Compra confirmada - Minha Distribuidora Online',
+    );
+    expect(email.text).toContain('a compra do plano Básico');
+    expect(email.text).toContain('Valor pago: R$ 6.444,00, pagamento único.');
+    expect(email.text).toContain('desistir em até 7 dias');
+
+    ctx.mail.reset();
+    await confirm((await request(avancado.id)).id);
+    [email] = ctx.mail.sentTo(w.owner.email);
+    expect(email.text).toContain(
+      'a subida do plano Básico para o plano Avançado',
+    );
+    expect(email.text).toContain(
+      `Valor pago: ${formatCents(896_400 - 644_400)}`,
+    );
   });
 
   it('isenta sem compra (parceira) não compra sozinha', async () => {

@@ -1,5 +1,5 @@
 import type { Plan } from "@/lib/api/types";
-import { formatCents } from "@/lib/format";
+import { formatCents, formatDateTime, formatDayString } from "@/lib/format";
 
 type PurchasablePlan = Pick<Plan, "id" | "name" | "purchasePriceInCents">;
 
@@ -40,4 +40,17 @@ export function purchaseWhatsappMessage(
     ? `subir para o plano ${planName} pagando a diferença`
     : `comprar o plano ${planName}`;
   return `Olá! Fiz o pedido para ${what} (${formatCents(amountInCents)}) no Minha Distribuidora Online. Empresa: ${organizationName}. Como faço o pagamento?`;
+}
+
+/**
+ * Aceite dos termos gravado no pedido de compra (decidido pelo usuário, 2026-12-18), para a
+ * plataforma conferir. Pedido de antes da regra não tem aceite.
+ */
+export function purchaseTermsLabel(p: {
+  termsAcceptedAt: string | null;
+  termsVersion: string | null;
+}): string {
+  if (!p.termsAcceptedAt) return "Sem aceite dos termos (pedido de antes da regra)";
+  const version = p.termsVersion ? ` (versão de ${formatDayString(p.termsVersion)})` : "";
+  return `Aceitou os termos${version} em ${formatDateTime(p.termsAcceptedAt)}`;
 }

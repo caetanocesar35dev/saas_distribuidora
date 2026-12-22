@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/app/confirm-dialog";
@@ -7,6 +8,8 @@ import { QueryBoundary } from "@/components/app/common";
 import { ContactChannels } from "@/components/app/contact-channels";
 import { ActionButton } from "@/components/app/guards";
 import { Badge } from "@/components/ui/badge";
+import { Checkbox } from "@/components/ui/checkbox";
+import { LEGAL_DEADLINES } from "@/content/legal";
 import { usePlans } from "@/lib/api/hooks/admin";
 import { useCancelMyPurchase, useRequestPurchase } from "@/lib/api/hooks/purchases";
 import type { OrganizationPurchase, OrganizationSummary, Plan } from "@/lib/api/types";
@@ -32,6 +35,8 @@ export function PurchaseSection({
   const request = useRequestPurchase(org.id);
   const cancel = useCancelMyPurchase(org.id);
   const [chosen, setChosen] = useState<{ plan: Plan; amountInCents: number } | null>(null);
+  /** "Li e aceito" os termos (decidido pelo usuário, 2026-12-18): sem ele, o pedido não sai. */
+  const [accepted, setAccepted] = useState(false);
   const purchased = purchase.purchasedPlan;
   const pending = purchase.pending;
 
@@ -138,10 +143,12 @@ export function PurchaseSection({
                           className="w-full"
                           allowWhenReadOnly
                           disabled={blocked !== null || request.isPending || !("amountInCents" in offer)}
-                          onClick={() =>
-                            "amountInCents" in offer &&
-                            setChosen({ plan, amountInCents: offer.amountInCents })
-                          }
+                          onClick={() => {
+                            if (!("amountInCents" in offer)) return;
+                            // cada pedido pede o aceite de novo
+                            setAccepted(false);
+                            setChosen({ plan, amountInCents: offer.amountInCents });
+                          }}
                         >
                           {purchased ? "Pagar a diferença" : "Quero comprar"}
                         </ActionButton>
@@ -188,16 +195,43 @@ export function PurchaseSection({
         }
         confirmLabel="Fazer o pedido"
         pending={request.isPending}
+        confirmDisabled={!accepted}
         onConfirm={() =>
           chosen &&
-          request.mutate(chosen.plan.id, {
-            onSuccess: () => {
-              toast.success("Pedido feito. Chame o suporte para combinar o pagamento.");
-              setChosen(null);
+          accepted &&
+          request.mutate(
+            { planId: chosen.plan.id, acceptTerms: true },
+            {
+              onSuccess: () => {
+                toast.success("Pedido feito. Chame o suporte para combinar o pagamento.");
+                setChosen(null);
+              },
             },
-          })
+          )
         }
-      />
+      >
+        <div className="space-y-2 text-sm">
+          <p className="text-muted-foreground">
+            Você pode desistir em até {LEGAL_DEADLINES.purchaseWithdrawalDays} dias da confirmação
+            do pagamento e receber o valor inteiro de volta. Mensalidades já pagas não são
+            descontadas, e não existe troca para um plano menor.
+          </p>
+          <label className="flex cursor-pointer items-start gap-2">
+            <Checkbox
+              className="mt-0.5"
+              checked={accepted}
+              onCheckedChange={(checked) => setAccepted(checked === true)}
+            />
+            <span>
+              Li e aceito os{" "}
+              <Link href="/termos#compra" target="_blank" className="text-primary underline">
+                Termos de uso
+              </Link>
+              , inclusive as regras da compra do sistema.
+            </span>
+          </label>
+        </div>
+      </ConfirmDialog>
     </section>
   );
 }

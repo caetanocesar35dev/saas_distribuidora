@@ -147,6 +147,29 @@ describe('Serviços de conta (organização, empresa, lojas e membros)', () => {
         });
       });
 
+      it('avisa o responsável por e-mail com o plano novo, os limites e a mensalidade (recusada não avisa)', async () => {
+        const rede = await ctx.factory.plan({
+          name: 'Rede Teste',
+          priceInCents: 99900,
+          maxStores: 30,
+          maxEmployees: 200,
+        });
+        ctx.mail.reset();
+        await change(rede.id);
+        const [email] = ctx.mail.sentTo(w.owner.email);
+        expect(email.subject).toBe(
+          'Plano alterado para Rede Teste - Minha Distribuidora Online',
+        );
+        expect(email.text).toMatch(/: de Plano \d+ para Rede Teste\./);
+        expect(email.text).toContain('até 30 lojas e até 200 funcionários');
+        expect(email.text).toContain('R$ 999,00 por mês');
+        expect(email.text).toContain(`/empresa/${w.company.id}/assinatura`);
+
+        ctx.mail.reset();
+        await expect(change(rede.id)).rejects.toThrow(/já está no plano/);
+        expect(ctx.mail.sent).toHaveLength(0);
+      });
+
       it('downgrade é recusado se a organização tem mais lojas que o plano novo', async () => {
         const essencial = await ctx.factory.plan({ maxStores: 1 });
         await expect(change(essencial.id)).rejects.toThrow(

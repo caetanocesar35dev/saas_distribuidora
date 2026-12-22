@@ -25,6 +25,7 @@ import {
 } from "@/lib/api/hooks/purchases";
 import type { PlanPurchaseStatus, PlatformPurchase } from "@/lib/api/types";
 import { formatCents, formatDate } from "@/lib/format";
+import { purchaseTermsLabel } from "@/lib/purchase";
 
 const ALL = "all";
 
@@ -122,6 +123,7 @@ export function PurchasesView() {
                         {p.fromPlan ? "Diferença para subir" : "Primeira compra"} · pedido{" "}
                         {formatDate(p.createdAt)}
                       </p>
+                      <p className="text-xs text-muted-foreground">{purchaseTermsLabel(p)}</p>
                     </TableCell>
                     <TableCell className="text-right font-medium tabular-nums">
                       {formatCents(p.amountInCents)}

@@ -6,6 +6,8 @@ import {
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { lockOrganizationLimits, planFitProblem } from '../account/plan-limits';
+import { notifyPurchasePaid } from '../account/billing-notices';
+import { PURCHASE_WITHDRAWAL_DAYS, TERMS_VERSION } from '../auth/terms';
 import { paginate, pageArgs } from '../common/dto/pagination.dto';
 import { MailService } from '../mail/mail.service';
 import { PrismaTx } from '../prisma/prisma.extension';
@@ -26,6 +28,8 @@ const PURCHASE_SELECT = {
   requestedBy: { select: { id: true, name: true, email: true } },
   paidAt: true,
   canceledAt: true,
+  termsAcceptedAt: true,
+  termsVersion: true,
   createdAt: true,
 } satisfies Prisma.PlanPurchaseSelect;
 
@@ -95,6 +99,8 @@ export class PurchasesService {
   /**
    * Pede a compra do plano. O valor fica gravado no pedido: preço único do plano, ou a diferença
    * para o plano já comprado (preços de hoje). Um pedido novo cancela o que estava esperando.
+   * Quem pede já aceitou os termos (o DTO exige `acceptTerms`): o pedido grava a data e a versão
+   * em vigor, como prova do aceite das regras da compra (decidido pelo usuário, 2026-12-18).
    */
   async request(organizationId: string, userId: string, planId: string) {
     const plan = await this.prisma.plan.findFirst({
@@ -140,6 +146,8 @@ export class PurchasesService {
           fromPlanId: purchased.plan?.id ?? null,
           amountInCents: result.amountInCents,
           requestedById: userId,
+          termsAcceptedAt: new Date(),
+          termsVersion: TERMS_VERSION,
         },
         select: { id: true },
       });
@@ -197,6 +205,7 @@ export class PurchasesService {
         organizationId: true,
         amountInCents: true,
         plan: { select: { id: true, name: true } },
+        fromPlan: { select: { name: true } },
       },
     });
     if (!purchase) throw new NotFoundException('Pedido não encontrado.');
@@ -238,6 +247,12 @@ export class PurchasesService {
         confirmed.referral.id,
         confirmed.grantedMonths,
       );
+    await notifyPurchasePaid(this.prisma, this.mail, purchase.organizationId, {
+      planName: purchase.plan.name,
+      fromPlanName: purchase.fromPlan?.name ?? null,
+      amountInCents: purchase.amountInCents,
+      withdrawalDays: PURCHASE_WITHDRAWAL_DAYS,
+    });
     return this.prisma.planPurchase.findUniqueOrThrow({
       where: { id },
       select: PURCHASE_SELECT,

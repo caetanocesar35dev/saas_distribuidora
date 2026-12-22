@@ -2,6 +2,8 @@
 
 import {
   ArrowDownToLineIcon,
+  ArrowRightLeftIcon,
+  HistoryIcon,
   ClipboardCheckIcon,
   CircleDollarSignIcon,
   MoreVerticalIcon,
@@ -9,6 +11,7 @@ import {
   SearchIcon,
   Trash2Icon,
 } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
 import { CategoryFilter } from "@/components/app/category-filter";
@@ -44,17 +47,20 @@ import {
   useStoreProducts,
   useUpdateStoreProduct,
 } from "@/lib/api/hooks/catalog";
+import { useTransferDestinations } from "@/lib/api/hooks/stock";
 import type { StoreProduct } from "@/lib/api/types";
 import { formatInt, hasMinRole, packLabel } from "@/lib/format";
 import { packCostFromUnit } from "@/lib/pack-pricing";
 import { useStore } from "@/lib/session/context";
 import { AddToStoreDialog } from "./add-to-store-dialog";
 import { PriceDialog, StockAdjustDialog, StockEntryDialog } from "./stock-dialogs";
+import { MovementsDialog, MovementsTable, TransfersTable } from "./stock-history";
 
 type Dialogs =
   | { kind: "entry"; item: StoreProduct }
   | { kind: "adjust"; item: StoreProduct }
   | { kind: "price"; item: StoreProduct }
+  | { kind: "movements"; item: StoreProduct }
   | { kind: "remove"; item: StoreProduct }
   | null;
 
@@ -110,7 +116,11 @@ function ProductRow({
         <StockBadge stock={item.stock} />
       </TableCell>
       <TableCell>
-        {item.isActive ? <Badge variant="secondary">À venda</Badge> : <Badge variant="outline">Pausado</Badge>}
+        {item.isActive ? (
+          <Badge variant="secondary">À venda</Badge>
+        ) : (
+          <Badge variant="outline">Pausado</Badge>
+        )}
       </TableCell>
       {manager && (
         <TableCell className="text-right">
@@ -136,6 +146,9 @@ function ProductRow({
                 <DropdownMenuItem onClick={() => onDialog({ kind: "price", item })}>
                   <CircleDollarSignIcon /> Preço e custo
                 </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => onDialog({ kind: "movements", item })}>
+                  <HistoryIcon /> Movimentações
+                </DropdownMenuItem>
                 <DropdownMenuItem
                   onClick={() =>
                     update.mutate(
@@ -152,7 +165,10 @@ function ProductRow({
                   {item.isActive ? "Pausar a venda" : "Voltar a vender"}
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem variant="destructive" onClick={() => onDialog({ kind: "remove", item })}>
+                <DropdownMenuItem
+                  variant="destructive"
+                  onClick={() => onDialog({ kind: "remove", item })}
+                >
                   <Trash2Icon /> Tirar da loja
                 </DropdownMenuItem>
               </DropdownMenuContent>
@@ -275,7 +291,9 @@ function LowStockTable() {
   if (low.isPending) return <LoadingRows rows={3} />;
   if (low.isError) return <ErrorState error={low.error} onRetry={() => void low.refetch()} />;
   if (low.data.length === 0) {
-    return <EmptyState title="Nenhum produto com estoque baixo" description="Tudo certo por aqui." />;
+    return (
+      <EmptyState title="Nenhum produto com estoque baixo" description="Tudo certo por aqui." />
+    );
   }
   return (
     <div className="overflow-x-auto rounded-xl border bg-card">
@@ -305,7 +323,11 @@ function LowStockTable() {
 }
 
 export function StockView() {
-  const { storeId } = useStore();
+  const { storeId, role } = useStore();
+  const router = useRouter();
+  const manager = hasMinRole(role, "MANAGER");
+  // Só mostra "Transferir" para quem é gerente em outra loja também.
+  const destinations = useTransferDestinations(storeId, manager);
   const [dialog, setDialog] = useState<Dialogs>(null);
   const [adding, setAdding] = useState(false);
   const remove = useRemoveStoreProduct(storeId);
@@ -319,6 +341,15 @@ export function StockView() {
         help="produtos-estoque"
         actions={
           <RequireRole min="MANAGER">
+            {(destinations.data?.length ?? 0) > 0 && (
+              <ActionButton
+                variant="outline"
+                minRole="MANAGER"
+                onClick={() => router.push(`/loja/${storeId}/estoque/transferir`)}
+              >
+                <ArrowRightLeftIcon /> Transferir para outra loja
+              </ActionButton>
+            )}
             <ActionButton minRole="MANAGER" onClick={() => setAdding(true)}>
               <PackagePlusIcon /> Colocar produto na loja
             </ActionButton>
@@ -331,6 +362,8 @@ export function StockView() {
           <TabsTrigger value="all">Todos os produtos</TabsTrigger>
           <RequireRole min="MANAGER">
             <TabsTrigger value="low">Estoque baixo</TabsTrigger>
+            <TabsTrigger value="transfers">Transferências</TabsTrigger>
+            <TabsTrigger value="movements">Movimentações</TabsTrigger>
           </RequireRole>
         </TabsList>
         <TabsContent value="all">
@@ -339,13 +372,36 @@ export function StockView() {
         <TabsContent value="low">
           <LowStockTable />
         </TabsContent>
+        {manager && (
+          <>
+            <TabsContent value="transfers">
+              <TransfersTable />
+            </TabsContent>
+            <TabsContent value="movements">
+              <MovementsTable />
+            </TabsContent>
+          </>
+        )}
       </Tabs>
 
       {dialog?.kind === "entry" && (
-        <StockEntryDialog key={dialog.item.id} storeId={storeId} item={dialog.item} onClose={close} />
+        <StockEntryDialog
+          key={dialog.item.id}
+          storeId={storeId}
+          item={dialog.item}
+          onClose={close}
+        />
       )}
       {dialog?.kind === "adjust" && (
-        <StockAdjustDialog key={dialog.item.id} storeId={storeId} item={dialog.item} onClose={close} />
+        <StockAdjustDialog
+          key={dialog.item.id}
+          storeId={storeId}
+          item={dialog.item}
+          onClose={close}
+        />
+      )}
+      {dialog?.kind === "movements" && (
+        <MovementsDialog key={dialog.item.id} item={dialog.item} onClose={close} />
       )}
       {dialog?.kind === "price" && (
         <PriceDialog key={dialog.item.id} storeId={storeId} item={dialog.item} onClose={close} />

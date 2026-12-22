@@ -9,12 +9,22 @@ import {
   passwordResetByPlatformEmail,
   passwordResetCodeEmail,
   passwordResetEmail,
+  paymentConfirmedEmail,
+  PaymentConfirmedInfo,
+  planChangedEmail,
+  PlanChangedInfo,
   pixKeyChangedEmail,
   referralRewardEmail,
   representativeInviteEmail,
+  subscriptionCanceledEmail,
   subscriptionReminderEmail,
   welcomeEmail,
 } from '../../src/mail/templates';
+
+const subscriptionUrl = (companyId: string | null) =>
+  companyId
+    ? `http://localhost:3000/empresa/${companyId}/assinatura`
+    : 'http://localhost:3000/login';
 
 /**
  * Substitui o MailService nos testes: guarda as mensagens em vez de enviá-las. Usa os mesmos
@@ -199,6 +209,47 @@ export class FakeMailService {
         name,
         who,
         'http://localhost:3000/plataforma/administradores',
+      ),
+    });
+  }
+
+  /** Pagamento confirmado (mensalidade ou compra do sistema), para o responsável pela assinatura. */
+  sendPaymentConfirmed(
+    to: string,
+    name: string,
+    info: PaymentConfirmedInfo,
+    companyId: string | null,
+  ) {
+    return this.send({
+      to,
+      ...paymentConfirmedEmail(name, info, subscriptionUrl(companyId)),
+    });
+  }
+
+  sendPlanChanged(
+    to: string,
+    name: string,
+    info: PlanChangedInfo,
+    companyId: string | null,
+  ) {
+    return this.send({
+      to,
+      ...planChangedEmail(name, info, subscriptionUrl(companyId)),
+    });
+  }
+
+  sendSubscriptionCanceled(
+    to: string,
+    name: string,
+    organizationName: string,
+    companyId: string | null,
+  ) {
+    return this.send({
+      to,
+      ...subscriptionCanceledEmail(
+        name,
+        organizationName,
+        subscriptionUrl(companyId),
       ),
     });
   }

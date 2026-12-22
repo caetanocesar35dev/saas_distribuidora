@@ -12,9 +12,14 @@ import {
   passwordResetByPlatformEmail,
   passwordResetCodeEmail,
   passwordResetEmail,
+  paymentConfirmedEmail,
+  PaymentConfirmedInfo,
+  planChangedEmail,
+  PlanChangedInfo,
   pixKeyChangedEmail,
   referralRewardEmail,
   representativeInviteEmail,
+  subscriptionCanceledEmail,
   subscriptionReminderEmail,
   welcomeEmail,
 } from './templates';
@@ -238,6 +243,52 @@ export class MailService {
         this.url('/plataforma/administradores'),
       ),
     });
+  }
+
+  /** Pagamento confirmado (mensalidade ou compra do sistema), para o responsável pela assinatura. */
+  sendPaymentConfirmed(
+    to: string,
+    name: string,
+    info: PaymentConfirmedInfo,
+    companyId: string | null,
+  ) {
+    return this.send({
+      to,
+      ...paymentConfirmedEmail(name, info, this.subscriptionUrl(companyId)),
+    });
+  }
+
+  sendPlanChanged(
+    to: string,
+    name: string,
+    info: PlanChangedInfo,
+    companyId: string | null,
+  ) {
+    return this.send({
+      to,
+      ...planChangedEmail(name, info, this.subscriptionUrl(companyId)),
+    });
+  }
+
+  sendSubscriptionCanceled(
+    to: string,
+    name: string,
+    organizationName: string,
+    companyId: string | null,
+  ) {
+    return this.send({
+      to,
+      ...subscriptionCanceledEmail(
+        name,
+        organizationName,
+        this.subscriptionUrl(companyId),
+      ),
+    });
+  }
+
+  /** Tela Assinatura da empresa (sem empresa, a entrada do sistema). */
+  private subscriptionUrl(companyId: string | null) {
+    return this.url(companyId ? `/empresa/${companyId}/assinatura` : '/login');
   }
 
   private url(path: string) {

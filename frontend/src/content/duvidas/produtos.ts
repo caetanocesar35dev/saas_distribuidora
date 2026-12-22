@@ -14,7 +14,7 @@ export const produtos: Article[] = [
       "Use a busca para achar o produto pelo nome ou pelo código de barras (pode passar o leitor).",
       "Use os filtros ao lado da busca para ver uma categoria, ou só os produtos à venda ou pausados.",
       'A coluna Estoque mostra quantas unidades existem nesta loja. "Sem estoque" quer dizer zero.',
-      "Gerentes e donos também veem o custo e os botões para dar entrada, ajustar e mudar preço.",
+      "Gerentes e donos também veem o custo e os botões para dar entrada, ajustar e mudar preço, e as abas Transferências e Movimentações.",
     ],
     problems: [
       {
@@ -22,7 +22,12 @@ export const produtos: Article[] = [
         fix: "Confira a busca. Se a loja é nova, peça ao gerente para colocar produtos na loja (Estoque › Colocar produto na loja).",
       },
     ],
-    related: ["produtos-entrada", "produtos-estoque-baixo"],
+    related: [
+      "produtos-entrada",
+      "produtos-estoque-baixo",
+      "estoque-transferir",
+      "estoque-movimentacoes",
+    ],
     keywords: ["quantidade", "saldo", "produtos", "preço", "código de barras"],
   },
   {
@@ -122,7 +127,8 @@ export const produtos: Article[] = [
       "Abra Menu › Estoque e ache o produto.",
       "Clique em Entrada na linha do produto.",
       "Digite a quantidade que chegou (não o total) e clique em Registrar entrada.",
-      "O estoque aumenta na hora.",
+      "O estoque aumenta na hora, e a entrada fica em Movimentações, com quem fez e quando.",
+      "Mercadoria que veio de outra loja da empresa não é entrada: quem manda faz a transferência (Menu › Estoque › Transferir para outra loja), e o estoque das duas lojas muda junto.",
     ],
     problems: [
       {
@@ -146,6 +152,7 @@ export const produtos: Article[] = [
       "Abra Menu › Estoque, clique no ⋮ do produto e escolha Ajuste de inventário.",
       'Digite a quantidade contada (o total que existe de verdade) e o motivo, por exemplo "quebra" ou "contagem do inventário".',
       "Salve. O estoque passa a ser exatamente o número que você digitou.",
+      "O ajuste fica em Movimentações com a diferença (ex.: −3), o motivo, quem fez e quando.",
     ],
     problems: [
       {
@@ -153,8 +160,76 @@ export const produtos: Article[] = [
         fix: "Entrada soma o que chegou. Ajuste substitui o estoque pelo valor contado. Os dois ficam separados para o histórico saber a origem.",
       },
     ],
-    related: ["produtos-entrada"],
+    related: ["produtos-entrada", "estoque-movimentacoes"],
     keywords: ["inventário", "contagem", "corrigir estoque", "quebra", "perda"],
+  },
+  {
+    id: "estoque-transferir",
+    category: "produtos",
+    title: "Transferir estoque para outra loja",
+    purpose:
+      "Mandar produtos (e cascos vazios) de uma loja para outra da mesma empresa, mudando o estoque das duas de uma vez.",
+    where: "Menu › Estoque › Transferir para outra loja",
+    minRole: "MANAGER",
+    who: "Dono, gerente geral, ou gerente que seja gerente nas duas lojas",
+    audience: ["MANAGER", "OWNER"],
+    steps: [
+      "Entre na loja de onde a mercadoria sai e abra Menu › Estoque › Transferir para outra loja. O botão só aparece para quem é gerente ou dono também em outra loja.",
+      "Em Loja de destino, escolha para onde vai.",
+      "Clique nos produtos para adicionar, como no caixa: o clique soma uma unidade, e o botão do fardo (ou da embalagem) soma a embalagem inteira. Ajuste as quantidades na lista ao lado; ela mostra quanto a loja tem de cada um.",
+      "Produto com vasilhame leva os cascos junto, sem precisar informar (a tela mostra quantos). Para mandar cascos vazios, use Cascos vazios (opcional).",
+      "Escreva uma observação se quiser (ex.: reposição para o fim de semana), clique em Transferir e confirme.",
+      "Chega na hora: o estoque sai desta loja e entra na outra no mesmo momento. A transferência aparece nas duas lojas, em Menu › Estoque › aba Transferências.",
+      "Custo: na loja de destino, o custo do produto vira a média do que ela já tinha com o que chegou (10 a R$ 5,00 + 10 a R$ 4,00 = 20 a R$ 4,50). O preço de venda continua o da loja de destino.",
+      "Se a loja de destino não vendia o produto, ele passa a ser vendido lá com o preço e o custo da loja de origem. Confira o preço em Estoque › ⋮ › Preço e custo.",
+      "Errou? Não tem desfazer: faça uma transferência de volta, da outra loja para esta.",
+    ],
+    problems: [
+      {
+        message: "Nenhuma loja para onde transferir",
+        fix: "Você precisa ser gerente ou dono nesta loja e na loja de destino. Peça ao dono para ajustar o seu acesso em Menu › Painel da empresa › Equipe.",
+      },
+      {
+        message: "Estoque insuficiente para o produto ...",
+        fix: "A loja tem menos do que você pôs. Diminua a quantidade; se a contagem do sistema estiver errada, faça antes um Ajuste de inventário.",
+      },
+      {
+        message: "Estoque de vasilhame insuficiente na loja.",
+        fix: "Você pôs mais cascos vazios do que a loja tem. Diminua a quantidade de cascos vazios.",
+      },
+      {
+        message: "Para transferir, você precisa ser gerente ou dono também na loja de destino.",
+        fix: "Escolha outra loja ou peça ao dono para mudar o seu papel na loja de destino.",
+      },
+    ],
+    related: ["estoque-movimentacoes", "produtos-entrada", "vasilhames-estoque"],
+    keywords: [
+      "transferência",
+      "transferir",
+      "mandar para outra loja",
+      "levar mercadoria",
+      "remanejar",
+      "entre lojas",
+    ],
+  },
+  {
+    id: "estoque-movimentacoes",
+    category: "produtos",
+    title: "Ver as movimentações do estoque",
+    purpose:
+      "Saber quem deu entrada, quem ajustou (e por quê) e o que foi transferido entre as lojas.",
+    where: "Menu › Estoque › aba Movimentações (ou ⋮ ao lado do produto › Movimentações)",
+    minRole: "MANAGER",
+    audience: ["MANAGER", "OWNER"],
+    steps: [
+      "Abra Menu › Estoque e clique na aba Movimentações para ver as da loja inteira, das mais novas para as mais antigas.",
+      "Para ver só um produto, clique no ⋮ ao lado dele e escolha Movimentações.",
+      "Cada linha mostra quando foi, o tipo (Entrada, Ajuste, Enviado para outra loja ou Recebido de outra loja), a quantidade (+ entrou, − saiu), quanto ficou no estoque, o motivo do ajuste ou a outra loja, e quem fez.",
+      "A aba Transferências mostra cada transferência inteira, enviada ou recebida, com os produtos, os cascos, a observação e o custo de cada unidade.",
+      "As vendas e as comandas não aparecem aqui: ficam em Menu › Histórico de vendas.",
+    ],
+    related: ["estoque-transferir", "produtos-ajuste", "produtos-entrada"],
+    keywords: ["movimentação", "histórico do estoque", "quem mexeu", "motivo do ajuste", "kardex"],
   },
   {
     id: "produtos-estoque-baixo",

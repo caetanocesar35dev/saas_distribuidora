@@ -310,6 +310,99 @@ describe('PlatformService', () => {
       ).rejects.toBeInstanceOf(NotFoundException);
     });
 
+    describe('e-mails para o responsável pela assinatura (um por ajuste)', () => {
+      const update = (
+        id: string,
+        dto: Parameters<PlatformService['updateOrganization']>[1],
+      ) => as(() => platform.updateOrganization(id, dto));
+
+      it('entrar em Ativa avisa o pagamento, com o plano e a mensalidade; salvar Ativa de novo não', async () => {
+        const w = await ctx.factory.world({
+          subscriptionStatus: 'PAST_DUE',
+          pastDueSince: day(-3),
+        });
+        const basico = await ctx.factory.plan({
+          name: 'Básico Teste',
+          priceInCents: 17900,
+        });
+        ctx.mail.reset();
+        // pagou já trocando de plano: um e-mail só, o do pagamento, com o plano novo
+        await update(w.organization.id, {
+          subscriptionStatus: 'ACTIVE',
+          planId: basico.id,
+        });
+        expect(ctx.mail.sentTo(w.owner.email)).toHaveLength(1);
+        const [email] = ctx.mail.sentTo(w.owner.email);
+        expect(email.subject).toBe(
+          'Pagamento confirmado - Minha Distribuidora Online',
+        );
+        expect(email.text).toContain('Plano: Básico Teste, R$ 179,00 por mês.');
+        expect(email.text).toContain('não é nota fiscal');
+
+        ctx.mail.reset();
+        await update(w.organization.id, { subscriptionStatus: 'ACTIVE' });
+        expect(ctx.mail.sent).toHaveLength(0);
+      });
+
+      it('cancelar avisa o que continua liberado; cancelar de novo não avisa', async () => {
+        const w = await ctx.factory.world({ subscriptionStatus: 'ACTIVE' });
+        ctx.mail.reset();
+        await update(w.organization.id, { subscriptionStatus: 'CANCELED' });
+        const [email] = ctx.mail.sentTo(w.owner.email);
+        expect(email.subject).toBe(
+          'Assinatura cancelada - Minha Distribuidora Online',
+        );
+        expect(email.text).toContain('somente leitura');
+        expect(email.text).toContain('fechar o caixa que estava aberto');
+        expect(email.text).toContain(`/empresa/${w.company.id}/assinatura`);
+
+        ctx.mail.reset();
+        await update(w.organization.id, { subscriptionStatus: 'CANCELED' });
+        expect(ctx.mail.sent).toHaveLength(0);
+      });
+
+      it('trocar só o plano avisa que foi a nossa equipe; isenta não fala em mensalidade', async () => {
+        const w = await ctx.factory.world({ subscriptionStatus: 'ACTIVE' });
+        const avancado = await ctx.factory.plan({
+          name: 'Avançado Teste',
+          priceInCents: 24900,
+        });
+        ctx.mail.reset();
+        await update(w.organization.id, { planId: avancado.id });
+        let [email] = ctx.mail.sentTo(w.owner.email);
+        expect(email.text).toMatch(
+          /A nossa equipe alterou o plano de .+: de Plano \d+ para Avançado Teste\./,
+        );
+        expect(email.text).toContain('R$ 249,00 por mês');
+
+        // o mesmo plano de novo não avisa
+        ctx.mail.reset();
+        await update(w.organization.id, { planId: avancado.id });
+        expect(ctx.mail.sent).toHaveLength(0);
+
+        await update(w.organization.id, {
+          subscriptionStatus: 'EXEMPT',
+          exemptUntil: null,
+        });
+        ctx.mail.reset();
+        await update(w.organization.id, { planId: w.plan.id });
+        [email] = ctx.mail.sentTo(w.owner.email);
+        expect(email.text).toContain('A sua conta continua sem mensalidade.');
+        expect(email.text).not.toContain('por mês');
+      });
+
+      it('outros ajustes (estender o teste, entrar em atraso) não mandam e-mail', async () => {
+        const w = await ctx.factory.world({
+          subscriptionStatus: 'TRIAL',
+          trialEndsAt: day(2),
+        });
+        ctx.mail.reset();
+        await update(w.organization.id, { trialEndsAt: day(20) });
+        await update(w.organization.id, { subscriptionStatus: 'PAST_DUE' });
+        expect(ctx.mail.sent).toHaveLength(0);
+      });
+    });
+
     describe('conta isenta de mensalidade', () => {
       it('vitalícia (sem data limite), com o motivo e o plano escolhido', async () => {
         const w = await ctx.factory.world({

@@ -13,12 +13,14 @@ import {
   IsString,
   IsUUID,
   Max,
+  Matches,
   MaxLength,
   Min,
   NotEquals,
   ValidateIf,
 } from 'class-validator';
 import { PaginationQueryDto } from '../../common/dto/pagination.dto';
+import { PHONE_MESSAGE, PHONE_REGEX } from '../../common/utils/address';
 
 const trim = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim() : value;
@@ -114,6 +116,33 @@ export class CreateSupplierDto {
   @IsNotEmpty({ message: 'O nome do fornecedor é obrigatório.' })
   @MaxLength(80)
   name: string;
+
+  /** Cadastro completo (decidido pelo usuário, 2026-12-18): tudo opcional; texto vazio apaga. */
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(18)
+  cnpj?: string;
+
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(20)
+  @ValidateIf((o: CreateSupplierDto) => o.phone !== '')
+  @Matches(PHONE_REGEX, { message: PHONE_MESSAGE })
+  phone?: string;
+
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(80)
+  contactName?: string;
+
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(500)
+  notes?: string;
 }
 
 export class UpdateSupplierDto extends PartialType(CreateSupplierDto) {}

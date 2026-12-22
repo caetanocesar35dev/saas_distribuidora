@@ -76,6 +76,17 @@ enum BottleMovementType {
   SUPPLIER_SEND // Loja enviou vasilhame para fornecedor (sai do estoque da loja)
   SUPPLIER_RECEIVE // Loja recebeu vasilhame do fornecedor (entra no estoque da loja)
   MANUAL_ADJUSTMENT // Ajuste manual de estoque
+  TRANSFER_OUT // Enviado para outra loja da empresa (StockTransfer): sai do estoque desta loja
+  TRANSFER_IN // Recebido de outra loja da empresa (StockTransfer): entra no estoque desta loja
+}
+
+/// Movimentação de estoque de produto (decidido pelo usuário, 2026-12-18). Vendas e comandas não
+/// entram aqui: ficam nas tabelas delas.
+enum StockMovementType {
+  ENTRY // Entrada de mercadoria (inclui o estoque inicial ao pôr o produto na loja)
+  ADJUSTMENT // Ajuste de inventário, com o motivo
+  TRANSFER_OUT // Enviado para outra loja da empresa
+  TRANSFER_IN // Recebido de outra loja da empresa
 }
 
 enum PlanPurchaseStatus {
@@ -196,6 +207,7 @@ model Company {
   productCategories ProductCategory[]
   saleChannels      SaleChannel[]
   suppliers         Supplier[]
+  stockTransfers    StockTransfer[]
 
   employees Employee[]
   expenses  Expense[]
@@ -372,6 +384,9 @@ model Store {
   customerBalances       CustomerStoreBalance[]
   customerBottleBalances CustomerStoreBottleBalance[]
   bottleMovements        BottleMovement[]
+  stockMovements         StockMovement[]
+  transfersOut           StockTransfer[]              @relation("StockTransferFrom")
+  transfersIn            StockTransfer[]              @relation("StockTransferTo")
 
   paymentsReceived   CustomerPayment[]           @relation("PaymentsReceivedAtStore")
   paymentAllocations CustomerPaymentAllocation[] @relation("PaymentAllocationsForStore")
@@ -496,8 +511,9 @@ model StoreProduct {
   store   Store   @relation(fields: [storeId], references: [id], onDelete: Restrict)
   product Product @relation(fields: [productId], references: [id], onDelete: Restrict)
 
-  saleItems    SaleItem[]
-  commandItems CommandItem[]
+  saleItems      SaleItem[]
+  commandItems   CommandItem[]
+  stockMovements StockMovement[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -945,6 +961,10 @@ model BottleMovement {
   supplierId String?
   supplier   Supplier? @relation(fields: [supplierId], references: [id], onDelete: Restrict)
 
+  /// Transferência entre lojas (TRANSFER_OUT/TRANSFER_IN). null nos outros tipos.
+  transferId String?
+  transfer   StockTransfer? @relation(fields: [transferId], references: [id], onDelete: Restrict)
+
   // Auditoria
   modifierId       String?
   modifiedEndpoint String?
@@ -953,15 +973,24 @@ model BottleMovement {
   @@index([storeId])
   @@index([bottleTypeId])
   @@index([supplierId])
+  @@index([transferId])
   @@map("tb_bottle_movements")
 }
 
-/// Fornecedor da empresa (decidido pelo usuário, 2026-11-24): só o nome, para anotar com quem os
-/// cascos foram trocados e saber o saldo de cascos com cada um. Não tem login nem acesso ao sistema.
+/// Fornecedor da empresa (decidido pelo usuário, 2026-11-24): para anotar com quem os cascos foram
+/// trocados e saber o saldo de cascos com cada um. Não tem login nem acesso ao sistema. Cadastro
+/// completo (CNPJ, telefone, contato e observação) decidido em 2026-12-18; todos opcionais.
 model Supplier {
-  id        String @id @default(uuid())
-  companyId String
-  name      String
+  id          String  @id @default(uuid())
+  companyId   String
+  name        String
+  /// CNPJ alfanumérico, sem máscara e em maiúsculas (normalizeCnpj).
+  cnpj        String?
+  /// Telefone ou WhatsApp, só dígitos com DDD.
+  phone       String?
+  /// Nome da pessoa de contato no fornecedor.
+  contactName String?
+  notes       String?
 
   company         Company          @relation(fields: [companyId], references: [id], onDelete: Restrict)
   bottleMovements BottleMovement[]
@@ -977,6 +1006,72 @@ model Supplier {
   @@unique([companyId, name])
   @@index([companyId])
   @@map("tb_suppliers")
+}
+
+/// Transferência de estoque entre lojas da mesma empresa (decidido pelo usuário, 2026-12-18): chega
+/// na hora (sem "em trânsito"), não se cancela (errou, transfere de volta). Os produtos ficam em
+/// StockMovement (TRANSFER_OUT na origem, TRANSFER_IN no destino) e os cascos em BottleMovement.
+/// Quem fez = modifierId (o registro nunca é alterado).
+model StockTransfer {
+  id          String  @id @default(uuid())
+  companyId   String
+  fromStoreId String
+  toStoreId   String
+  note        String?
+
+  company   Company @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  fromStore Store   @relation("StockTransferFrom", fields: [fromStoreId], references: [id], onDelete: Restrict)
+  toStore   Store   @relation("StockTransferTo", fields: [toStoreId], references: [id], onDelete: Restrict)
+
+  stockMovements  StockMovement[]
+  bottleMovements BottleMovement[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Auditoria
+  modifierId       String?
+  modifiedEndpoint String?
+  deletedAt        DateTime?
+
+  @@index([companyId])
+  @@index([fromStoreId, createdAt])
+  @@index([toStoreId, createdAt])
+  @@map("tb_stock_transfers")
+}
+
+/// Movimentação de estoque de um produto na loja (entrada, ajuste com motivo e transferência). Só
+/// grava junto com a mudança do estoque, na mesma transação. Quem fez = modifierId.
+model StockMovement {
+  id             String            @id @default(uuid())
+  storeId        String
+  storeProductId String
+  type           StockMovementType
+  /// Positivo entra na loja, negativo sai.
+  quantity       Int
+  /// Estoque da loja depois do movimento.
+  stockAfter     Int
+  /// Custo da unidade no movimento (o atendente não recebe: HideCostInterceptor).
+  costPrice      Float
+  /// Motivo do ajuste (ADJUSTMENT) ou observação.
+  reason         String?
+  transferId     String?
+
+  store        Store          @relation(fields: [storeId], references: [id], onDelete: Restrict)
+  storeProduct StoreProduct   @relation(fields: [storeProductId], references: [id], onDelete: Restrict)
+  transfer     StockTransfer? @relation(fields: [transferId], references: [id], onDelete: Restrict)
+
+  createdAt DateTime @default(now())
+
+  // Auditoria
+  modifierId       String?
+  modifiedEndpoint String?
+  deletedAt        DateTime?
+
+  @@index([storeId, createdAt])
+  @@index([storeProductId, createdAt])
+  @@index([transferId])
+  @@map("tb_stock_movements")
 }
 
 model Notification {
@@ -1262,15 +1357,19 @@ model SubscriptionDiscount {
 /// isenta vitalícia com o plano. `fromPlanId` = plano já comprado antes (subir de plano: o valor é a
 /// diferença pelos preços de hoje); null = primeira compra. O valor fica gravado no pedido.
 model PlanPurchase {
-  id             String             @id @default(uuid())
-  organizationId String
-  planId         String
-  fromPlanId     String?
-  amountInCents  Int
-  status         PlanPurchaseStatus @default(PENDING)
-  requestedById  String
-  paidAt         DateTime?
-  canceledAt     DateTime?
+  id              String             @id @default(uuid())
+  organizationId  String
+  planId          String
+  fromPlanId      String?
+  amountInCents   Int
+  status          PlanPurchaseStatus @default(PENDING)
+  requestedById   String
+  paidAt          DateTime?
+  canceledAt      DateTime?
+  /// "Li e aceito" os termos ao pedir a compra (decidido pelo usuário, 2026-12-18): quando e qual
+  /// versão (`TERMS_VERSION`). Null só nos pedidos de antes da regra.
+  termsAcceptedAt DateTime?
+  termsVersion    String?
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
   plan         Plan         @relation("PlanPurchasePlan", fields: [planId], references: [id], onDelete: Restrict)
@@ -1984,6 +2083,7 @@ model BottleMovementHistory {
   customerId   String?
   saleId       String?
   supplierId   String?
+  transferId   String?
 
   modifierId       String?
   modifiedEndpoint String?
@@ -1996,11 +2096,15 @@ model BottleMovementHistory {
 }
 
 model SupplierHistory {
-  historyId String   @id @default(dbgenerated("(gen_random_uuid())::text"))
-  id        String
-  companyId String
-  name      String
-  createdAt DateTime
+  historyId   String   @id @default(dbgenerated("(gen_random_uuid())::text"))
+  id          String
+  companyId   String
+  name        String
+  cnpj        String?
+  phone       String?
+  contactName String?
+  notes       String?
+  createdAt   DateTime
 
   modifierId       String?
   modifiedEndpoint String?
@@ -2010,6 +2114,48 @@ model SupplierHistory {
 
   @@index([id, historyEnd], map: "ix_th_supplier_history_vigente")
   @@map("th_supplier_history")
+}
+
+model StockTransferHistory {
+  historyId   String   @id @default(dbgenerated("(gen_random_uuid())::text"))
+  id          String
+  companyId   String
+  fromStoreId String
+  toStoreId   String
+  note        String?
+  createdAt   DateTime
+
+  modifierId       String?
+  modifiedEndpoint String?
+  deletedAt        DateTime?
+  historyStart     DateTime
+  historyEnd       DateTime?
+
+  @@index([id, historyEnd], map: "ix_th_stock_transfer_history_vigente")
+  @@map("th_stock_transfer_history")
+}
+
+model StockMovementHistory {
+  historyId      String            @id @default(dbgenerated("(gen_random_uuid())::text"))
+  id             String
+  storeId        String
+  storeProductId String
+  type           StockMovementType
+  quantity       Int
+  stockAfter     Int
+  costPrice      Float
+  reason         String?
+  transferId     String?
+  createdAt      DateTime
+
+  modifierId       String?
+  modifiedEndpoint String?
+  deletedAt        DateTime?
+  historyStart     DateTime
+  historyEnd       DateTime?
+
+  @@index([id, historyEnd], map: "ix_th_stock_movement_history_vigente")
+  @@map("th_stock_movement_history")
 }
 
 model NotificationHistory {
@@ -2206,17 +2352,19 @@ model SubscriptionDiscountHistory {
 }
 
 model PlanPurchaseHistory {
-  historyId      String             @id @default(dbgenerated("(gen_random_uuid())::text"))
-  id             String
-  organizationId String
-  planId         String
-  fromPlanId     String?
-  amountInCents  Int
-  status         PlanPurchaseStatus
-  requestedById  String
-  paidAt         DateTime?
-  canceledAt     DateTime?
-  createdAt      DateTime
+  historyId       String             @id @default(dbgenerated("(gen_random_uuid())::text"))
+  id              String
+  organizationId  String
+  planId          String
+  fromPlanId      String?
+  amountInCents   Int
+  status          PlanPurchaseStatus
+  requestedById   String
+  paidAt          DateTime?
+  canceledAt      DateTime?
+  termsAcceptedAt DateTime?
+  termsVersion    String?
+  createdAt       DateTime
 
   modifierId       String?
   modifiedEndpoint String?

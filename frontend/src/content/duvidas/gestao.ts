@@ -434,7 +434,8 @@ export const gestao: Article[] = [
       "Abra Menu › Configurações (logo acima de Dúvidas). O item só aparece para gerente e dono.",
       "No quadro Origens da venda: adicione uma origem (ex.: Aiqfome), renomeie com o lápis, clique na estrela para escolher a que já vem marcada no fechamento da venda e exclua com a lixeira. A origem padrão não tem lixeira.",
       "No quadro Categorias de produto: adicione, renomeie e exclua as categorias. Só dá para excluir uma categoria sem produtos.",
-      "No quadro Fornecedores: cadastre o nome de cada fornecedor com quem a loja troca vasilhames (ex.: Ambev). Ele aparece para escolher ao enviar ou receber vasilhames, e o saldo de cascos com cada um fica em Menu › Vasilhames › aba Fornecedores. O fornecedor não entra no sistema: é só um nome na lista.",
+      "No quadro Fornecedores: clique em Novo fornecedor e cadastre com quem a loja troca vasilhames (ex.: Ambev). Só o nome é obrigatório; também dá para guardar o CNPJ, o telefone ou WhatsApp, o nome do contato e uma observação (ex.: dia da entrega). Ao completar o CNPJ, o sistema busca o nome e o telefone na consulta pública, só como sugestão. O lápis edita; apagar um campo e salvar tira a informação.",
+      "O fornecedor aparece para escolher ao enviar ou receber vasilhames, e o saldo de cascos com cada um fica em Menu › Vasilhames › aba Fornecedores. Ele não entra no sistema: é só um cadastro na lista.",
       "As listas valem para todas as lojas da empresa: mudar aqui muda em todas.",
       "Para trazer de volta algo excluído, marque Mostrar só as excluídas (ou os excluídos) no quadro e clique em Reativar.",
       "O relógio ao lado de cada item mostra quem mudou e quando.",
@@ -444,6 +445,10 @@ export const gestao: Article[] = [
       {
         message: "O item Configurações não aparece no menu",
         fix: "Só gerente e dono mudam essas listas. Peça a um deles.",
+      },
+      {
+        message: "CNPJ inválido.",
+        fix: "Confira os números do CNPJ do fornecedor. Se não souber, deixe o campo vazio: ele é opcional.",
       },
     ],
     related: [

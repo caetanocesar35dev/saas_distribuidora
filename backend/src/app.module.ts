@@ -31,6 +31,7 @@ import { PlatformModule } from './platform/platform.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { PurchasesModule } from './purchases/purchases.module';
 import { ReferralsModule } from './referrals/referrals.module';
+import { StockModule } from './stock/stock.module';
 
 @Module({
   imports: [
@@ -52,6 +53,7 @@ import { ReferralsModule } from './referrals/referrals.module';
     AccountModule,
     CatalogModule,
     BottlesModule,
+    StockModule,
     CustomersModule,
     CashRegisterModule,
     SalesModule,

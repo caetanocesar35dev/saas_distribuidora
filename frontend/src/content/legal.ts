@@ -51,6 +51,8 @@ export function legalOperator(): LegalOperator {
 }
 
 export interface LegalSection {
+  /** Âncora para link direto (`/termos#compra`, usado no "Li e aceito" do pedido de compra). */
+  id?: string;
   title: string;
   paragraphs: string[];
 }
@@ -88,6 +90,7 @@ export function termsSections(op = legalOperator()): LegalSection[] {
       ],
     },
     {
+      id: "compra",
       title: "4. Compra do sistema (pagamento único)",
       paragraphs: [
         "Alguns planos podem ser comprados com um pagamento único, em vez da mensalidade. A compra dá o direito de usar o sistema no plano comprado por prazo indeterminado, sem mensalidade, enquanto o serviço for oferecido (item 8).",

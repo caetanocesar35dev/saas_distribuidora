@@ -478,3 +478,149 @@ export function subscriptionReminderEmail(
       'Você recebeu este e-mail porque é o responsável pela assinatura desta conta.',
   });
 }
+
+/** Limites do plano em texto ("3 lojas e 25 funcionários"). */
+function planLimits(
+  maxStores: number | null,
+  maxEmployees: number | null,
+): string {
+  const count = (n: number | null, one: string, many: string) =>
+    n === null ? `${many} sem limite` : `até ${n} ${n === 1 ? one : many}`;
+  return `${count(maxStores, 'loja', 'lojas')} e ${count(maxEmployees, 'funcionário', 'funcionários')}`;
+}
+
+export interface PaymentConfirmedInfo {
+  organizationName: string;
+  planName: string;
+  /** Valor já formatado (ex.: "R$ 179,00"). */
+  amount: string;
+  /**
+   * `subscription`: mensalidade (o valor é o da mensalidade do plano); `purchase`: compra do sistema
+   * (pagamento único, o valor pago); `upgrade`: diferença paga para subir o plano comprado.
+   */
+  kind: 'subscription' | 'purchase' | 'upgrade';
+  /** Plano comprado antes, na subida de plano. */
+  fromPlanName?: string | null;
+  /** Dias para desistir da compra com o valor inteiro de volta (termos de uso). */
+  withdrawalDays?: number;
+}
+
+/**
+ * Pagamento confirmado: a mensalidade (enquanto não há cobrança automática, quando a plataforma põe
+ * a assinatura em Ativa) ou a compra do sistema (Plataforma › Compras). Não é nota fiscal.
+ */
+export function paymentConfirmedEmail(
+  name: string,
+  info: PaymentConfirmedInfo,
+  url: string,
+): EmailContent {
+  const reason =
+    'Você recebeu este e-mail porque é o responsável pela assinatura desta conta.';
+  const note =
+    'Guarde este e-mail como comprovante do pagamento. Ele não é nota fiscal.';
+  if (info.kind === 'subscription') {
+    return render({
+      subject: `Pagamento confirmado - ${APP_NAME}`,
+      preheader: `Recebemos o pagamento da assinatura de ${info.organizationName}.`,
+      title: 'Pagamento confirmado',
+      name,
+      paragraphs: [
+        `Recebemos o pagamento da assinatura de ${info.organizationName}. Obrigado!`,
+        `Plano: ${info.planName}, ${info.amount} por mês.`,
+        'O acesso completo ao sistema está liberado.',
+      ],
+      button: { label: 'Ver minha assinatura', url },
+      note,
+      reason,
+    });
+  }
+  const what =
+    info.kind === 'upgrade' && info.fromPlanName
+      ? `a subida do plano ${info.fromPlanName} para o plano ${info.planName}`
+      : `a compra do plano ${info.planName}`;
+  const withdrawal = info.withdrawalDays
+    ? ` Se mudar de ideia, você pode desistir em até ${info.withdrawalDays} dias a partir de hoje e receber o valor inteiro de volta: é só falar com o suporte pelo WhatsApp.`
+    : '';
+  return render({
+    subject: `Compra confirmada - ${APP_NAME}`,
+    preheader: `Recebemos o pagamento de ${what}.`,
+    title: 'Compra confirmada',
+    name,
+    paragraphs: [
+      `Recebemos o pagamento de ${what}, para ${info.organizationName}. Obrigado!`,
+      `Valor pago: ${info.amount}, pagamento único.`,
+      `A partir de agora a sua conta não paga mais mensalidade e fica com o plano ${info.planName}.${withdrawal}`,
+    ],
+    button: { label: 'Ver minha assinatura', url },
+    note,
+    reason,
+  });
+}
+
+export interface PlanChangedInfo {
+  organizationName: string;
+  fromPlanName: string;
+  toPlanName: string;
+  /** null = sem limite. */
+  maxStores: number | null;
+  maxEmployees: number | null;
+  /** Mensalidade do plano novo, formatada; null quando a conta não paga mensalidade (isenta). */
+  monthlyPrice: string | null;
+  /** Quem trocou: o próprio responsável ou a plataforma (ajuste manual). */
+  changedBy: 'owner' | 'platform';
+}
+
+/** Plano alterado: pelo próprio responsável (Assinatura › Planos) ou pela plataforma. */
+export function planChangedEmail(
+  name: string,
+  info: PlanChangedInfo,
+  url: string,
+): EmailContent {
+  const who =
+    info.changedBy === 'owner'
+      ? `O plano de ${info.organizationName} foi alterado`
+      : `A nossa equipe alterou o plano de ${info.organizationName}`;
+  const price = info.monthlyPrice
+    ? `O valor novo, ${info.monthlyPrice} por mês, vale a partir da próxima mensalidade.`
+    : 'A sua conta continua sem mensalidade.';
+  return render({
+    subject: `Plano alterado para ${info.toPlanName} - ${APP_NAME}`,
+    preheader: `${info.fromPlanName} → ${info.toPlanName}. Os limites novos já valem.`,
+    title: 'Seu plano foi alterado',
+    name,
+    paragraphs: [
+      `${who}: de ${info.fromPlanName} para ${info.toPlanName}.`,
+      `Os limites novos já valem: ${planLimits(info.maxStores, info.maxEmployees)}. ${price}`,
+    ],
+    button: { label: 'Ver minha assinatura', url },
+    note:
+      info.changedBy === 'owner'
+        ? 'Se não foi você que trocou o plano, troque a sua senha e fale com o suporte pelo WhatsApp.'
+        : 'Se tiver alguma dúvida sobre a mudança, fale com o suporte pelo WhatsApp.',
+    reason:
+      'Você recebeu este e-mail porque é o responsável pela assinatura desta conta.',
+  });
+}
+
+/** Assinatura cancelada: o que continua liberado (somente leitura) e como voltar. */
+export function subscriptionCanceledEmail(
+  name: string,
+  organizationName: string,
+  url: string,
+): EmailContent {
+  return render({
+    subject: `Assinatura cancelada - ${APP_NAME}`,
+    preheader: `A assinatura de ${organizationName} foi cancelada. Seus dados continuam guardados.`,
+    title: 'Sua assinatura foi cancelada',
+    name,
+    paragraphs: [
+      `A assinatura de ${organizationName} foi cancelada, e não haverá novas cobranças.`,
+      'Os seus dados continuam guardados e o sistema fica em somente leitura: você e a sua equipe ainda podem entrar e consultar vendas, estoque, clientes e painéis, e fechar o caixa que estava aberto. Vender, mexer no estoque e receber fiado ficam bloqueados.',
+      'Para voltar a usar tudo, é só assinar de novo: abra Assinatura no sistema ou fale com o suporte pelo WhatsApp. Tudo continua do jeito que você deixou.',
+    ],
+    button: { label: 'Ver minha assinatura', url },
+    note: 'Se você não pediu o cancelamento, fale com o suporte pelo WhatsApp.',
+    reason:
+      'Você recebeu este e-mail porque é o responsável pela assinatura desta conta.',
+  });
+}

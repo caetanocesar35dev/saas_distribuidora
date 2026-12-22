@@ -13,7 +13,7 @@ export const vasilhames: Article[] = [
       "Abra Menu › Vasilhames.",
       "Na aba Estoque, cada linha mostra um tipo de vasilhame, quantos estão na loja e o preço do casco que vale nesta loja (preço da empresa ou preço desta loja).",
       "Gerente e dono: para esta loja cobrar um preço do casco diferente do da empresa, clique em Preço nesta loja, digite o valor e salve. As outras lojas continuam com o preço da empresa. Para voltar ao preço da empresa, abra de novo e clique em Usar o preço da empresa.",
-      "Na aba Movimentações você vê tudo o que entrou e saiu, com filtros por tipo, vasilhame e data.",
+      "Na aba Movimentações você vê tudo o que entrou e saiu, com filtros por tipo, vasilhame e data. Os cascos mandados para outra loja (ou recebidos dela) aparecem como Enviado para outra loja e Recebido de outra loja.",
     ],
     problems: [
       {
@@ -21,7 +21,7 @@ export const vasilhames: Article[] = [
         fix: "Numa venda o sistema não impede o estoque de vasilhame de ficar negativo. Registre o recebimento do fornecedor ou peça ao gerente um ajuste manual.",
       },
     ],
-    related: ["vasilhames-fornecedor", "vasilhames-tipos", "vendas-vasilhame"],
+    related: ["vasilhames-fornecedor", "vasilhames-tipos", "vendas-vasilhame", "estoque-transferir"],
     keywords: [
       "vasilhame",
       "garrafa",

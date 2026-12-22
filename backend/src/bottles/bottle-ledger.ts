@@ -84,6 +84,8 @@ export interface BottleMovementInput {
   saleId?: string | null;
   /** Envio ou recebimento: o fornecedor (opcional). */
   supplierId?: string | null;
+  /** Transferência entre lojas (TRANSFER_OUT/TRANSFER_IN). */
+  transferId?: string | null;
   description?: string | null;
 }
 
@@ -98,6 +100,7 @@ export function recordBottleMovement(tx: PrismaTx, input: BottleMovementInput) {
       customerId: input.customerId ?? null,
       saleId: input.saleId ?? null,
       supplierId: input.supplierId ?? null,
+      transferId: input.transferId ?? null,
       description: input.description ?? null,
     },
   });

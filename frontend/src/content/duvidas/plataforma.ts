@@ -102,7 +102,7 @@ export const plataforma: Article[] = [
     steps: [
       "O responsável pela assinatura pede a compra em Assinatura e chama o suporte no WhatsApp com o plano, o valor e o nome da empresa.",
       "Abra Área da plataforma › Compras. A lista abre nos pedidos Esperando pagamento; o filtro mostra também os pagos, os cancelados ou todos.",
-      "Cada linha mostra a organização (clique para abrir), quem pediu, o plano (ou De ... para ..., quando é a diferença para subir de plano), o valor e a data.",
+      "Cada linha mostra a organização (clique para abrir), quem pediu, o plano (ou De ... para ..., quando é a diferença para subir de plano), o valor e a data. Embaixo do pedido aparece quando o cliente aceitou os Termos de uso e qual versão (sem o aceite o pedido não é feito; pedidos de antes dessa regra aparecem como Sem aceite dos termos).",
       "Recebeu o pagamento? Clique em Pagamento recebido e confirme. Na hora, a organização passa a ter o plano para sempre: situação Isenta, vitalícia, com o motivo Comprou o plano ... (valor e data).",
       "Pedido errado ou desistência: clique em Cancelar. O cliente pode fazer outro pedido; um pedido novo dele já cancela o anterior.",
       "Desistência depois de pago: os Termos de uso devolvem o valor inteiro em até 7 dias da confirmação. Ainda não existe botão para desfazer uma compra paga: devolva o valor pelo Pix e ajuste a situação e o plano da organização à mão em Organizações. Se a compra confirmou uma indicação, cancele-a em Indicações.",

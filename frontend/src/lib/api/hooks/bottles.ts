@@ -12,6 +12,7 @@ import type {
   Paginated,
   StoreBottlePriceBody,
   Supplier,
+  SupplierBody,
   SupplierBottleBalance,
 } from "@/lib/api/types";
 
@@ -31,8 +32,7 @@ export const supplierKeys = {
 export function useSupplierBottleBalances(storeId: string) {
   return useQuery({
     queryKey: bottleKeys.supplierBalances(storeId),
-    queryFn: () =>
-      storeApi(storeId).get<SupplierBottleBalance[]>("/supplier-bottle-balances"),
+    queryFn: () => storeApi(storeId).get<SupplierBottleBalance[]>("/supplier-bottle-balances"),
   });
 }
 
@@ -60,10 +60,10 @@ function useInvalidateSuppliers(companyId: string) {
 export function useSaveSupplier(companyId: string) {
   const invalidate = useInvalidateSuppliers(companyId);
   return useMutation({
-    mutationFn: ({ id, name }: { id?: string; name: string }) =>
+    mutationFn: ({ id, ...body }: SupplierBody & { id?: string }) =>
       id
-        ? companyApi(companyId).patch<Supplier>(`/suppliers/${id}`, { name })
-        : companyApi(companyId).post<Supplier>("/suppliers", { name }),
+        ? companyApi(companyId).patch<Supplier>(`/suppliers/${id}`, body)
+        : companyApi(companyId).post<Supplier>("/suppliers", body),
     meta: { silent: true },
     onSuccess: invalidate,
   });

@@ -9,6 +9,11 @@ import { AuditContext } from '../audit/audit-context';
 import { paginate, pageArgs } from '../common/dto/pagination.dto';
 import { PrismaService } from '../prisma/prisma.service';
 import { MailService } from '../mail/mail.service';
+import {
+  notifyPlanChanged,
+  notifySubscriptionCanceled,
+  notifySubscriptionPaid,
+} from '../account/billing-notices';
 import { confirmReferral, notifyReferrer } from '../referrals/referral-rewards';
 import { remainingMonths } from '../referrals/referral-rules';
 import {
@@ -322,7 +327,10 @@ export class PlatformService {
     dto: UpdateOrganizationDto,
     now = new Date(),
   ) {
-    const org = await this.prisma.organization.findFirst({ where: { id } });
+    const org = await this.prisma.organization.findFirst({
+      where: { id },
+      include: { plan: { select: { name: true } } },
+    });
     if (!org) throw new NotFoundException('Organização não encontrada.');
 
     const finalStatus = dto.subscriptionStatus ?? org.subscriptionStatus;
@@ -385,7 +393,37 @@ export class PlatformService {
         confirmed.referral.id,
         confirmed.grantedMonths,
       );
+    await this.notifyOwner(org, dto);
     return this.getOrganization(id);
+  }
+
+  /**
+   * Um e-mail só por ajuste, para o responsável pela assinatura (item 21 do a_fazer): cancelada;
+   * senão paga (entrou em Ativa, o "pagou" enquanto não há cobrança automática; leva o plano novo);
+   * senão plano trocado. Salvar a mesma situação de novo não avisa.
+   */
+  private async notifyOwner(
+    before: {
+      id: string;
+      subscriptionStatus: string;
+      planId: string;
+      plan: { name: string };
+    },
+    dto: UpdateOrganizationDto,
+  ) {
+    const status = dto.subscriptionStatus;
+    if (status === 'CANCELED' && before.subscriptionStatus !== 'CANCELED')
+      return notifySubscriptionCanceled(this.prisma, this.mail, before.id);
+    if (status === 'ACTIVE' && before.subscriptionStatus !== 'ACTIVE')
+      return notifySubscriptionPaid(this.prisma, this.mail, before.id);
+    if (dto.planId && dto.planId !== before.planId)
+      return notifyPlanChanged(
+        this.prisma,
+        this.mail,
+        before.id,
+        before.plan.name,
+        'platform',
+      );
   }
 
   // ---- Usuários ------------------------------------------------------------------------------------
