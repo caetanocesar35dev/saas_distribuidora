@@ -32,6 +32,8 @@ interface Layout {
   name: string;
   /** Parágrafos em texto puro (escapados aqui). */
   paragraphs: string[];
+  /** Tabela simples depois dos parágrafos (textos escapados aqui). */
+  table?: { columns: string[]; rows: string[][] };
   button?: { label: string; url: string };
   /** Observação em letra menor, abaixo do botão. */
   note?: string;
@@ -57,6 +59,19 @@ function render(layout: Layout): EmailContent {
     greeting,
     '',
     ...layout.paragraphs.flatMap((p) => [p, '']),
+    ...(layout.table
+      ? [
+          ...layout.table.rows.map(
+            (row) =>
+              `- ${row
+                .map((cell, i) =>
+                  i === 0 ? cell : `${layout.table!.columns[i]}: ${cell}`,
+                )
+                .join(' | ')}`,
+          ),
+          '',
+        ]
+      : []),
     ...(button ? [`${button.label}: ${button.url}`, ''] : []),
     ...(layout.note ? [layout.note, ''] : []),
     '--',
@@ -66,6 +81,15 @@ function render(layout: Layout): EmailContent {
 
   const paragraph = (content: string) =>
     `<p style="margin:0 0 16px;font-size:15px;line-height:24px;color:${TEXT};">${content}</p>`;
+
+  const cell = (content: string, header: boolean, align: string) =>
+    `<td align="${align}" style="padding:8px 10px;border-bottom:1px solid ${BORDER};font-size:14px;line-height:20px;color:${header ? MUTED : TEXT};${header ? 'font-weight:600;' : ''}">${escapeHtml(content)}</td>`;
+  const tableHtml = layout.table
+    ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 20px;border-collapse:collapse;">
+  <tr>${layout.table.columns.map((c, i) => cell(c, true, i === 0 ? 'left' : 'right')).join('')}</tr>
+  ${layout.table.rows.map((row) => `<tr>${row.map((c, i) => cell(c, false, i === 0 ? 'left' : 'right')).join('')}</tr>`).join('\n  ')}
+</table>`
+    : '';
 
   const buttonHtml = button
     ? `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 24px;">
@@ -107,6 +131,7 @@ function render(layout: Layout): EmailContent {
             <h1 style="margin:0 0 20px;font-size:20px;line-height:28px;font-weight:600;color:${TEXT};">${escapeHtml(layout.title)}</h1>
             ${paragraph(escapeHtml(greeting))}
             ${layout.paragraphs.map((p) => paragraph(escapeHtml(p))).join('\n            ')}
+            ${tableHtml}
             ${buttonHtml}
             ${layout.note ? `<p style="margin:0;font-size:13px;line-height:20px;color:${MUTED};">${escapeHtml(layout.note)}</p>` : ''}
           </td>
@@ -622,5 +647,48 @@ export function subscriptionCanceledEmail(
     note: 'Se você não pediu o cancelamento, fale com o suporte pelo WhatsApp.',
     reason:
       'Você recebeu este e-mail porque é o responsável pela assinatura desta conta.',
+  });
+}
+
+export interface LowStockItem {
+  name: string;
+  stock: number;
+  minStock: number;
+}
+
+/**
+ * Estoque baixo (decisão do usuário, 2026-12-18): os produtos da loja que chegaram ao mínimo, num
+ * e-mail só. Nunca mostra custo.
+ */
+export function lowStockEmail(
+  name: string,
+  storeName: string,
+  items: LowStockItem[],
+  url: string,
+): EmailContent {
+  const one = items.length === 1;
+  const fmt = (n: number) => n.toLocaleString('pt-BR');
+  return render({
+    subject: one
+      ? `Estoque baixo: ${items[0].name} - ${storeName}`
+      : `Estoque baixo: ${items.length} produtos - ${storeName}`,
+    preheader: one
+      ? `${items[0].name} está com ${fmt(items[0].stock)} em estoque na ${storeName}.`
+      : `${items.length} produtos chegaram ao estoque mínimo na ${storeName}.`,
+    title: one ? 'Um produto está acabando' : 'Produtos acabando',
+    name,
+    paragraphs: [
+      one
+        ? `Este produto chegou ao estoque mínimo na loja ${storeName}:`
+        : `Estes produtos chegaram ao estoque mínimo na loja ${storeName}:`,
+    ],
+    table: {
+      columns: ['Produto', 'Em estoque', 'Mínimo'],
+      rows: items.map((i) => [i.name, fmt(i.stock), fmt(i.minStock)]),
+    },
+    button: { label: 'Ver o estoque', url },
+    note: 'Cada produto só avisa de novo depois de reposto acima do mínimo. O mínimo da loja fica em Configurações e o de cada produto, no Estoque.',
+    reason:
+      'Você recebeu este e-mail porque o aviso de estoque baixo está ligado para você. Para desligar, abra Configurações › Estoque baixo no sistema.',
   });
 }

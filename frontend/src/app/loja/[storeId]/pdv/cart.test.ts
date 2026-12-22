@@ -17,6 +17,7 @@ function product(
     costPrice: 1,
     stock: 100,
     isActive: true,
+    minStock: null,
     product: {
       code: id,
       name: `Produto ${id}`,
@@ -78,6 +79,23 @@ describe("carrinho do PDV", () => {
   it("limpar esvazia o carrinho", () => {
     const cart = cartReducer([{ item: product("a", 1), quantity: 3 }], { type: "clear" });
     expect(cart).toEqual([]);
+  });
+
+  it("carregar (orçamento) troca o carrinho inteiro e garante pelo menos 1 unidade", () => {
+    const loaded = cartReducer(
+      [{ item: product("x", 1), quantity: 9 }],
+      {
+        type: "load",
+        lines: [
+          { item: product("a", 2), quantity: 3 },
+          { item: product("b", 4), quantity: 0 },
+        ],
+      },
+    );
+    expect(loaded.map((l) => [l.item.id, l.quantity])).toEqual([
+      ["a", 3],
+      ["b", 1],
+    ]);
   });
 
   it("subtotal arredonda cada linha em centavos (sem erro de ponto flutuante)", () => {

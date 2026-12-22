@@ -424,9 +424,9 @@ export const gestao: Article[] = [
   {
     id: "gestao-configuracoes",
     category: "gestao",
-    title: "Configurações: origens da venda, categorias de produto e fornecedores",
+    title: "Configurações: origens da venda, categorias, fornecedores e estoque baixo",
     purpose:
-      "Arrumar as listas que valem para todas as lojas da empresa: de onde vêm as vendas, as categorias dos produtos e os fornecedores de vasilhames.",
+      "Arrumar as listas que valem para todas as lojas da empresa (de onde vêm as vendas, as categorias dos produtos e os fornecedores de vasilhames) e o aviso de estoque baixo da loja.",
     where: "Menu › Configurações",
     minRole: "MANAGER",
     audience: ["MANAGER", "OWNER"],
@@ -436,6 +436,7 @@ export const gestao: Article[] = [
       "No quadro Categorias de produto: adicione, renomeie e exclua as categorias. Só dá para excluir uma categoria sem produtos.",
       "No quadro Fornecedores: clique em Novo fornecedor e cadastre com quem a loja troca vasilhames (ex.: Ambev). Só o nome é obrigatório; também dá para guardar o CNPJ, o telefone ou WhatsApp, o nome do contato e uma observação (ex.: dia da entrega). Ao completar o CNPJ, o sistema busca o nome e o telefone na consulta pública, só como sugestão. O lápis edita; apagar um campo e salvar tira a informação.",
       "O fornecedor aparece para escolher ao enviar ou receber vasilhames, e o saldo de cascos com cada um fica em Menu › Vasilhames › aba Fornecedores. Ele não entra no sistema: é só um cadastro na lista.",
+      "No quadro Estoque baixo: o estoque mínimo da loja (só o dono e o gerente geral mudam) e a chave \"Receber e-mail de estoque baixo\", que cada um liga ou desliga para si. Esse quadro é só da loja aberta; veja o artigo do estoque mínimo.",
       "As listas valem para todas as lojas da empresa: mudar aqui muda em todas.",
       "Para trazer de volta algo excluído, marque Mostrar só as excluídas (ou os excluídos) no quadro e clique em Reativar.",
       "O relógio ao lado de cada item mostra quem mudou e quando.",
@@ -455,6 +456,7 @@ export const gestao: Article[] = [
       "vendas-origens",
       "produtos-categorias",
       "vasilhames-fornecedor",
+      "estoque-baixo-aviso",
       "gestao-lojas",
       "acesso-minha-conta",
     ],

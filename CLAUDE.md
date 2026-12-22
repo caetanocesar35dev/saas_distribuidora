@@ -357,6 +357,29 @@ os campos é a extensão do Prisma).
   `registeredAt`; fiado e limite de crédito valem igual. Tela: item "Lançar venda antiga" do menu, abaixo de Histórico de vendas (`/loja/[storeId]/lancar-venda-antiga`, decidido pelo usuário)
   (o PDV em modo `late`).
 
+**Orçamentos (decidido pelo usuário, 2026-12-22)**
+- Tabelas `Quote` e `QuoteItem` por loja (`/stores/:storeId/quotes`, `QuotesService`); **todos da loja**,
+  inclusive o atendente, criam, alteram, recusam, reabrem e transformam em venda. Menu › Orçamentos (logo
+  abaixo de Histórico de vendas e de Lançar venda antiga), `/loja/[storeId]/orcamentos`. Número
+  sequencial por loja. Cliente cadastrado **opcional**; sem ele, nome e telefone de quem pediu. Não
+  reserva nem baixa estoque (a tela só avisa quando passa do estoque de hoje). Sem exclusão: recusa-se.
+- **Preço:** lido do banco ao salvar (o preço da embalagem fica gravado sempre). Validade padrão de **7
+  dias** (`validUntil` = fim do dia no fuso da aplicação). Dentro da validade, a venda sai com os preços do
+  orçamento para os produtos dele; **vencido, com os de hoje** (a tela avisa o que mudou). Alterar
+  regrava os itens com os preços do dia.
+- **Situações:** Aberto, **Vencido** (não é gravado: `OPEN` com `validUntil` no passado; filtro
+  `EXPIRED`), Recusado (motivo opcional) e Virou venda. Recusado ou vencido volta a Aberto por "Reabrir",
+  com validade nova e os mesmos preços; recusado precisa ser reaberto antes de alterar ou vender (409).
+- **Virar venda:** "Transformar em venda" abre o PDV com `?orcamento=<id>` já preenchido (produtos,
+  cliente e desconto; produto que saiu de venda fica de fora, com aviso) e a venda vai com
+  `CreateSaleDto.quoteId`: `createInTx` trava o orçamento, confere que está Aberto (409 se já virou
+  venda ou foi recusado), aplica os preços e grava `Sale.quoteId`, e o orçamento vira `CONVERTED`.
+  `Sale.quoteId` **não é único**: cancelar a venda devolve o orçamento a Aberto, e ele pode virar outra.
+  O detalhe da venda mostra "Veio do orçamento nº X".
+- **Enviar ao cliente:** imprimir ou WhatsApp (`quoteReceipt` em `lib/receipt.ts`), com número,
+  validade, "NÃO É DOCUMENTO FISCAL" e nunca custo. Regras da tela em `lib/quotes.ts`; histórico de
+  alterações (`quotes` em `AUDITABLE`) para gerente e dono.
+
 **Venda em lote (decidido pelo usuário)**
 - Itens de venda e de comanda aceitam `packs` (fardos) além de `quantity` (unidades avulsas); o
   backend converte com o `packQuantity` do produto (`toUnits` em `src/sales/packs.ts`). Sem preço
@@ -417,6 +440,29 @@ os campos é a extensão do Prisma).
   ou dono (`@StoreRole(MANAGER)` no `StockController`). Entrada ou ajuste nova de estoque: grave com
   `recordStockMovement` na mesma transação.
 
+**Estoque baixo: mínimo e e-mail (decidido pelo usuário, 2026-12-18)**
+- Um produto está **baixo** quando o estoque é **igual ou menor** que o mínimo dele
+  (`StoreProduct.minStock`; null = vale o da loja) ou o da loja (`Store.lowStockThreshold`, padrão 20).
+  A regra é uma só: `lowStockRows` em `src/stock/low-stock.service.ts` (SQL, porque compara duas
+  colunas) e `lib/low-stock.ts` no frontend. Vale na aba Estoque baixo, no Início e no Painel (a
+  antiga `LOW_STOCK_THRESHOLD` do `.env` saiu).
+- **Quem muda:** o mínimo da loja, **só o dono e o gerente geral** (Configurações › Estoque baixo,
+  `PUT /stores/:storeId/low-stock-settings/threshold`, 403 para o gerente); o mínimo do produto,
+  gerente ou dono (Estoque › ⋮ › Estoque mínimo, `PATCH .../store-products/:id` com `minStock`).
+- **O e-mail** sai **na hora** em que o produto fica baixo: depois (fora da transação) da venda, da
+  venda antiga, do item lançado ou aumentado na comanda, do ajuste, da transferência (origem) e da
+  mudança de mínimo, por `LowStockService.afterStockDecrease`, que nunca derruba a operação. Operação
+  nova que baixa estoque: chame-o também. Os produtos da mesma loja vão **num e-mail só**, com estoque e
+  mínimo (nunca custo), e cada produto avisa **uma vez** (`StoreProduct.lowStockNotifiedAt`, marcado com
+  `updateMany` condicional para duas vendas juntas não mandarem dois).
+- O job `low-stock` (a cada 5 min) limpa a marca dos produtos repostos acima do mínimo e avisa os baixos
+  ainda não avisados: na primeira vez, todos os que já estavam baixos (um e-mail por loja).
+- **Quem recebe** (`receivesLowStockEmail`): os donos, por padrão; o gerente e o gerente geral, só se
+  ligarem; atendente nunca; removido ou conta desativada não. A chave é da pessoa na empresa
+  (`Membership.lowStockEmail`, null = o padrão), em Configurações › Estoque baixo (`PUT
+  .../low-stock-settings/email`), e vale nas lojas em que ela é dono ou gerente. **WhatsApp depois**,
+  pelo n8n do usuário (`docs/a_fazer.md`, "Ideias para depois").
+
 **Origem da venda (decidido pelo usuário, 2026-11-22)**
 - Toda venda nova tem uma **origem** (`Sale.channelId` → `SaleChannel`): balcão, WhatsApp, iFood, Zé
   Delivery etc. A lista é **editável por empresa** (criar, renomear, excluir, reativar e escolher a
@@ -425,7 +471,7 @@ os campos é a extensão do Prisma).
   não pode ser excluída).
 - **Tela Configurações (decidido pelo usuário, 2026-11-24):** item do menu da loja só para gerente e
   dono (`/loja/[storeId]/configuracoes`), com as listas da empresa que o gerente edita: Origens da
-  venda, Categorias de produto (que mantêm o atalho em Produtos) e Fornecedores. Configuração nova desse tipo
+  venda, Categorias de produto (que mantêm o atalho em Produtos) e Fornecedores, mais o quadro Estoque baixo da loja. Configuração nova desse tipo
   entra nela, não num botão escondido em outra tela.
 - **Obrigatória, com a padrão já marcada:** PDV e Lançar venda antiga escolhem a
   origem; sem `channelId`, o backend usa a padrão. **A comanda não pergunta** (decidido pelo usuário,
@@ -621,13 +667,13 @@ npm test                           # todos os testes (unitários, de service e e
 npm run db:seed                    # cria o 1º administrador (PLATFORM_ADMIN_NAME/EMAIL); serve para produção
 npm run db:seed:demo               # dados de demonstração (dev; não duplica; nunca em produção)
 npm run docs:api                   # regenera docs/API.md
-npm run mail:test -- dest@x.com    # envia de verdade os 19 e-mails de exemplo (confere o SMTP)
+npm run mail:test -- dest@x.com    # envia de verdade os 20 e-mails de exemplo (confere o SMTP)
 ```
 
 - **E-mail (configurado pelo usuário em 2026-10-30, Gmail com senha de app):** textos em
   `src/mail/templates.ts` (HTML de e-mail em tabelas com estilos inline + texto puro). E-mail novo:
   crie a função lá e use-a no `MailService`, no `FakeMailService` dos testes e no
-  `scripts/send-test-emails.ts`. Hoje são 17: redefinir senha, convite (duas versões: quem nunca entrou recebe o link para criar a
+  `scripts/send-test-emails.ts`. Hoje são 18: redefinir senha, convite (duas versões: quem nunca entrou recebe o link para criar a
   senha, mesmo convidado de novo; quem já usa o sistema recebe o login), lembretes da assinatura (3 e
   1 dia antes do fim do teste, carência acabando, e teste/carência terminou), boas-vindas, senha
   alterada, indicação confirmada, acesso ao portal do representante (as mesmas duas versões do
@@ -640,7 +686,7 @@ npm run mail:test -- dest@x.com    # envia de verdade os 19 e-mails de exemplo (
   `src/account/billing-notices.ts`; enquanto o Asaas não existe, quem dispara é a troca de plano pelo
   dono, a confirmação da compra e o ajuste da plataforma (entrar em Ativa = pagou; um e-mail só por
   ajuste: cancelada > paga > plano trocado; salvar a mesma situação não avisa). O "pagamento falhou"
-  fica para o Asaas (`docs/a_fazer.md`, item 21).
+  fica para o Asaas (`docs/a_fazer.md`, item 21). E o de **estoque baixo** (ver "Estoque baixo" acima).
 
 - `prisma migrate dev` **não funciona em sessão não interativa**. Para criar uma
   migration: alterar o schema, gerar o SQL com

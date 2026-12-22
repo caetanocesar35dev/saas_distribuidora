@@ -12,19 +12,20 @@ import {
 import { useStore } from "@/lib/session/context";
 import { CategoriesManager } from "./categories-manager";
 import { ChannelsManager } from "./channels-manager";
+import { LowStockSettingsPanel } from "./low-stock-settings";
 import { SuppliersManager } from "./suppliers-manager";
 
 /**
- * Configurações (gerente e dono): as listas que valem para todas as lojas da empresa. Os dados da
- * loja ficam em Lojas e os da conta em Minha conta.
+ * Configurações (gerente e dono): as listas que valem para todas as lojas da empresa e o aviso de
+ * estoque baixo desta loja. Os dados da loja ficam em Lojas e os da conta em Minha conta.
  */
 export function SettingsView() {
-  const { companyId } = useStore();
+  const { companyId, storeId } = useStore();
   return (
     <div>
       <PageHeader
         title="Configurações"
-        description="Listas usadas em todas as lojas da empresa."
+        description="Listas usadas em todas as lojas da empresa e o aviso de estoque baixo."
         help="gestao-configuracoes"
       />
       <PageGuard min="MANAGER">
@@ -68,6 +69,20 @@ export function SettingsView() {
             </CardHeader>
             <CardContent>
               <SuppliersManager companyId={companyId} />
+            </CardContent>
+          </Card>
+          <Card role="region" aria-labelledby="config-estoque-baixo">
+            <CardHeader>
+              <CardTitle id="config-estoque-baixo" role="heading" aria-level={2}>
+                Estoque baixo
+              </CardTitle>
+              <CardDescription>
+                Desta loja. O mínimo de cada produto fica em Estoque › menu do produto › Estoque
+                mínimo.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <LowStockSettingsPanel storeId={storeId} />
             </CardContent>
           </Card>
         </div>

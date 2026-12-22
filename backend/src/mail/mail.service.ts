@@ -8,6 +8,8 @@ import {
   adminInviteEmail,
   adminPinLockedEmail,
   inviteEmail,
+  LowStockItem,
+  lowStockEmail,
   passwordChangedEmail,
   passwordResetByPlatformEmail,
   passwordResetCodeEmail,
@@ -282,6 +284,25 @@ export class MailService {
         name,
         organizationName,
         this.subscriptionUrl(companyId),
+      ),
+    });
+  }
+
+  /** Estoque baixo numa loja (os produtos que chegaram ao mínimo). */
+  sendLowStock(
+    to: string,
+    name: string,
+    storeId: string,
+    storeName: string,
+    items: LowStockItem[],
+  ) {
+    return this.send({
+      to,
+      ...lowStockEmail(
+        name,
+        storeName,
+        items,
+        this.url(`/loja/${storeId}/estoque`),
       ),
     });
   }

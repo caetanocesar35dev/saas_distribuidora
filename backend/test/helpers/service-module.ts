@@ -7,6 +7,7 @@ import { validateEnv } from '../../src/config/env';
 import { MailService } from '../../src/mail/mail.service';
 import { PrismaModule } from '../../src/prisma/prisma.module';
 import { PrismaService } from '../../src/prisma/prisma.service';
+import { LowStockService } from '../../src/stock/low-stock.service';
 import { Factory } from './factory';
 import { FakeMailService } from './fake-mail';
 import { truncateAll } from './prisma-test';
@@ -50,6 +51,8 @@ export async function createServiceTest(
       ...(extra.imports ?? []),
     ],
     providers: [
+      // O aviso de estoque baixo é chamado por vendas, comandas e estoque.
+      LowStockService,
       ...providers,
       { provide: MailService, useClass: FakeMailService },
     ],

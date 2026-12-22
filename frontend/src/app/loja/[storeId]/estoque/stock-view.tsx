@@ -10,6 +10,7 @@ import {
   PackagePlusIcon,
   SearchIcon,
   Trash2Icon,
+  TriangleAlertIcon,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -47,27 +48,36 @@ import {
   useStoreProducts,
   useUpdateStoreProduct,
 } from "@/lib/api/hooks/catalog";
-import { useTransferDestinations } from "@/lib/api/hooks/stock";
+import { useLowStockSettings, useTransferDestinations } from "@/lib/api/hooks/stock";
 import type { StoreProduct } from "@/lib/api/types";
 import { formatInt, hasMinRole, packLabel } from "@/lib/format";
+import { isLowStock } from "@/lib/low-stock";
 import { packCostFromUnit } from "@/lib/pack-pricing";
 import { useStore } from "@/lib/session/context";
 import { AddToStoreDialog } from "./add-to-store-dialog";
-import { PriceDialog, StockAdjustDialog, StockEntryDialog } from "./stock-dialogs";
+import { MinStockDialog, PriceDialog, StockAdjustDialog, StockEntryDialog } from "./stock-dialogs";
 import { MovementsDialog, MovementsTable, TransfersTable } from "./stock-history";
 
 type Dialogs =
   | { kind: "entry"; item: StoreProduct }
   | { kind: "adjust"; item: StoreProduct }
   | { kind: "price"; item: StoreProduct }
+  | { kind: "minStock"; item: StoreProduct }
   | { kind: "movements"; item: StoreProduct }
   | { kind: "remove"; item: StoreProduct }
   | null;
 
 type StatusFilter = "all" | "active" | "inactive";
 
-function StockBadge({ stock }: { stock: number }) {
+function StockBadge({ stock, low = false }: { stock: number; low?: boolean }) {
   if (stock <= 0) return <Badge variant="destructive">Sem estoque</Badge>;
+  if (low) {
+    return (
+      <span className="font-medium text-amber-700 tabular-nums" title="Estoque baixo">
+        {formatInt(stock)}
+      </span>
+    );
+  }
   return <span className="tabular-nums">{formatInt(stock)}</span>;
 }
 
@@ -82,6 +92,9 @@ function ProductRow({
 }) {
   const { storeId } = useStore();
   const update = useUpdateStoreProduct(storeId);
+  const settings = useLowStockSettings(storeId, manager);
+  const low =
+    settings.data !== undefined && isLowStock(item.stock, item.minStock, settings.data.threshold);
 
   return (
     <TableRow className={item.isActive ? undefined : "opacity-60"}>
@@ -113,7 +126,10 @@ function ProductRow({
         </TableCell>
       )}
       <TableCell className="text-right">
-        <StockBadge stock={item.stock} />
+        <StockBadge stock={item.stock} low={low} />
+        {manager && item.minStock !== null && (
+          <p className="text-xs text-muted-foreground">mín. {formatInt(item.minStock)}</p>
+        )}
       </TableCell>
       <TableCell>
         {item.isActive ? (
@@ -145,6 +161,9 @@ function ProductRow({
                 </DropdownMenuItem>
                 <DropdownMenuItem onClick={() => onDialog({ kind: "price", item })}>
                   <CircleDollarSignIcon /> Preço e custo
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => onDialog({ kind: "minStock", item })}>
+                  <TriangleAlertIcon /> Estoque mínimo
                 </DropdownMenuItem>
                 <DropdownMenuItem onClick={() => onDialog({ kind: "movements", item })}>
                   <HistoryIcon /> Movimentações
@@ -287,38 +306,57 @@ function ProductsTable({ onDialog }: { onDialog: (d: Dialogs) => void }) {
 function LowStockTable() {
   const { storeId } = useStore();
   const low = useLowStock(storeId, true);
+  const settings = useLowStockSettings(storeId);
+  const explain = (
+    <p className="mb-3 text-sm text-muted-foreground">
+      Produtos com o estoque no mínimo ou abaixo. O mínimo da loja
+      {settings.data ? ` (${formatInt(settings.data.threshold)})` : ""} fica em Configurações ›
+      Estoque baixo; o de cada produto, no menu do produto › Estoque mínimo.
+    </p>
+  );
 
   if (low.isPending) return <LoadingRows rows={3} />;
   if (low.isError) return <ErrorState error={low.error} onRetry={() => void low.refetch()} />;
   if (low.data.length === 0) {
     return (
-      <EmptyState title="Nenhum produto com estoque baixo" description="Tudo certo por aqui." />
+      <>
+        {explain}
+        <EmptyState title="Nenhum produto com estoque baixo" description="Tudo certo por aqui." />
+      </>
     );
   }
   return (
-    <div className="overflow-x-auto rounded-xl border bg-card">
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead>Produto</TableHead>
-            <TableHead className="text-right">Estoque</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {low.data.map((item) => (
-            <TableRow key={item.id}>
-              <TableCell>
-                <p className="font-medium">{item.product.name}</p>
-                <p className="text-xs text-muted-foreground">{item.product.code}</p>
-              </TableCell>
-              <TableCell className="text-right">
-                <StockBadge stock={item.stock} />
-              </TableCell>
+    <>
+      {explain}
+      <div className="overflow-x-auto rounded-xl border bg-card">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Produto</TableHead>
+              <TableHead className="text-right">Estoque</TableHead>
+              <TableHead className="text-right">Mínimo</TableHead>
             </TableRow>
-          ))}
-        </TableBody>
-      </Table>
-    </div>
+          </TableHeader>
+          <TableBody>
+            {low.data.map((item) => (
+              <TableRow key={item.id}>
+                <TableCell>
+                  <p className="font-medium">{item.product.name}</p>
+                  <p className="text-xs text-muted-foreground">{item.product.code}</p>
+                </TableCell>
+                <TableCell className="text-right">
+                  <StockBadge stock={item.stock} low />
+                </TableCell>
+                <TableCell className="text-right text-muted-foreground tabular-nums">
+                  {formatInt(item.effectiveMinStock)}
+                  <p className="text-xs">{item.minStock === null ? "da loja" : "do produto"}</p>
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </div>
+    </>
   );
 }
 
@@ -405,6 +443,9 @@ export function StockView() {
       )}
       {dialog?.kind === "price" && (
         <PriceDialog key={dialog.item.id} storeId={storeId} item={dialog.item} onClose={close} />
+      )}
+      {dialog?.kind === "minStock" && (
+        <MinStockDialog key={dialog.item.id} storeId={storeId} item={dialog.item} onClose={close} />
       )}
       <AddToStoreDialog open={adding} onClose={() => setAdding(false)} />
 

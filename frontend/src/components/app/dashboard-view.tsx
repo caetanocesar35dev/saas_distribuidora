@@ -297,6 +297,9 @@ export function DashboardView({
                   >
                     {formatInt(item.stock)}
                   </span>
+                  <span className="text-xs text-muted-foreground tabular-nums">
+                    mín. {formatInt(item.minStock)}
+                  </span>
                 </li>
               ))}
             </ul>

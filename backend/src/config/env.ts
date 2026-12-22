@@ -10,7 +10,6 @@ export interface Env {
   APP_TIMEZONE: string;
   TRIAL_DAYS: number;
   SUBSCRIPTION_GRACE_DAYS: number;
-  LOW_STOCK_THRESHOLD: number;
   BCRYPT_ROUNDS: number;
   EMAIL_HOST: string;
   EMAIL_PORT: number;
@@ -103,12 +102,6 @@ export function validateEnv(raw: Record<string, unknown>): Env {
       raw.SUBSCRIPTION_GRACE_DAYS,
       'SUBSCRIPTION_GRACE_DAYS',
       5,
-      0,
-    ),
-    LOW_STOCK_THRESHOLD: toInt(
-      raw.LOW_STOCK_THRESHOLD,
-      'LOW_STOCK_THRESHOLD',
-      20,
       0,
     ),
     BCRYPT_ROUNDS: toInt(raw.BCRYPT_ROUNDS, 'BCRYPT_ROUNDS', 12, 4),

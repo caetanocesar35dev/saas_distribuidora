@@ -84,6 +84,7 @@ export function CheckoutDialog({
   subtotal,
   bottleLines,
   initialCustomer,
+  initialDiscount,
   pending,
   error,
   onSubmit,
@@ -100,6 +101,8 @@ export function CheckoutDialog({
   subtotal: number;
   bottleLines: BottleLine[];
   initialCustomer?: PickedCustomer | null;
+  /** Desconto que já vem preenchido (o do orçamento que vira venda). */
+  initialDiscount?: number;
   pending: boolean;
   error: string | null;
   onSubmit: (payload: CheckoutPayload) => void;
@@ -110,7 +113,7 @@ export function CheckoutDialog({
   const channels = useSaleChannels(companyId);
   const [pickedChannel, setPickedChannel] = useState<string | undefined>();
   const channelId = effectiveChannelId(pickedChannel, channels.data);
-  const [discount, setDiscount] = useState<number | undefined>();
+  const [discount, setDiscount] = useState<number | undefined>(initialDiscount);
   const [received, setReceived] = useState<number | undefined>();
   const [customer, setCustomer] = useState<PickedCustomer | null>(initialCustomer ?? null);
   const [returned, setReturned] = useState<Record<string, number | undefined>>({});

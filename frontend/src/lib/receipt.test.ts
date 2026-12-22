@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
-import type { CashMovement, CustomerPayment, Sale } from "@/lib/api/types";
+import type { CashMovement, CustomerPayment, Quote, Sale } from "@/lib/api/types";
 import {
   cashReceipt,
   NON_FISCAL,
   paymentReceipt,
+  quoteReceipt,
   receiptHtml,
   receiptStore,
   receiptText,
@@ -50,6 +51,8 @@ const sale = (extra: Partial<Sale> = {}): Sale => ({
   customerId: null,
   customer: null,
   commandTabId: null,
+  quoteId: null,
+  quote: null,
   channel: null,
   items: [item()],
   bottleMovements: [],
@@ -164,6 +167,76 @@ describe("comprovante da venda", () => {
     );
     expect(receiptText(canceled)).toContain("VENDA CANCELADA");
     expect(canceled.lines.some((l) => l.kind === "signature")).toBe(false);
+  });
+});
+
+describe("orçamento", () => {
+  const quote = (extra: Partial<Quote> = {}): Quote =>
+    ({
+      id: "q1",
+      storeId: "s1",
+      number: 12,
+      customerId: null,
+      customer: null,
+      contactName: "João",
+      contactPhone: "81999990000",
+      user: { id: "u1", name: "Ana" },
+      validUntil: "2026-12-30T02:59:59.999Z",
+      subtotal: 34,
+      discount: 4,
+      total: 30,
+      note: "Entrega no sábado",
+      status: "OPEN",
+      displayStatus: "OPEN",
+      expired: false,
+      rejectedAt: null,
+      rejectReason: null,
+      createdAt: "2026-12-22T15:30:00.000Z",
+      updatedAt: "2026-12-22T15:30:00.000Z",
+      items: [
+        {
+          id: "qi1",
+          storeProductId: "sp1",
+          quantity: 14,
+          packs: 1,
+          packSize: 12,
+          price: 1,
+          packPrice: 32,
+          total: 34,
+          storeProduct: {
+            product: { name: "Cerveja Lata", packName: null },
+          } as Quote["items"][number]["storeProduct"],
+        },
+      ],
+      sales: [],
+      ...extra,
+    }) as Quote;
+
+  it("traz número, validade, cliente, itens, desconto, total e avisa que não é fiscal", () => {
+    const out = text(receiptText(quoteReceipt(quote(), store)));
+    for (const part of [
+      "ORÇAMENTO",
+      "Orçamento nº 12",
+      "Válido até 29/12/2026",
+      "Cliente: João",
+      "Atendente: Ana",
+      "Cerveja Lata",
+      "Desconto",
+      "- R$ 4,00",
+      "R$ 30,00",
+      "Obs.: Entrega no sábado",
+      NON_FISCAL,
+    ])
+      expect(out).toContain(part);
+    expect(out).not.toMatch(/custo|lucro/i);
+  });
+
+  it("o cliente cadastrado vem antes do nome digitado", () => {
+    const out = receiptText(
+      quoteReceipt(quote({ customer: { id: "c1", name: "Bar do Zé", phone: null } }), store),
+    );
+    expect(out).toContain("Cliente: Bar do Zé");
+    expect(out).not.toContain("João");
   });
 });
 

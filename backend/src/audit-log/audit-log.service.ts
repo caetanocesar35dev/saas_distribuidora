@@ -54,6 +54,7 @@ export const AUDITABLE: Record<string, EntityConfig> = {
   // escopo loja
   'store-products': simple('store', 'storeProduct', 'storeProductHistory'),
   sales: simple('store', 'sale', 'saleHistory'),
+  quotes: simple('store', 'quote', 'quoteHistory'),
   'command-tabs': simple('store', 'commandTab', 'commandTabHistory'),
   'cash-registers': simple('store', 'cashRegister', 'cashRegisterHistory'),
   'bottle-movements': simple(

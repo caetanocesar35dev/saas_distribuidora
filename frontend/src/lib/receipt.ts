@@ -4,12 +4,14 @@ import type {
   Company,
   CustomerPayment,
   PaymentSummaryLine,
+  Quote,
   Sale,
   Store,
 } from "@/lib/api/types";
 import {
   formatAddress,
   formatCnpj,
+  formatDate,
   formatDateTime,
   formatInt,
   formatItemQuantity,
@@ -103,7 +105,7 @@ const footer = (...texts: string[]): ReceiptLine[] => [
 const shortId = (id: string) => id.slice(0, 8).toUpperCase();
 
 /** "2 x R$ 5,00", ou a linha de cada parte quando há embalagem. */
-function itemDetail(item: Sale["items"][number]): string {
+function itemDetail(item: Sale["items"][number] | Quote["items"][number]): string {
   const { packName } = item.storeProduct.product;
   if (!item.packs || !item.packSize)
     return `${formatInt(item.quantity)} x ${formatMoney(item.price)}`;
@@ -201,6 +203,55 @@ export function saleReceipt(
   }
   lines.push(...footer("Obrigado pela preferência!"));
   return { title: `Venda ${shortId(sale.id)}`, lines };
+}
+
+/**
+ * Orçamento para o cliente (impresso ou pelo WhatsApp): número, validade, produtos com o preço
+ * prometido e o total. Nunca custo. Sempre com "NÃO É DOCUMENTO FISCAL".
+ */
+export function quoteReceipt(quote: Quote, store: ReceiptStore): Receipt {
+  const lines: ReceiptLine[] = [
+    ...header(store),
+    divider,
+    center("ORÇAMENTO", { bold: true }),
+    {
+      kind: "row",
+      left: `Orçamento nº ${quote.number}`,
+      right: formatDateTime(quote.createdAt),
+      small: true,
+    },
+    { kind: "text", text: `Válido até ${formatDate(quote.validUntil)}`, bold: true, small: true },
+  ];
+  if (quote.user) lines.push({ kind: "text", text: `Atendente: ${quote.user.name}`, small: true });
+  const client = quote.customer?.name ?? quote.contactName;
+  if (client) lines.push({ kind: "text", text: `Cliente: ${client}`, small: true });
+  lines.push(divider);
+  for (const item of quote.items) {
+    lines.push(
+      { kind: "text", text: item.storeProduct.product.name },
+      { kind: "row", left: itemDetail(item), right: formatMoney(item.total), small: true },
+    );
+  }
+  lines.push(divider);
+  if (quote.discount > 0)
+    lines.push(
+      { kind: "row", left: "Subtotal", right: formatMoney(quote.subtotal) },
+      { kind: "row", left: "Desconto", right: `- ${formatMoney(quote.discount)}` },
+    );
+  lines.push({
+    kind: "row",
+    left: "TOTAL",
+    right: formatMoney(quote.total),
+    bold: true,
+    big: true,
+  });
+  if (quote.note) lines.push(divider, { kind: "text", text: `Obs.: ${quote.note}`, small: true });
+  lines.push(
+    divider,
+    center("Preços válidos até a data acima, sujeitos ao estoque.", { small: true }),
+    center(NON_FISCAL, { bold: true, small: true }),
+  );
+  return { title: `Orçamento ${quote.number}`, lines };
 }
 
 /**

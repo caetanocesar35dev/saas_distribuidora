@@ -150,11 +150,14 @@ export function ReceiptButton({
   build,
   phone,
   label = "Comprovante",
+  title = "Comprovante",
   size = "default",
 }: {
   build: (store: ReceiptStore) => Receipt;
   phone?: string | null;
   label?: string;
+  /** Título da janela (ex.: "Orçamento"). */
+  title?: string;
   size?: "default" | "sm" | "xs";
 }) {
   const [open, setOpen] = useState(false);
@@ -166,7 +169,7 @@ export function ReceiptButton({
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Comprovante</DialogTitle>
+            <DialogTitle>{title}</DialogTitle>
             <DialogDescription>Não é documento fiscal.</DialogDescription>
           </DialogHeader>
           {open && (

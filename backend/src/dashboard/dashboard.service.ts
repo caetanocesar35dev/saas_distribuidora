@@ -10,6 +10,7 @@ import {
 } from '../common/utils/time';
 import { Env } from '../config/env';
 import { PrismaService } from '../prisma/prisma.service';
+import { lowStockRows } from '../stock/low-stock.service';
 import { RealizedProfit, realizeFiadoProfit } from './fiado-profit';
 
 export interface PeriodStats {
@@ -87,6 +88,8 @@ export interface Dashboard {
     code: string;
     name: string;
     stock: number;
+    /** O mínimo que vale para o produto (o próprio ou o da loja). */
+    minStock: number;
   }[];
   /** Fiado em aberto (soma dos saldos das lojas). */
   debt: number;
@@ -599,15 +602,12 @@ export class DashboardService {
     });
   }
 
+  /** Os 10 produtos mais baixos (no mínimo próprio ou no da loja). */
   private async lowStock(storeIds: string[]) {
-    const threshold = this.config.get('LOW_STOCK_THRESHOLD', { infer: true });
+    const low = (await lowStockRows(this.prisma, storeIds)).slice(0, 10);
+    const minById = new Map(low.map((r) => [r.id, r.minStock]));
     const rows = await this.prisma.storeProduct.findMany({
-      where: {
-        storeId: { in: storeIds },
-        isActive: true,
-        stock: { lte: threshold },
-        product: { deletedAt: null },
-      },
+      where: { id: { in: low.map((r) => r.id) } },
       select: {
         id: true,
         storeId: true,
@@ -625,6 +625,7 @@ export class DashboardService {
       code: r.product.code,
       name: r.product.name,
       stock: r.stock,
+      minStock: minById.get(r.id) ?? 0,
     }));
   }
 

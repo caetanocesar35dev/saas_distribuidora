@@ -251,6 +251,23 @@ describe('SalesService', () => {
   });
 
   describe('produtos e estoque', () => {
+    it('a venda que deixa o produto no mínimo manda o e-mail de estoque baixo (só dos vendidos, uma vez)', async () => {
+      await sell({ items: [{ storeProductId: beer.id, quantity: 85 }] }); // sobra 15 (mínimo 20)
+      const mails = ctx.mail
+        .sentTo(w.owner.email)
+        .filter((m) => m.subject.startsWith('Estoque baixo'));
+      // O engradado (20) também está no mínimo, mas não foi vendido: fica para o job.
+      expect(mails.map((m) => m.subject)).toEqual([
+        'Estoque baixo: Cerveja - Loja A',
+      ]);
+      await sell({ items: [{ storeProductId: beer.id, quantity: 5 }] });
+      expect(
+        ctx.mail
+          .sentTo(w.owner.email)
+          .filter((m) => m.subject.startsWith('Estoque baixo')),
+      ).toHaveLength(1);
+    });
+
     it('estoque insuficiente: 409 com o nome do produto e NADA é gravado (nem a baixa dos outros itens)', async () => {
       await expect(
         sell({

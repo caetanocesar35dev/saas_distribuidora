@@ -204,6 +204,14 @@ export class UpdateStoreProductDto {
   @IsOptional()
   @IsBoolean()
   isActive?: boolean;
+
+  /** Estoque mínimo próprio nesta loja; null volta a valer o mínimo da loja. */
+  @IsOptional()
+  @ValidateIf((_, value) => value !== null)
+  @IsInt()
+  @Min(0)
+  @Max(1_000_000)
+  minStock?: number | null;
 }
 
 export class StockEntryDto {
@@ -243,14 +251,6 @@ export class ListStoreProductsQuery extends PaginationQueryDto {
   @ValidateIf((_, value) => value !== NO_CATEGORY)
   @IsUUID()
   categoryId?: string;
-}
-
-export class LowStockQuery {
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(0)
-  threshold?: number;
 }
 
 // ---- Tipos de vasilhame -----------------------------------------------------------------------------

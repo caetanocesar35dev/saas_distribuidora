@@ -20,7 +20,9 @@ export type CartAction =
   | { type: "set"; id: string; quantity: number }
   | { type: "setPacks"; id: string; packs: number }
   | { type: "remove"; id: string }
-  | { type: "clear" };
+  | { type: "clear" }
+  /** Troca o carrinho inteiro (orçamento que vira venda ou que vai ser editado). */
+  | { type: "load"; lines: CartLine[] };
 
 /** Unidades por fardo do produto (1 = não vende em fardo). */
 export const packSizeOf = (item: StoreProduct) => Math.max(item.product.packQuantity, 1);
@@ -65,6 +67,8 @@ export function cartReducer(state: CartLine[], action: CartAction): CartLine[] {
       return state.filter((l) => l.item.id !== action.id);
     case "clear":
       return [];
+    case "load":
+      return action.lines.map(normalize);
   }
 }
 

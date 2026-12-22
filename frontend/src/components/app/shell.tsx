@@ -12,6 +12,7 @@ import {
   CoinsIcon,
   ContainerIcon,
   CreditCardIcon,
+  FileTextIcon,
   GiftIcon,
   HandshakeIcon,
   HistoryIcon,
@@ -244,6 +245,8 @@ export function StoreShell({ children }: { children: React.ReactNode }) {
     ...(manager
       ? [{ href: `${base}/lancar-venda-antiga`, label: "Lançar venda antiga", icon: HistoryIcon }]
       : []),
+    // Orçamentos (decidido pelo usuário, 2026-12-22): todos da loja, inclusive o atendente.
+    { href: `${base}/orcamentos`, label: "Orçamentos", icon: FileTextIcon },
     { href: `${base}/clientes`, label: "Clientes e fiado", icon: UsersIcon },
     // O dono vê as despesas e o lucro final; o gerente, só as diárias e os vales (decisões do usuário,
     // 2026-12-02 e 2026-12-09).

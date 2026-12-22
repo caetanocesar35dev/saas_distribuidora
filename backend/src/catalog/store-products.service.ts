@@ -3,13 +3,12 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
 import { Prisma } from '@prisma/client';
 import { AuditContext } from '../audit/audit-context';
 import { paginate, pageArgs } from '../common/dto/pagination.dto';
 import { roundMoney, roundUnitCost } from '../common/utils/money';
-import { Env } from '../config/env';
 import { PrismaService } from '../prisma/prisma.service';
+import { LowStockService } from '../stock/low-stock.service';
 import { recordStockMovement } from '../stock/stock-rules';
 import {
   AddStoreProductDto,
@@ -28,6 +27,7 @@ const SELECT = {
   costPrice: true,
   stock: true,
   isActive: true,
+  minStock: true,
   product: {
     select: {
       code: true,
@@ -47,7 +47,7 @@ export class StoreProductsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditContext,
-    private readonly config: ConfigService<Env, true>,
+    private readonly lowStockAlerts: LowStockService,
   ) {}
 
   /** Listagem para o PDV e o estoque: oferta da loja + dados do produto. */
@@ -159,7 +159,9 @@ export class StoreProductsService {
     return this.get(storeId, saved.id);
   }
 
-  /** Preço, custo e situação. O estoque só muda por entrada, ajuste ou venda. */
+  /**
+   * Preço, custo, situação e estoque mínimo próprio. O estoque só muda por entrada, ajuste ou venda.
+   */
   async update(storeId: string, id: string, dto: UpdateStoreProductDto) {
     await this.get(storeId, id);
     await this.prisma.storeProduct.update({
@@ -175,8 +177,12 @@ export class StoreProductsService {
             ? undefined
             : roundUnitCost(dto.costPrice),
         isActive: dto.isActive,
+        minStock: dto.minStock,
       },
     });
+    // Mínimo maior pode deixar o produto baixo agora: avisa já, sem esperar o job.
+    if (dto.minStock !== undefined)
+      await this.lowStockAlerts.afterStockDecrease(storeId, [id]);
     return this.get(storeId, id);
   }
 
@@ -232,21 +238,24 @@ export class StoreProductsService {
         reason: dto.reason,
       });
     });
+    await this.lowStockAlerts.afterStockDecrease(storeId, [id]);
     return this.get(storeId, id);
   }
 
-  async lowStock(storeId: string, threshold?: number) {
-    const limit =
-      threshold ?? this.config.get('LOW_STOCK_THRESHOLD', { infer: true });
-    return this.prisma.storeProduct.findMany({
-      where: {
-        storeId,
-        isActive: true,
-        stock: { lte: limit },
-        product: { deletedAt: null },
-      },
+  /**
+   * Produtos com estoque baixo: no mínimo próprio ou, sem ele, no da loja (`lowStockThreshold`).
+   * Cada um traz `effectiveMinStock`, o mínimo que vale para ele.
+   */
+  async lowStock(storeId: string) {
+    const rows = await this.lowStockAlerts.lowRows([storeId]);
+    const items = await this.prisma.storeProduct.findMany({
+      where: { id: { in: rows.map((r) => r.id) } },
       select: SELECT,
-      orderBy: [{ stock: 'asc' }, { product: { name: 'asc' } }],
+    });
+    const byId = new Map(items.map((i) => [i.id, i]));
+    return rows.flatMap((r) => {
+      const item = byId.get(r.id);
+      return item ? [{ ...item, effectiveMinStock: r.minStock }] : [];
     });
   }
 

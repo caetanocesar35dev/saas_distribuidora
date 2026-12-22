@@ -25,6 +25,7 @@ export const produtos: Article[] = [
     related: [
       "produtos-entrada",
       "produtos-estoque-baixo",
+      "estoque-baixo-aviso",
       "estoque-transferir",
       "estoque-movimentacoes",
     ],
@@ -242,11 +243,53 @@ export const produtos: Article[] = [
     steps: [
       "Abra Menu › Estoque.",
       "Clique na aba Estoque baixo.",
-      "A lista mostra os produtos à venda que estão com pouca quantidade, do menor para o maior.",
-      "O painel da loja (Menu › Início) também mostra os que estão acabando.",
+      "A lista mostra os produtos à venda com o estoque no mínimo ou abaixo, do menor para o maior. A coluna Mínimo diz qual mínimo vale para cada um: o da loja ou o do próprio produto.",
+      "Na aba Todos os produtos, o número do estoque fica laranja quando o produto está baixo.",
+      "O painel da loja (Menu › Início) também mostra os que estão acabando, com o mínimo de cada um.",
+      "Para mudar o mínimo, veja o artigo sobre o aviso de estoque baixo.",
     ],
-    related: ["produtos-entrada"],
-    keywords: ["acabando", "reposição", "pouco estoque"],
+    related: ["estoque-baixo-aviso", "produtos-entrada"],
+    keywords: ["acabando", "reposição", "pouco estoque", "mínimo"],
+  },
+  {
+    id: "estoque-baixo-aviso",
+    category: "produtos",
+    title: "Estoque mínimo e e-mail de estoque baixo",
+    purpose:
+      "Escolher a partir de quantas unidades um produto está acabando e receber um e-mail quando ele chegar lá.",
+    where:
+      "Menu › Configurações › Estoque baixo (mínimo da loja e e-mail) e Menu › Estoque › ⋮ ao lado do produto › Estoque mínimo",
+    minRole: "MANAGER",
+    audience: ["MANAGER", "OWNER"],
+    steps: [
+      "O mínimo da loja vale para todos os produtos dela e começa em 20. Para mudar, abra Menu › Configurações, no quadro Estoque baixo digite o número e clique em Salvar. Só o dono e o gerente geral mudam esse número.",
+      "Produto que acaba em outro ritmo pode ter o mínimo dele (por exemplo: whisky 3, Skol lata 48). Abra Menu › Estoque, clique no ⋮ ao lado do produto e escolha Estoque mínimo. Deixe vazio, ou clique em \"Usar o mínimo da loja\", para voltar ao da loja. O gerente também pode mudar.",
+      "Com o estoque igual ao mínimo ou abaixo, o produto entra na aba Estoque baixo e sai o e-mail.",
+      "O e-mail sai na hora em que o produto fica baixo (numa venda, numa comanda, num ajuste ou numa transferência) e mostra a loja, o produto, quanto tem e o mínimo. Vários produtos que ficam baixos juntos vão num e-mail só.",
+      "Cada produto avisa uma vez só. Ele volta a avisar depois de reposto acima do mínimo (por uma entrada de mercadoria, por exemplo).",
+      "Quem recebe: os donos, já ligados; os gerentes e o gerente geral, se ligarem; o atendente nunca. Para ligar ou desligar o seu aviso, use a chave \"Receber e-mail de estoque baixo\" em Menu › Configurações › Estoque baixo. A chave vale para você em todas as lojas em que é dono ou gerente.",
+      "O e-mail vai para o endereço que você usa para entrar no sistema.",
+    ],
+    problems: [
+      {
+        message: "Só o dono e o gerente geral mudam este número.",
+        fix: "O mínimo da loja é do dono e do gerente geral. O gerente pode mudar o mínimo de cada produto em Estoque › ⋮ › Estoque mínimo.",
+      },
+      {
+        message: "O produto está baixo, mas o e-mail não chegou",
+        fix: "Confira se a sua chave está ligada em Configurações › Estoque baixo e olhe a pasta de spam. Se o produto já tinha avisado antes, ele só avisa de novo depois de reposto acima do mínimo.",
+      },
+    ],
+    related: ["produtos-estoque-baixo", "produtos-entrada", "gestao-configuracoes"],
+    keywords: [
+      "estoque mínimo",
+      "aviso",
+      "alerta",
+      "e-mail",
+      "notificação",
+      "acabando",
+      "reposição",
+    ],
   },
   {
     id: "produtos-excluir-reativar",

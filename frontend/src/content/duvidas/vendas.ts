@@ -20,6 +20,7 @@ export const vendas: Article[] = [
       "Escolha a forma de pagamento. Se quiser, digite um desconto. No dinheiro, digite o valor recebido para ver o troco.",
       "Clique em Concluir. A venda aparece em Menu › Histórico de vendas.",
       "Na tela de venda concluída, use Imprimir ou WhatsApp para dar o comprovante ao cliente (não é nota fiscal). Para imprimir sozinho a cada venda, veja a engrenagem ao lado dos botões.",
+      "Cliente que já tinha um orçamento: abra Menu › Orçamentos › o orçamento › Transformar em venda. O carrinho já vem com os produtos, o cliente e o desconto dele (veja o artigo de orçamentos).",
     ],
     problems: [
       {
@@ -49,6 +50,7 @@ export const vendas: Article[] = [
       "vendas-vasilhame",
       "vendas-historico",
       "vendas-origens",
+      "orcamentos",
     ],
     keywords: [
       "pdv",
@@ -183,6 +185,7 @@ export const vendas: Article[] = [
       "Para instalar a impressora: ligue no computador, instale o programa do fabricante e defina a impressora como padrão no Windows. Em Preferências da impressão, escolha o papel da bobina (80 mm).",
       "Para imprimir sem abrir a janela de impressão: crie um atalho do Chrome, abra Propriedades e, no fim do campo Destino, acrescente um espaço e --kiosk-printing. Feche todas as janelas do Chrome e abra por esse atalho. Sai direto na impressora padrão.",
       "O nome, o CNPJ, o endereço e o telefone do topo vêm do cadastro da loja (Painel da empresa › Lojas). Sem CNPJ na loja, sai o da empresa.",
+      "O orçamento sai do mesmo jeito: Menu › Orçamentos › o orçamento › Imprimir ou enviar, com o número, a validade e o total.",
     ],
     problems: [
       {
@@ -352,5 +355,101 @@ export const vendas: Article[] = [
     ],
     related: ["vendas-historico", "faq-cancelei-fiado"],
     keywords: ["cancelar", "estornar", "desfazer venda", "engano"],
+  },
+  {
+    id: "orcamentos",
+    category: "vendas",
+    title: "Orçamentos: situações, virar venda, recusar e reabrir",
+    purpose:
+      "Guardar os produtos e os preços combinados com o cliente, com uma data de validade, e transformar em venda quando ele fechar, sem digitar tudo de novo.",
+    where: "Menu › Orçamentos",
+    minRole: "EMPLOYEE",
+    who: "Todos da loja, inclusive o atendente",
+    audience: ["EMPLOYEE", "MANAGER", "OWNER"],
+    steps: [
+      "Abra Menu › Orçamentos (logo abaixo de Histórico de vendas). A lista mostra os orçamentos da loja, do mais novo para o mais antigo, com o número, o cliente, a validade, o total e a situação. Filtre por situação, pelo dia em que foi feito ou pelo número.",
+      "Situações: Aberto (dentro da validade), Vencido (aberto, mas passou da data de validade), Recusado (o cliente não quis) e Virou venda.",
+      "Para mandar ao cliente, abra o orçamento e clique em Imprimir ou enviar: dá para imprimir na impressora de cupom ou mandar pelo WhatsApp (abre direto na conversa do cliente, se ele tiver telefone). O papel diz que não é documento fiscal e nunca mostra custo.",
+      "Quando o cliente fechar, abra o orçamento e clique em Transformar em venda. O Vender (PDV) abre com os produtos, o cliente e o desconto do orçamento. Dá para tirar, pôr ou mudar a quantidade; depois é só finalizar a venda como sempre (forma de pagamento, origem, vasilhames).",
+      "Dentro da validade, os produtos do orçamento saem com o preço do orçamento, mesmo que o preço da loja tenha subido. Vencido, a venda sai com os preços de hoje, e a tela avisa quais preços mudaram.",
+      "Quando o cliente não quiser, clique em Recusado (o motivo é opcional). Se ele mudar de ideia, clique em Reabrir e escolha a nova validade: o orçamento volta a Aberto com os mesmos preços. O vencido também pode ser reaberto assim.",
+      "Para mudar produtos, cliente, validade ou desconto de um orçamento aberto, clique em Alterar. Ao salvar, os preços passam a ser os de hoje.",
+      "Se a venda que veio do orçamento for cancelada, o orçamento volta a Aberto e pode virar venda de novo. No detalhe da venda aparece de qual orçamento ela veio.",
+      "O orçamento não baixa nem reserva o estoque: o estoque só baixa quando ele vira venda.",
+    ],
+    problems: [
+      {
+        message: "Este orçamento já virou venda.",
+        fix: "Cada orçamento vira venda uma vez só. Abra a venda pelo próprio orçamento, em Vendas deste orçamento. Se ela foi cancelada, o orçamento volta a Aberto.",
+      },
+      {
+        message: "Este orçamento foi recusado. Reabra antes de transformar em venda.",
+        fix: "Abra o orçamento, clique em Reabrir, escolha a validade e depois em Transformar em venda.",
+      },
+      {
+        message: "Fora do carrinho, porque não estão mais à venda",
+        fix: "O produto foi pausado ou excluído depois do orçamento. Reative o produto (gerente ou dono) ou venda sem ele.",
+      },
+      {
+        message: "Estoque insuficiente",
+        fix: "O orçamento não reserva estoque. Dê entrada no produto antes de vender, ou diminua a quantidade no carrinho.",
+      },
+    ],
+    related: ["orcamentos-criar", "vendas-vender", "vendas-comprovante", "vendas-historico"],
+    keywords: [
+      "orçamento",
+      "orcamento",
+      "cotação",
+      "proposta",
+      "pedido",
+      "preço combinado",
+      "validade",
+      "vencido",
+      "recusado",
+      "virou venda",
+      "transformar em venda",
+      "whatsapp",
+      "imprimir",
+    ],
+  },
+  {
+    id: "orcamentos-criar",
+    category: "vendas",
+    title: "Fazer um orçamento",
+    purpose:
+      "Montar um orçamento com os produtos, as quantidades e os preços, para o cliente pensar e fechar depois.",
+    where: "Menu › Orçamentos › Novo orçamento",
+    minRole: "EMPLOYEE",
+    who: "Todos da loja, inclusive o atendente",
+    audience: ["EMPLOYEE", "MANAGER", "OWNER"],
+    steps: [
+      "Abra Menu › Orçamentos e clique em Novo orçamento.",
+      "Busque os produtos como no Vender (PDV): passe o leitor de código de barras ou digite o nome e toque no produto (ou no botão da embalagem, para fardos). No carrinho, ajuste as unidades e as embalagens. O orçamento pode passar do estoque de hoje: a tela só avisa.",
+      "Cliente: escolha um cliente cadastrado ou, para quem não tem cadastro, preencha só o nome e o telefone de quem pediu. Tudo é opcional.",
+      "Válido até: já vem com 7 dias; mude se precisar. Até essa data, o cliente paga o preço do orçamento.",
+      "Se quiser, dê um desconto em reais e escreva uma observação (ex.: entrega no sábado). A observação sai no papel e no WhatsApp.",
+      "Confira o total e clique em Salvar orçamento. Ele ganha um número (nº 1, nº 2...) e abre o detalhe, onde dá para imprimir ou mandar pelo WhatsApp.",
+      "Os preços são os da loja na hora de salvar. Ninguém digita preço no orçamento: para um preço diferente, use o desconto.",
+    ],
+    problems: [
+      {
+        message: "O desconto não pode ser maior que o valor dos produtos.",
+        fix: "Diminua o desconto ou ponha mais produtos.",
+      },
+      {
+        message: "A validade não pode ser antes de hoje.",
+        fix: "Escolha hoje ou uma data futura em Válido até.",
+      },
+      {
+        message: "Telefone incompleto.",
+        fix: "Digite o DDD e o número, ex.: (81) 99999-0000, ou deixe o campo vazio.",
+      },
+      {
+        message: "Produto não encontrado, pausado ou de outra loja.",
+        fix: "O produto foi pausado ou excluído enquanto você montava. Tire-o do carrinho e salve de novo.",
+      },
+    ],
+    related: ["orcamentos", "vendas-vender", "clientes-cadastrar"],
+    keywords: ["novo orçamento", "fazer orçamento", "montar orçamento", "cotação", "proposta", "preço"],
   },
 ];

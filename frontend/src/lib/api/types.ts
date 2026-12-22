@@ -437,6 +437,8 @@ export interface StoreProduct {
   costPrice?: number;
   stock: number;
   isActive: boolean;
+  /** Estoque mínimo próprio nesta loja. null = vale o mínimo da loja. */
+  minStock: number | null;
   product: {
     code: string;
     name: string;
@@ -463,6 +465,23 @@ export interface UpdateStoreProductBody {
   packPrice?: number | null;
   costPrice?: number;
   isActive?: boolean;
+  /** Estoque mínimo próprio; null volta a valer o mínimo da loja. */
+  minStock?: number | null;
+}
+
+/** Item de `GET /store-products/low-stock`: o produto com o mínimo que vale para ele. */
+export interface LowStockProduct extends StoreProduct {
+  effectiveMinStock: number;
+}
+
+/** Configurações › Estoque baixo. */
+export interface LowStockSettings {
+  /** Estoque mínimo padrão da loja (produto com estoque igual ou menor está baixo). */
+  threshold: number;
+  /** Só o dono e o gerente geral mudam o mínimo da loja. */
+  canEditThreshold: boolean;
+  /** Se quem está logado recebe o e-mail de estoque baixo desta loja. */
+  receiveEmail: boolean;
 }
 
 // ---- Vasilhames ------------------------------------------------------------------------------
@@ -725,6 +744,9 @@ export interface Sale {
   customerId: string | null;
   customer: { id: string; name: string; phone: string | null } | null;
   commandTabId: string | null;
+  /** Orçamento que virou esta venda. */
+  quoteId: string | null;
+  quote: { id: string; number: number } | null;
   /** De onde veio a venda. null = venda de antes de existir a origem. */
   channel: SaleChannelRef | null;
   items: SaleItem[];
@@ -774,6 +796,8 @@ export interface CreateSaleBody {
   allowOverCreditLimit?: boolean;
   /** Atendente: e-mail e senha do gerente/dono que autorizou passar do limite (nunca guardados). */
   managerApproval?: ManagerApproval;
+  /** Orçamento que vira esta venda (dentro da validade, os produtos dele saem com o preço dele). */
+  quoteId?: string;
 }
 
 export interface ManagerApproval {
@@ -785,6 +809,79 @@ export interface ManagerApproval {
 export interface CreateLateSaleBody extends CreateSaleBody {
   /** Data e hora da venda (ISO). Não pode ser no futuro. */
   soldAt: string;
+}
+
+// ---- Orçamentos ------------------------------------------------------------------------------
+
+/** Gravada no banco. "Vencido" não é gravado: é o aberto fora da validade. */
+export type QuoteStatus = "OPEN" | "REJECTED" | "CONVERTED";
+/** Situação mostrada na tela. */
+export type QuoteDisplayStatus = QuoteStatus | "EXPIRED";
+
+export interface QuoteItem {
+  id: string;
+  storeProductId: string;
+  /** Total em unidades (já com as embalagens). */
+  quantity: number;
+  packs: number;
+  packSize: number | null;
+  /** Preço prometido da unidade e da embalagem. */
+  price: number;
+  packPrice: number | null;
+  total: number;
+  /** O produto como está hoje na loja (preço atual, estoque). Nunca traz o custo. */
+  storeProduct: StoreProduct & {
+    deletedAt: string | null;
+    product: StoreProduct["product"] & { deletedAt: string | null };
+  };
+}
+
+export interface Quote {
+  id: string;
+  storeId: string;
+  /** Número sequencial na loja. */
+  number: number;
+  customerId: string | null;
+  customer: { id: string; name: string; phone: string | null } | null;
+  /** Sem cliente cadastrado: nome e telefone (só dígitos) de quem pediu. */
+  contactName: string | null;
+  contactPhone: string | null;
+  user: { id: string; name: string } | null;
+  /** Fim do último dia da validade. */
+  validUntil: string;
+  subtotal: number;
+  discount: number;
+  total: number;
+  note: string | null;
+  status: QuoteStatus;
+  displayStatus: QuoteDisplayStatus;
+  expired: boolean;
+  rejectedAt: string | null;
+  rejectReason: string | null;
+  createdAt: string;
+  updatedAt: string;
+  items: QuoteItem[];
+  /** Vendas que saíram dele (a cancelada devolve o orçamento a Aberto). */
+  sales: { id: string; status: SaleStatus; total: number; createdAt: string }[];
+}
+
+export interface SaveQuoteBody {
+  items: { storeProductId: string; quantity: number; packs?: number }[];
+  customerId?: string;
+  contactName?: string;
+  contactPhone?: string;
+  /** Último dia (AAAA-MM-DD). Sem ele, hoje + 7 dias. */
+  validUntil?: string;
+  discount?: number;
+  note?: string;
+}
+
+export interface QuotesQuery extends PageQuery {
+  status?: QuoteDisplayStatus;
+  customerId?: string;
+  number?: number;
+  startDate?: string;
+  endDate?: string;
 }
 
 export interface SalesQuery extends PageQuery {
@@ -977,6 +1074,8 @@ export interface Dashboard {
     code: string;
     name: string;
     stock: number;
+    /** O mínimo que vale para o produto (o próprio ou o da loja). */
+    minStock: number;
   }[];
   debt: number;
   /** Lucro das vendas fiadas ainda não pago. Não vem para o atendente. */
@@ -1273,6 +1372,7 @@ export interface AuditHistory {
 export type StoreAuditEntity =
   | "store-products"
   | "sales"
+  | "quotes"
   | "command-tabs"
   | "cash-registers"
   | "bottle-movements"

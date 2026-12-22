@@ -5,6 +5,8 @@ import {
   adminInviteEmail,
   adminPinLockedEmail,
   inviteEmail,
+  LowStockItem,
+  lowStockEmail,
   passwordChangedEmail,
   passwordResetByPlatformEmail,
   passwordResetCodeEmail,
@@ -250,6 +252,24 @@ export class FakeMailService {
         name,
         organizationName,
         subscriptionUrl(companyId),
+      ),
+    });
+  }
+
+  sendLowStock(
+    to: string,
+    name: string,
+    storeId: string,
+    storeName: string,
+    items: LowStockItem[],
+  ) {
+    return this.send({
+      to,
+      ...lowStockEmail(
+        name,
+        storeName,
+        items,
+        `http://localhost:3000/loja/${storeId}/estoque`,
       ),
     });
   }

@@ -9,10 +9,14 @@ import type {
   CreateLateSaleBody,
   CreateSaleBody,
   MessageResponse,
+  Paginated,
+  Quote,
+  QuotesQuery,
   Sale,
   SaleChannel,
   SalesPage,
   SalesQuery,
+  SaveQuoteBody,
   TabStatus,
 } from "@/lib/api/types";
 import { bottleKeys } from "./bottles";
@@ -22,6 +26,7 @@ import { catalogKeys } from "./catalog";
 export const salesKeys = {
   all: (storeId: string) => ["store", storeId, "sales"] as const,
   tabs: (storeId: string) => ["store", storeId, "command-tabs"] as const,
+  quotes: (storeId: string) => ["store", storeId, "quotes"] as const,
 };
 
 /** Uma venda mexe em estoque, caixa, fiado, vasilhames e painéis: recarrega tudo isso. */
@@ -34,6 +39,8 @@ function useRefreshAfterSale(storeId: string) {
   return async (options: { skipTabDetail?: boolean } = {}) => {
     await Promise.all([
       client.invalidateQueries({ queryKey: salesKeys.all(storeId) }),
+      // Venda que veio de orçamento (ou cancelada) muda a situação dele.
+      client.invalidateQueries({ queryKey: salesKeys.quotes(storeId) }),
       client.invalidateQueries({
         queryKey: salesKeys.tabs(storeId),
         predicate: (query) => !(options.skipTabDetail && query.queryKey[3] === "detail"),
@@ -91,6 +98,66 @@ export function useCancelSale(storeId: string) {
     mutationFn: (id: string) => storeApi(storeId).post<Sale>(`/sales/${id}/cancel`),
     onSuccess: () => refresh(),
   });
+}
+
+// ---- Orçamentos ------------------------------------------------------------------------------
+
+export function useQuotes(storeId: string, query: QuotesQuery) {
+  return useQuery({
+    queryKey: [...salesKeys.quotes(storeId), "list", query],
+    queryFn: () => storeApi(storeId).get<Paginated<Quote>>("/quotes", { ...query }),
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function useQuote(storeId: string, id: string | null) {
+  return useQuery({
+    queryKey: [...salesKeys.quotes(storeId), "detail", id],
+    queryFn: () => storeApi(storeId).get<Quote>(`/quotes/${id}`),
+    enabled: !!id,
+  });
+}
+
+function useQuoteMutation<T>(storeId: string, fn: (vars: T) => Promise<Quote>, silent = false) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: fn,
+    ...(silent ? { meta: { silent: true } } : {}),
+    onSuccess: (quote) => {
+      client.setQueryData([...salesKeys.quotes(storeId), "detail", quote.id], quote);
+      return client.invalidateQueries({ queryKey: salesKeys.quotes(storeId) });
+    },
+  });
+}
+
+/** Falha (produto pausado, desconto alto...) aparece na própria tela, que mantém o carrinho. */
+export function useCreateQuote(storeId: string) {
+  return useQuoteMutation(
+    storeId,
+    (body: SaveQuoteBody) => storeApi(storeId).post<Quote>("/quotes", body),
+    true,
+  );
+}
+
+export function useUpdateQuote(storeId: string) {
+  return useQuoteMutation(
+    storeId,
+    ({ id, body }: { id: string; body: SaveQuoteBody }) =>
+      storeApi(storeId).put<Quote>(`/quotes/${id}`, body),
+    true,
+  );
+}
+
+export function useRejectQuote(storeId: string) {
+  return useQuoteMutation(storeId, ({ id, reason }: { id: string; reason?: string }) =>
+    storeApi(storeId).post<Quote>(`/quotes/${id}/reject`, { reason: reason || undefined }),
+  );
+}
+
+export function useReopenQuote(storeId: string) {
+  return useQuoteMutation(storeId, ({ id, validUntil }: { id: string; validUntil?: string }) =>
+    storeApi(storeId).post<Quote>(`/quotes/${id}/reopen`, { validUntil }),
+  );
 }
 
 // ---- Origens da venda (balcão, iFood...) ----------------------------------------------------

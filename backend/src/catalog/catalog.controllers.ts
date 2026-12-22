@@ -29,7 +29,6 @@ import {
   ListProductCategoriesQuery,
   ListProductsQuery,
   ListStoreProductsQuery,
-  LowStockQuery,
   StockAdjustmentDto,
   StockEntryDto,
   UpdateBottleTypeDto,
@@ -188,8 +187,8 @@ export class StoreProductsController {
 
   @StoreRole(Role.MANAGER)
   @Get('low-stock')
-  lowStock(@Tenant() tenant: StoreTenant, @Query() query: LowStockQuery) {
-    return this.storeProducts.lowStock(tenant.storeId, query.threshold);
+  lowStock(@Tenant() tenant: StoreTenant) {
+    return this.storeProducts.lowStock(tenant.storeId);
   }
 
   @Get('by-code/:code')

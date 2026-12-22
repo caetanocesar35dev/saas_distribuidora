@@ -15,6 +15,7 @@ import type {
   StoreProduct,
   UpdateProductBody,
   UpdateStoreProductBody,
+  LowStockProduct,
 } from "@/lib/api/types";
 
 export const catalogKeys = {
@@ -53,7 +54,7 @@ export function useStoreProducts(storeId: string, params: StoreProductsParams = 
 export function useLowStock(storeId: string, enabled: boolean) {
   return useQuery({
     queryKey: [...catalogKeys.storeProducts(storeId), "low-stock"],
-    queryFn: () => storeApi(storeId).get<StoreProduct[]>("/store-products/low-stock"),
+    queryFn: () => storeApi(storeId).get<LowStockProduct[]>("/store-products/low-stock"),
     enabled,
   });
 }

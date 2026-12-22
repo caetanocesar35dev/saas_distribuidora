@@ -434,8 +434,15 @@ describe('Serviços de catálogo', () => {
           5,
           'POST /api/stores/:storeId/store-products/:id/stock-adjustments',
         ],
+        // 8 ficou abaixo do mínimo (20): a marca do aviso de estoque baixo, na mesma rota
+        [
+          8,
+          5,
+          'POST /api/stores/:storeId/store-products/:id/stock-adjustments',
+        ],
         [8, 7.5, 'PATCH /api/stores/:storeId/store-products/:id'],
       ]);
+      expect(history[3].lowStockNotifiedAt).not.toBeNull();
       expect(history.every((h) => h.modifierId === w.owner.id)).toBe(true);
       expect(history.filter((h) => h.historyEnd === null)).toHaveLength(1);
     });
@@ -535,15 +542,32 @@ describe('Serviços de catálogo', () => {
       ).toEqual(['Cerveja']);
     });
 
-    it('estoque baixo respeita o limite informado e ignora inativos', async () => {
+    it('estoque baixo: mínimo da loja, mínimo do produto e ignora inativos', async () => {
       await as(() => storeProducts.stockEntry(w.storeA.id, spA, 15));
-      expect(await storeProducts.lowStock(w.storeA.id, 10)).toHaveLength(0);
-      expect(
-        (await storeProducts.lowStock(w.storeA.id, 15)).map((i) => i.id),
-      ).toEqual([spA]);
+      const low = await storeProducts.lowStock(w.storeA.id);
+      expect(low.map((i) => [i.id, i.effectiveMinStock])).toEqual([[spA, 20]]); // padrão da loja
+      await as(() => storeProducts.update(w.storeA.id, spA, { minStock: 10 }));
+      expect(await storeProducts.lowStock(w.storeA.id)).toHaveLength(0);
+      await as(() =>
+        ctx.prisma.store.update({
+          where: { id: w.storeA.id },
+          data: { lowStockThreshold: 5 },
+        }),
+      );
+      await as(() => storeProducts.update(w.storeA.id, spA, { minStock: 15 })); // igual ao estoque: baixo
       expect(
         (await storeProducts.lowStock(w.storeA.id)).map((i) => i.id),
-      ).toEqual([spA]); // padrão 20
+      ).toEqual([spA]);
+      await as(() =>
+        storeProducts.update(w.storeA.id, spA, { minStock: null }),
+      ); // volta ao da loja (5)
+      expect(await storeProducts.lowStock(w.storeA.id)).toHaveLength(0);
+      await as(() =>
+        ctx.prisma.store.update({
+          where: { id: w.storeA.id },
+          data: { lowStockThreshold: 20 },
+        }),
+      );
       await as(() =>
         storeProducts.update(w.storeA.id, spA, { isActive: false }),
       );

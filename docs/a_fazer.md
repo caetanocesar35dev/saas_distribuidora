@@ -158,19 +158,6 @@ Compras).
     responsável pela assinatura, que é quem paga. Depende do Asaas e da decisão com o contador sobre
     quem emite a nota ("Antes de cobrar de verdade"): se o Asaas emitir, ele mesmo pode mandar o
     e-mail, ou o webhook da nota emitida dispara o nosso e-mail com o link do PDF.
-42. [ ] **E-mail de estoque baixo** (pedido do usuário, 2026-12-18). Hoje o "estoque baixo" do Início
-    e do Estoque usa um número fixo do servidor (`LOW_STOCK_THRESHOLD`, 20) e não avisa ninguém.
-    **Decidido pelo usuário:**
-    - **Limite por loja + por produto:** cada loja tem um número padrão em Configurações e cada produto
-      pode ter o mínimo dele (whisky 3, Skol lata 48); sem mínimo próprio, vale o da loja.
-    - **Quem recebe:** os donos (de todas as lojas) e os gerentes que ligarem o aviso (das lojas
-      deles); cada um pode desligar. Atendente nunca.
-    - **Quando:** na hora em que o produto fica baixo (uma vez só por produto, até repor), não um
-      resumo diário.
-    - Depois, o usuário vai mandar o mesmo aviso pelo WhatsApp com uma automação no **n8n**. Hoje só o
-      responsável pela assinatura tem celular garantido (`User.phone` é obrigatório só no cadastro; o
-      convite não pede; quem trabalha sem acesso não tem o campo).
-    - Muda o schema: pedir aprovação com o desenho.
 
 ### Operação da plataforma
 
@@ -214,9 +201,12 @@ Compras).
 - **Despesas:** taxa da maquininha calculada sozinha por forma de pagamento, despesa da empresa que
   não é de nenhuma loja (contador) e gráfico do lucro final mês a mês.
 - **Conta isenta:** e-mail avisando o fim da isenção (como o do fim do teste).
+- **Estoque baixo pelo WhatsApp** (o e-mail foi feito em 2026-12-22): o usuário vai montar no **n8n**.
+  O mais simples é o backend chamar um webhook do n8n no mesmo momento do e-mail
+  (`LowStockService.notify`), com a loja, os produtos e o celular de quem recebe. Hoje só o responsável
+  pela assinatura tem celular garantido (`User.phone`; o convite não pede, e quem trabalha sem acesso não
+  tem o campo).
 - **E-mails:** resumo semanal para o dono (faturamento, fiado em aberto, estoque baixo), só se os
   primeiros clientes quiserem.
 - **Painel da plataforma:** mapa do Brasil no lugar das barras por estado.
 - **Indicação:** cupons avulsos de campanha (não foram pedidos).
-
-fazer orcamento e poder imprimir e salvar ele, orcamento nao abate no estoque, somente caso o cliente volte e fale que quer os pedidos.

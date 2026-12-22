@@ -18,6 +18,7 @@ import { PrismaTx } from '../prisma/prisma.extension';
 import { PrismaService } from '../prisma/prisma.service';
 import { toUnits } from '../sales/packs';
 import { CreateStockTransferDto, ListStockMovementsQuery } from './stock.dto';
+import { LowStockService } from './low-stock.service';
 import { recordStockMovement, weightedCost } from './stock-rules';
 
 const STORE_REF = { select: { id: true, name: true } } as const;
@@ -75,6 +76,7 @@ export class StockTransfersService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditContext,
+    private readonly lowStock: LowStockService,
   ) {}
 
   /** Lojas da empresa para onde quem está logado pode transferir a partir desta. */
@@ -157,6 +159,10 @@ export class StockTransfersService {
       );
       return transfer.id;
     });
+    await this.lowStock.afterStockDecrease(
+      storeId,
+      items.map((i) => i.storeProductId),
+    );
     return this.get(storeId, transferId);
   }
 

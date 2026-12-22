@@ -1,6 +1,7 @@
 import {
   escapeHtml,
   inviteEmail,
+  lowStockEmail,
   passwordChangedEmail,
   passwordResetEmail,
   paymentConfirmedEmail,
@@ -197,6 +198,34 @@ describe('templates de e-mail', () => {
       expect(email.text).toContain('assinar de novo');
       expect(email.html).toContain('Bar &amp; Cia');
     });
+  });
+
+  it('estoque baixo: um produto ou vários, com estoque e mínimo em tabela, sem custo', () => {
+    const one = lowStockEmail(
+      'Ana',
+      'Loja Centro',
+      [{ name: 'Skol lata', stock: 18, minStock: 48 }],
+      url,
+    );
+    expect(one.subject).toBe('Estoque baixo: Skol lata - Loja Centro');
+    expect(one.text).toContain('- Skol lata | Em estoque: 18 | Mínimo: 48');
+    expect(one.text).toContain('Configurações › Estoque baixo');
+
+    const many = lowStockEmail(
+      'Ana',
+      'Bar & Cia',
+      [
+        { name: '<Whisky>', stock: 2, minStock: 3 },
+        { name: 'Gelo', stock: 1200, minStock: 1500 },
+      ],
+      url,
+    );
+    expect(many.subject).toBe('Estoque baixo: 2 produtos - Bar & Cia');
+    expect(many.text).toContain('Gelo | Em estoque: 1.200 | Mínimo: 1.500');
+    expect(many.html).toContain('&lt;Whisky&gt;');
+    expect(many.html).not.toContain('<Whisky>');
+    expect(many.html).toContain('<table');
+    expect(many.text).not.toMatch(/custo/i);
   });
 
   it('escapa o texto variável no HTML (nome, empresa) e não no texto puro', () => {

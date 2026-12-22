@@ -136,6 +136,11 @@ export class CreateSaleDto {
   @ValidateNested()
   @Type(() => ManagerApprovalDto)
   managerApproval?: ManagerApprovalDto;
+
+  /** Orçamento que vira esta venda (precisa estar aberto; dentro da validade, vale o preço dele). */
+  @IsOptional()
+  @IsUUID()
+  quoteId?: string;
 }
 
 /**

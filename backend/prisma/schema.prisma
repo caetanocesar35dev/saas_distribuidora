@@ -53,6 +53,13 @@ enum SaleStatus {
   CANCELED
 }
 
+/// Situação do orçamento. "Vencido" não é gravado: é um OPEN com `validUntil` no passado.
+enum QuoteStatus {
+  OPEN
+  REJECTED
+  CONVERTED
+}
+
 enum CashStatus {
   OPEN
   CLOSED
@@ -171,6 +178,7 @@ model User {
   updatedAt            DateTime               @updatedAt
   sales                Sale[]                 @relation("SaleSeller")
   creditApprovedSales  Sale[]                 @relation("SaleCreditApprover")
+  quotes               Quote[]                @relation("QuoteSeller")
   organizations        Organization[]
   notificationsCreated Notification[]         @relation("NotificationsCreated")
   notificationReads    NotificationRead[]
@@ -237,7 +245,10 @@ model Membership {
   /// Gerente geral (decisão do usuário, 2026-10-30): gerente em TODAS as lojas da empresa (também
   /// nas criadas depois), com o painel da empresa, a equipe (só atendentes e gerentes) e a edição
   /// das lojas. Só o dono marca e desmarca.
-  isGeneralManager Boolean @default(false)
+  isGeneralManager Boolean  @default(false)
+  /// Receber o e-mail de estoque baixo das lojas desta pessoa. null = o padrão: o dono recebe, o
+  /// gerente não. Atendente nunca recebe.
+  lowStockEmail    Boolean?
 
   stores   MembershipStore[]
   /// Cadastro de funcionário desta pessoa (função, salário e encargos). null = nada anotado ainda.
@@ -372,6 +383,10 @@ model Store {
   /// Horário (HH:mm, fuso da aplicação) em que o caixa esquecido aberto fecha sozinho. O dono muda
   /// em Lojas (decisão do usuário; padrão meia-noite).
   cashAutoCloseTime String @default("00:00")
+  /// Estoque mínimo padrão da loja (decisão do usuário, 2026-12-18): produto com estoque igual ou
+  /// menor está baixo, salvo se tiver o mínimo próprio (`StoreProduct.minStock`). O dono e o gerente
+  /// geral mudam em Configurações.
+  lowStockThreshold Int    @default(20)
 
   company Company @relation(fields: [companyId], references: [id], onDelete: Restrict)
 
@@ -379,6 +394,7 @@ model Store {
   storeProducts          StoreProduct[]
   bottleStocks           StoreBottleType[]
   sales                  Sale[]
+  quotes                 Quote[]
   cashRegisters          CashRegister[]
   commandTabs            CommandTab[]
   customerBalances       CustomerStoreBalance[]
@@ -499,19 +515,25 @@ model StoreProduct {
   productId String
 
   /// Preço da unidade.
-  price     Float
+  price              Float
   /// Preço próprio da embalagem nesta loja (ex.: maço a R$ 12 e cigarro a R$ 1). null = `price` ×
   /// `Product.packQuantity`.
-  packPrice Float?
+  packPrice          Float?
   /// Custo da unidade, com até 4 casas (a tela pede o custo da embalagem e divide).
-  costPrice Float   @default(0)
-  stock     Int     @default(0)
-  isActive  Boolean @default(true)
+  costPrice          Float     @default(0)
+  stock              Int       @default(0)
+  isActive           Boolean   @default(true)
+  /// Estoque mínimo próprio do produto nesta loja. null = vale `Store.lowStockThreshold`.
+  minStock           Int?
+  /// Quando o e-mail de estoque baixo saiu. Enquanto não for null, o produto não avisa de novo; o
+  /// job `low-stock` volta a null quando o estoque passa do mínimo.
+  lowStockNotifiedAt DateTime?
 
   store   Store   @relation(fields: [storeId], references: [id], onDelete: Restrict)
   product Product @relation(fields: [productId], references: [id], onDelete: Restrict)
 
   saleItems      SaleItem[]
+  quoteItems     QuoteItem[]
   commandItems   CommandItem[]
   stockMovements StockMovement[]
 
@@ -616,6 +638,7 @@ model Customer {
   bottleBalances  CustomerStoreBottleBalance[]
   payments        CustomerPayment[]
   sales           Sale[]
+  quotes          Quote[]
   commandTabs     CommandTab[]
   bottleMovements BottleMovement[]
 
@@ -769,6 +792,11 @@ model Sale {
   channelId String?
   channel   SaleChannel? @relation(fields: [channelId], references: [id], onDelete: Restrict)
 
+  /// Orçamento de onde a venda veio. Não é único: venda cancelada devolve o orçamento a Aberto, e
+  /// ele pode virar outra venda.
+  quoteId String?
+  quote   Quote?  @relation(fields: [quoteId], references: [id], onDelete: Restrict)
+
   items           SaleItem[]
   bottleMovements BottleMovement[]
 
@@ -780,7 +808,80 @@ model Sale {
   @@index([storeId])
   @@index([customerId])
   @@index([channelId])
+  @@index([quoteId])
   @@map("tb_sales")
+}
+
+/// Orçamento (decisão do usuário, 2026-12-22): os produtos e os preços prometidos a um cliente
+/// (cadastrado ou não). Dentro da validade, ao virar venda, vale o preço do orçamento.
+model Quote {
+  id      String @id @default(uuid())
+  storeId String
+  /// Número por loja (1, 2, 3...), para o cliente falar "o orçamento 12".
+  number  Int
+
+  customerId   String?
+  /// Quem pediu, quando não é um cliente cadastrado.
+  contactName  String?
+  contactPhone String?
+
+  userId String?
+
+  /// Até quando os preços valem (fim do dia, no fuso da aplicação).
+  validUntil   DateTime
+  discount     Float       @default(0)
+  /// Total dos produtos menos o desconto.
+  total        Float
+  note         String?
+  status       QuoteStatus @default(OPEN)
+  rejectedAt   DateTime?
+  rejectReason String?
+
+  store    Store     @relation(fields: [storeId], references: [id], onDelete: Restrict)
+  customer Customer? @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  user     User?     @relation("QuoteSeller", fields: [userId], references: [id], onDelete: Restrict)
+
+  items QuoteItem[]
+  sales Sale[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Auditoria
+  modifierId       String?
+  modifiedEndpoint String?
+  deletedAt        DateTime?
+
+  @@unique([storeId, number])
+  @@index([customerId])
+  @@map("tb_quotes")
+}
+
+model QuoteItem {
+  id             String @id @default(uuid())
+  quoteId        String
+  storeProductId String
+  /// Total em unidades (fardos incluídos), como no item da venda.
+  quantity       Int
+  packs          Int    @default(0)
+  packSize       Int?
+  /// Preço da unidade e da embalagem na hora do orçamento (a embalagem sempre, para valer se a
+  /// venda levar fardos). null = unidade × unidades da embalagem.
+  price          Float
+  packPrice      Float?
+
+  quote        Quote        @relation(fields: [quoteId], references: [id], onDelete: Restrict)
+  storeProduct StoreProduct @relation(fields: [storeProductId], references: [id], onDelete: Restrict)
+
+  createdAt DateTime @default(now())
+
+  // Auditoria
+  modifierId       String?
+  modifiedEndpoint String?
+  deletedAt        DateTime?
+
+  @@index([quoteId])
+  @@map("tb_quote_items")
 }
 
 /// Origem da venda (balcão, WhatsApp, iFood, Zé Delivery...), editável por empresa. `isDefault` é
@@ -1611,6 +1712,7 @@ model MembershipHistory {
   userId           String
   companyId        String
   isGeneralManager Boolean  @default(false)
+  lowStockEmail    Boolean?
   createdAt        DateTime
 
   modifierId       String?
@@ -1694,6 +1796,7 @@ model StoreHistory {
   city              String?
   state             String?
   cashAutoCloseTime String   @default("00:00")
+  lowStockThreshold Int      @default(20)
   createdAt         DateTime
 
   modifierId       String?
@@ -1781,16 +1884,18 @@ model SaleChannelHistory {
 
 /// Inclui stock: entradas de mercadoria e ajustes manuais não são registrados em outra tabela.
 model StoreProductHistory {
-  historyId String   @id @default(dbgenerated("(gen_random_uuid())::text"))
-  id        String
-  storeId   String
-  productId String
-  price     Float
-  packPrice Float?
-  costPrice Float
-  stock     Int
-  isActive  Boolean
-  createdAt DateTime
+  historyId          String    @id @default(dbgenerated("(gen_random_uuid())::text"))
+  id                 String
+  storeId            String
+  productId          String
+  price              Float
+  packPrice          Float?
+  costPrice          Float
+  stock              Int
+  isActive           Boolean
+  minStock           Int?
+  lowStockNotifiedAt DateTime?
+  createdAt          DateTime
 
   modifierId       String?
   modifiedEndpoint String?
@@ -1953,6 +2058,7 @@ model SaleHistory {
   customerId         String?
   commandTabId       String?
   channelId          String?
+  quoteId            String?
 
   modifierId       String?
   modifiedEndpoint String?
@@ -1962,6 +2068,56 @@ model SaleHistory {
 
   @@index([id, historyEnd], map: "ix_th_sale_history_vigente")
   @@map("th_sale_history")
+}
+
+model QuoteHistory {
+  historyId    String      @id @default(dbgenerated("(gen_random_uuid())::text"))
+  id           String
+  storeId      String
+  number       Int
+  customerId   String?
+  contactName  String?
+  contactPhone String?
+  userId       String?
+  validUntil   DateTime
+  discount     Float
+  total        Float
+  note         String?
+  status       QuoteStatus
+  rejectedAt   DateTime?
+  rejectReason String?
+  createdAt    DateTime
+
+  modifierId       String?
+  modifiedEndpoint String?
+  deletedAt        DateTime?
+  historyStart     DateTime
+  historyEnd       DateTime?
+
+  @@index([id, historyEnd], map: "ix_th_quote_history_vigente")
+  @@map("th_quote_history")
+}
+
+model QuoteItemHistory {
+  historyId      String   @id @default(dbgenerated("(gen_random_uuid())::text"))
+  id             String
+  quoteId        String
+  storeProductId String
+  quantity       Int
+  packs          Int
+  packSize       Int?
+  price          Float
+  packPrice      Float?
+  createdAt      DateTime
+
+  modifierId       String?
+  modifiedEndpoint String?
+  deletedAt        DateTime?
+  historyStart     DateTime
+  historyEnd       DateTime?
+
+  @@index([id, historyEnd], map: "ix_th_quote_item_history_vigente")
+  @@map("th_quote_item_history")
 }
 
 model SaleItemHistory {

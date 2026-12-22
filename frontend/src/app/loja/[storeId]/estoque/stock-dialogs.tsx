@@ -20,8 +20,10 @@ import {
   useStockEntry,
   useUpdateStoreProduct,
 } from "@/lib/api/hooks/catalog";
+import { useLowStockSettings } from "@/lib/api/hooks/stock";
 import type { StoreProduct } from "@/lib/api/types";
 import { formatInt } from "@/lib/format";
+import { minStockBody, minStockSource } from "@/lib/low-stock";
 import { draftFromOffer, type PriceDraft, resolvePrices } from "@/lib/pack-pricing";
 
 /**
@@ -209,6 +211,94 @@ export function PriceDialog({ storeId, item, onClose }: DialogProps) {
               type="submit"
               disabled={price === undefined || costPrice === undefined || update.isPending}
             >
+              {update.isPending ? "Salvando..." : "Salvar"}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/**
+ * Estoque mínimo próprio do produto nesta loja (Skol lata 48, whisky 3). Vazio = vale o mínimo da
+ * loja, que fica em Configurações › Estoque baixo.
+ */
+export function MinStockDialog({ storeId, item, onClose }: DialogProps) {
+  const update = useUpdateStoreProduct(storeId);
+  const settings = useLowStockSettings(storeId);
+  const threshold = settings.data?.threshold;
+  const [value, setValue] = useState<number | undefined>(item.minStock ?? undefined);
+
+  const save = (minStock: number | null) =>
+    update.mutate(
+      { id: item.id, body: { minStock } },
+      {
+        onSuccess: () => {
+          toast.success(
+            minStock === null
+              ? "O produto volta a usar o mínimo da loja."
+              : "Estoque mínimo salvo.",
+          );
+          onClose();
+        },
+      },
+    );
+
+  return (
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Estoque mínimo</DialogTitle>
+          <DialogDescription>
+            {item.product.name}. Com o estoque neste número ou abaixo, o produto aparece em
+            &quot;Estoque baixo&quot; e quem tem o aviso ligado recebe um e-mail. Vale só nesta
+            loja.
+          </DialogDescription>
+        </DialogHeader>
+        <form
+          className="space-y-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            save(minStockBody(value));
+          }}
+        >
+          <FormField
+            label="Estoque mínimo deste produto (unidades)"
+            htmlFor="min-stock"
+            hint={
+              threshold === undefined
+                ? "Deixe vazio para usar o mínimo da loja."
+                : `Deixe vazio para usar o mínimo da loja (${formatInt(threshold)}).`
+            }
+          >
+            <IntInput
+              id="min-stock"
+              value={value}
+              onChange={setValue}
+              max={1_000_000}
+              placeholder={threshold === undefined ? undefined : formatInt(threshold)}
+              autoFocus
+            />
+          </FormField>
+          <p className="text-sm text-muted-foreground">
+            Hoje: {minStockSource(item.minStock, threshold)}. Em estoque: {formatInt(item.stock)}.
+          </p>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={onClose}>
+              Cancelar
+            </Button>
+            {item.minStock !== null && (
+              <Button
+                type="button"
+                variant="outline"
+                disabled={update.isPending}
+                onClick={() => save(null)}
+              >
+                Usar o mínimo da loja
+              </Button>
+            )}
+            <Button type="submit" disabled={update.isPending}>
               {update.isPending ? "Salvando..." : "Salvar"}
             </Button>
           </DialogFooter>

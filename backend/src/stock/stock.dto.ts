@@ -2,6 +2,7 @@ import { Transform, Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   IsArray,
+  IsBoolean,
   IsInt,
   IsOptional,
   IsString,
@@ -77,4 +78,17 @@ export class ListStockMovementsQuery extends PaginationQueryDto {
   @IsOptional()
   @IsUUID()
   storeProductId?: string;
+}
+
+export class LowStockThresholdDto {
+  /** Estoque mínimo padrão da loja: produto com estoque igual ou menor está baixo. */
+  @IsInt()
+  @Min(0)
+  @Max(1_000_000)
+  threshold: number;
+}
+
+export class LowStockEmailDto {
+  @IsBoolean()
+  enabled: boolean;
 }

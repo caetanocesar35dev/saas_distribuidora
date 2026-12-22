@@ -77,6 +77,17 @@ function SaleBody({ sale }: { sale: Sale }) {
           <span className="text-muted-foreground">· Cliente: {sale.customer.name}</span>
         )}
         {sale.commandTabId && <span className="text-muted-foreground">· Veio de uma comanda</span>}
+        {sale.quote && (
+          <span className="text-muted-foreground">
+            · Veio do{" "}
+            <Link
+              href={`/loja/${sale.storeId}/orcamentos/${sale.quote.id}`}
+              className="text-primary hover:underline"
+            >
+              orçamento nº {sale.quote.number}
+            </Link>
+          </span>
+        )}
         {sale.creditApprovedBy && (
           <Badge variant="outline" title="A venda fiada passou do limite de crédito do cliente.">
             Acima do limite, autorizado por {sale.creditApprovedBy.name}

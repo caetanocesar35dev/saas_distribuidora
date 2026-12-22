@@ -16,13 +16,15 @@ test.describe("transferência de estoque entre lojas e fornecedor completo", () 
     await page.waitForURL(/\/estoque\/transferir/);
 
     await page.getByRole("combobox", { name: /Loja de destino/ }).click();
-    // a outra loja do dono (no seed, a Loja Norte)
+    // a outra loja do dono (no seed, a Loja Norte; no banco local pode ser outra)
     const option = page.getByRole("option").first();
     const destino = (await option.textContent())!.trim();
     await option.click();
 
-    // o primeiro produto da busca entra com 1 unidade
-    await page.getByRole("button", { name: /^Adicionar 1 unidade de / }).first().click();
+    // Produto SEM vasilhame (do seed): com casco, cada execução tiraria um casco da Loja Centro e
+    // quebraria o teste de empréstimo de vasilhame.
+    await page.getByLabel("Buscar produto por nome ou código de barras").fill("Cerveja Lata");
+    await page.getByRole("button", { name: "Adicionar 1 unidade de Cerveja Lata 350ml" }).click();
     await expect(page.getByText(/de .* em estoque/).first()).toBeVisible();
 
     await page.getByLabel("Observação (opcional)").fill("reposição do teste");

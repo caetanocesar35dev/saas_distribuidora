@@ -132,6 +132,20 @@ Em desenvolvimento, os links de e-mail (redefinir senha, convite) aparecem no lo
   aparece no filtro de ontem com a marca "lançada depois", o estoque baixa e o dinheiro entra no
   caixa aberto agora (veja o resumo do caixa). Uma data no futuro é recusada.
 - [x] Como atendente: o botão "Lançar venda antiga" não aparece e a URL mostra "sem permissão".
+- [ ] Orçamentos (2026-12-22), como atendente: Menu › Orçamentos › Novo orçamento. Pôr 2 produtos (um
+  em fardo), o nome e o telefone de quem pediu (sem cliente cadastrado), 7 dias de validade (já vem
+  marcado), R$ 2 de desconto e uma observação, e salvar. Ele ganha o próximo número, aparece como
+  "Aberto" e o estoque não muda. Em "Imprimir ou enviar": o papel tem o número, "Válido até", o total
+  e "NÃO É DOCUMENTO FISCAL", sem custo; o WhatsApp abre na conversa do telefone digitado.
+- [ ] Orçamento virando venda: no orçamento, "Transformar em venda" abre o PDV com os produtos, o
+  cliente e o desconto. Antes, como gerente, suba o preço de um dos produtos: a venda sai com o preço
+  do orçamento. Depois de concluir, o detalhe da venda mostra "Veio do orçamento nº ..." e o orçamento
+  fica como "Virou venda", sem o botão de vender de novo. Cancelar a venda (gerente) devolve o
+  orçamento a "Aberto".
+- [ ] Orçamento recusado e vencido: marcar como "Recusado" com um motivo; o botão de vender some e
+  "Reabrir" (com nova data) volta a "Aberto". Num orçamento vencido (validade de hoje, conferido no dia
+  seguinte), a situação é "Vencido", a tela avisa os preços que mudaram e a venda sai com os de hoje.
+  Filtrar a lista por cada situação e pelo número.
 
 ## 7. Clientes e fiado
 
@@ -210,6 +224,21 @@ Em desenvolvimento, os links de e-mail (redefinir senha, convite) aparecem no lo
   (a consulta preenche o nome e o telefone, se vazios), o contato e uma observação, e salvar; a lista
   mostra CNPJ, telefone e contato. CNPJ inválido é recusado ("CNPJ inválido."). Editar, apagar o
   contato e salvar: some da lista. Excluir e reativar continuam funcionando.
+- [ ] Estoque baixo, mínimos (2026-12-22): como dono, em Configurações › Estoque baixo, mudar o
+  "Estoque mínimo da loja" de 20 para 30 e salvar: a aba Estoque baixo do Estoque passa a mostrar
+  os produtos com 30 ou menos, com a coluna Mínimo ("da loja"), e o Início mostra "mín. 30". Em
+  Estoque › ⋮ de um produto › Estoque mínimo, pôr 5: a linha mostra "mín. 5" e a coluna Mínimo diz
+  "do produto"; "Usar o mínimo da loja" volta ao da loja. Como gerente: o quadro mostra o mínimo da
+  loja só para ler ("Só o dono e o gerente geral mudam"), mas o mínimo do produto ele muda. O gerente
+  geral muda os dois. O atendente não vê Configurações nem a aba Estoque baixo.
+- [ ] E-mail de estoque baixo, com o SMTP configurado e a conta de teste com um e-mail seu: vender um
+  produto até ficar no mínimo chega "Estoque baixo: produto - loja" com o estoque e o mínimo (sem
+  custo) e o botão "Ver o estoque". Vender mais dele não manda outro; dar entrada acima do mínimo e,
+  depois de até 5 minutos, vender de novo até o mínimo manda outro. Uma venda que deixa dois produtos
+  baixos manda um e-mail só, com os dois. Também avisa na comanda, no ajuste e na transferência (loja
+  de origem). Como gerente, a chave "Receber e-mail de estoque baixo" começa desligada; ligada, o
+  e-mail chega também para ele. O dono desliga a dele e deixa de receber. Na primeira vez que o
+  backend sobe com a mudança, os produtos que já estavam baixos chegam num e-mail por loja.
 - [x] Produtos › Categorias: criar, renomear, tentar excluir uma com produto (recusa), excluir uma
   vazia e reativar em "Mostrar só as excluídas".
 - [x] Filtrar por categoria e por "Sem categoria" em Produtos, Estoque, PDV e comanda.

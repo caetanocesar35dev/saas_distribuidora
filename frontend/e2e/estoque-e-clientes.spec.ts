@@ -176,9 +176,10 @@ test.describe("estoque, produtos, vasilhames e clientes", () => {
     const fornecedor = `Fornecedor E2E ${Date.now() % 100000}`;
 
     await goToStore(page, storeId, "/configuracoes");
-    const box = page.getByRole("region", { name: "Fornecedores" });
-    await box.getByLabel("Nome do novo fornecedor").fill(fornecedor);
-    await box.getByRole("button", { name: "Adicionar" }).click();
+    // cadastro completo (2026-12-18): o fornecedor é criado num diálogo
+    await page.getByRole("button", { name: "Novo fornecedor" }).click();
+    await page.getByRole("dialog").getByLabel("Nome").fill(fornecedor);
+    await page.getByRole("dialog").getByRole("button", { name: "Salvar" }).click();
     await expect(page.getByText("Fornecedor cadastrado.")).toBeVisible();
 
     await goToStore(page, storeId, "/vasilhames");

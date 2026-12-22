@@ -5,7 +5,7 @@
 > rotas, mas ainda não descreve os corpos nem as respostas: para isso, veja os DTOs (`src/**/dto/*.ts`) e
 > os services. O frontend mantém esses contratos em `frontend/src/lib/api/types.ts`.
 
-Total: **192 rotas**. Todas começam com `/api`.
+Total: **201 rotas**. Todas começam com `/api`.
 
 ## Como ler
 
@@ -311,6 +311,12 @@ Total: **192 rotas**. Todas começam com `/api`.
 | POST | `/api/stores/:storeId/command-tabs/:id/items` | Loja: EMPLOYEE ou mais | Bloqueada (402) |
 | DELETE | `/api/stores/:storeId/command-tabs/:id/items/:itemId` | Loja: EMPLOYEE ou mais | Bloqueada (402) |
 | PATCH | `/api/stores/:storeId/command-tabs/:id/items/:itemId` | Loja: EMPLOYEE ou mais | Bloqueada (402) |
+| GET | `/api/stores/:storeId/quotes` | Loja: EMPLOYEE ou mais | Funciona |
+| POST | `/api/stores/:storeId/quotes` | Loja: EMPLOYEE ou mais | Bloqueada (402) |
+| GET | `/api/stores/:storeId/quotes/:id` | Loja: EMPLOYEE ou mais | Funciona |
+| PUT | `/api/stores/:storeId/quotes/:id` | Loja: EMPLOYEE ou mais | Bloqueada (402) |
+| POST | `/api/stores/:storeId/quotes/:id/reject` | Loja: EMPLOYEE ou mais | Bloqueada (402) |
+| POST | `/api/stores/:storeId/quotes/:id/reopen` | Loja: EMPLOYEE ou mais | Bloqueada (402) |
 | GET | `/api/stores/:storeId/sales` | Loja: EMPLOYEE ou mais | Funciona |
 | POST | `/api/stores/:storeId/sales` | Loja: EMPLOYEE ou mais | Bloqueada (402) |
 | GET | `/api/stores/:storeId/sales/:id` | Loja: EMPLOYEE ou mais | Funciona |
@@ -321,6 +327,9 @@ Total: **192 rotas**. Todas começam com `/api`.
 
 | Método | Rota | Quem pode | Em somente leitura |
 |---|---|---|---|
+| GET | `/api/stores/:storeId/low-stock-settings` | Loja: MANAGER ou mais | Funciona |
+| PUT | `/api/stores/:storeId/low-stock-settings/email` | Loja: MANAGER ou mais | Bloqueada (402) |
+| PUT | `/api/stores/:storeId/low-stock-settings/threshold` | Loja: MANAGER ou mais | Bloqueada (402) |
 | GET | `/api/stores/:storeId/stock-movements` | Loja: MANAGER ou mais | Funciona |
 | GET | `/api/stores/:storeId/stock-transfers` | Loja: MANAGER ou mais | Funciona |
 | POST | `/api/stores/:storeId/stock-transfers` | Loja: MANAGER ou mais | Bloqueada (402) |

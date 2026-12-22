@@ -39,6 +39,8 @@ import {
 import { itemTotalCents, toUnits } from './packs';
 import { channelWhere } from './sale-channels';
 import { resolveSaleChannel } from './sale-channels.service';
+import { LowStockService } from '../stock/low-stock.service';
+import { isQuoteExpired } from './quote-rules';
 
 export interface SaleLineInput {
   storeProductId: string;
@@ -84,6 +86,11 @@ export interface CreateSaleInput {
    * `registeredAt` = agora; o dinheiro entra no caixa aberto agora.
    */
   soldAt?: Date;
+  /**
+   * Orçamento que virou esta venda: tem de estar aberto. Dentro da validade, os produtos dele saem
+   * com o preço do orçamento; vencido, com o preço de hoje. O orçamento passa a "Virou venda".
+   */
+  quoteId?: string;
 }
 
 /** Vasilhames de uma venda, por tipo, já conferidos (ver `planBottles`). */
@@ -119,6 +126,8 @@ const SALE_SELECT = {
   customerId: true,
   customer: { select: { id: true, name: true, phone: true } },
   commandTabId: true,
+  quoteId: true,
+  quote: { select: { id: true, number: true } },
   // A origem aparece mesmo se tiver sido excluída depois (leitura de relação não filtra).
   channel: { select: { id: true, name: true } },
   items: {
@@ -160,6 +169,7 @@ export class SalesService {
     private readonly prisma: PrismaService,
     private readonly audit: AuditContext,
     private readonly config: ConfigService<Env, true>,
+    private readonly lowStock: LowStockService,
   ) {}
 
   /**
@@ -229,8 +239,10 @@ export class SalesService {
         bottlePurchases: dto.bottlePurchases,
         ...credit,
         soldAt,
+        quoteId: dto.quoteId,
       }),
     );
+    await this.lowStock.afterStockDecrease(storeId, [...merged.keys()]);
     return this.get(storeId, saleId);
   }
 
@@ -278,6 +290,10 @@ export class SalesService {
         'Não há caixa aberto. Abra o caixa antes de realizar vendas.',
       );
 
+    const quotePrices = input.quoteId
+      ? await this.claimQuote(tx, storeId, input.quoteId)
+      : null;
+
     const customerId = input.customerId ?? null;
     if (input.paymentMethod === 'CREDIT_STORE' && !customerId) {
       throw new BadRequestException(
@@ -322,7 +338,10 @@ export class SalesService {
     }
 
     // ---- fardos -> unidades (daqui em diante, `quantity` é o total em unidades) -------------
-    const lines = input.lines.map((l) => {
+    const lines = input.lines.map((original) => {
+      // Produto do orçamento ainda válido: o preço prometido (unidade e embalagem).
+      const promised = quotePrices?.get(original.storeProductId);
+      const l = promised ? { ...original, ...promised } : original;
       const p = byId.get(l.storeProductId)!;
       const { units, packs, packSize } = toUnits(
         p.product.name,
@@ -429,6 +448,7 @@ export class SalesService {
         userId: input.userId,
         customerId,
         commandTabId: input.commandTabId,
+        quoteId: input.quoteId ?? null,
         creditApprovedById: overCreditLimit
           ? (input.creditApproverId ?? input.userId)
           : null,
@@ -458,7 +478,49 @@ export class SalesService {
     }
 
     await this.registerBottles(tx, storeId, bottles, sale.id, customerId);
+    if (input.quoteId)
+      await tx.quote.update({
+        where: { id: input.quoteId },
+        data: { status: 'CONVERTED' },
+      });
     return sale.id;
+  }
+
+  /**
+   * Trava o orçamento que vai virar venda e confere que ele está aberto (dois atendentes não o
+   * convertem duas vezes). Devolve os preços prometidos por produto, ou null se já venceu.
+   */
+  private async claimQuote(
+    tx: PrismaTx,
+    storeId: string,
+    quoteId: string,
+  ): Promise<Map<string, { price: number; packPrice: number | null }> | null> {
+    await tx.$queryRaw`SELECT id FROM tb_quotes WHERE id = ${quoteId} AND "storeId" = ${storeId} FOR UPDATE`;
+    const quote = await tx.quote.findFirst({
+      where: { id: quoteId, storeId },
+      select: {
+        status: true,
+        validUntil: true,
+        items: {
+          where: { deletedAt: null },
+          select: { storeProductId: true, price: true, packPrice: true },
+        },
+      },
+    });
+    if (!quote) throw new NotFoundException('Orçamento não encontrado.');
+    if (quote.status === 'CONVERTED')
+      throw new ConflictException('Este orçamento já virou venda.');
+    if (quote.status === 'REJECTED')
+      throw new ConflictException(
+        'Este orçamento foi recusado. Reabra antes de transformar em venda.',
+      );
+    if (isQuoteExpired(quote.validUntil, new Date())) return null;
+    return new Map(
+      quote.items.map((i) => [
+        i.storeProductId,
+        { price: i.price, packPrice: i.packPrice },
+      ]),
+    );
   }
 
   /**
@@ -816,6 +878,13 @@ export class SalesService {
           },
         });
       }
+
+      // O orçamento que virou esta venda volta a "Aberto" (pode virar venda de novo).
+      if (sale.quoteId)
+        await tx.quote.updateMany({
+          where: { id: sale.quoteId, status: 'CONVERTED' },
+          data: { status: 'OPEN' },
+        });
     });
     return this.get(storeId, id);
   }

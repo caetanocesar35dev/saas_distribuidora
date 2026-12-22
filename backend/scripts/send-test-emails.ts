@@ -2,7 +2,7 @@
  * Envia de verdade os e-mails do sistema (redefinição de senha, convite, lembrete de assinatura,
  * boas-vindas, senha alterada, indicação confirmada, portal do representante, chave Pix alterada,
  * administradores da plataforma, senha redefinida pelo suporte, pagamento e compra confirmados, plano
- * alterado e assinatura cancelada), com dados de exemplo, para conferir a configuração do SMTP e a aparência.
+ * alterado, assinatura cancelada e estoque baixo), com dados de exemplo, para conferir a configuração do SMTP e a aparência.
  *
  *   npm run mail:test -- destino@exemplo.com
  *
@@ -193,6 +193,13 @@ async function main() {
         'Distribuidora Exemplo',
         null,
       ),
+    ],
+    [
+      'Estoque baixo',
+      await mail.sendLowStock(to, 'Maria Exemplo', 'exemplo', 'Loja Centro', [
+        { name: 'Skol lata 350 ml', stock: 18, minStock: 48 },
+        { name: 'Whisky 1 L', stock: 2, minStock: 3 },
+      ]),
     ],
     [
       'PIN errado muitas vezes',

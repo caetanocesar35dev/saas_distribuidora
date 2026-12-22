@@ -1,6 +1,8 @@
 "use client";
 
-import { CheckCircle2Icon, ShoppingCartIcon, Trash2Icon } from "lucide-react";
+import { CheckCircle2Icon, FileTextIcon, ShoppingCartIcon } from "lucide-react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Money, PageHeader } from "@/components/app/common";
@@ -10,7 +12,6 @@ import { LinkButton } from "@/components/app/link-button";
 import { CheckoutDialog, type CheckoutPayload } from "@/components/app/pos/checkout-dialog";
 import { ReceiptButtons } from "@/components/app/receipt-actions";
 import { ProductSearch } from "@/components/app/pos/product-search";
-import { Stepper } from "@/components/app/pos/stepper";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -25,24 +26,24 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { errorMessage } from "@/lib/api/client";
 import { useCurrentCash } from "@/lib/api/hooks/cash";
 import { useAutoPrint } from "@/lib/api/hooks/receipt";
-import { useCreateLateSale, useCreateSale } from "@/lib/api/hooks/sales";
-import type { CreateSaleBody, Sale, StoreProduct } from "@/lib/api/types";
+import { useCreateLateSale, useCreateSale, useQuote } from "@/lib/api/hooks/sales";
+import type { CreateSaleBody, Quote, Sale, StoreProduct } from "@/lib/api/types";
 import {
-  capitalize,
+  formatDate,
   formatDateTime,
+  formatMoney,
   roundMoney,
-  formatInt,
   fromDatetimeLocal,
   PAYMENT_METHOD_LABEL,
-  packLabel,
-  packPlural,
   saleBottleSummary,
   toDatetimeLocal,
 } from "@/lib/format";
+import { QUOTE_STATUS_LABEL, quoteCart, quotePriceChanges } from "@/lib/quotes";
 import { lateSaleDateError } from "@/lib/late-sale";
 import { saleReceipt, type ReceiptStore } from "@/lib/receipt";
 import { useAccess, useStore } from "@/lib/session/context";
-import { cartBottles, cartReducer, cartSubtotal, lineTotal, lineUnits, packSizeOf } from "./cart";
+import { cartBottles, cartReducer, cartSubtotal, lineUnits, packSizeOf } from "./cart";
+import { CartLines } from "./cart-lines";
 
 /**
  * Sem caixa aberto, o PDV não bloqueia mais (decisão do usuário): a primeira venda abre o caixa
@@ -53,6 +54,76 @@ function CashAutoOpenNote() {
     <p className="mb-4 flex items-center gap-2 rounded-lg bg-muted/50 px-3 py-2 text-sm text-muted-foreground">
       <ShoppingCartIcon className="size-4 shrink-0" />O caixa está fechado: ele abre sozinho na
       primeira venda, com o saldo do último fechamento.
+    </p>
+  );
+}
+
+/**
+ * Aviso do orçamento que está virando venda: número, validade e, se venceu, os preços que mudaram
+ * (a venda sai com os de hoje). Produto que saiu de venda não entra no carrinho.
+ */
+function QuoteNote({ quote, missing }: { quote: Quote; missing: string[] }) {
+  const { storeId } = useStore();
+  const changes = quote.expired ? quotePriceChanges(quote) : [];
+  return (
+    <div className="mb-4 space-y-1 rounded-lg border border-primary/30 bg-primary/5 px-3 py-2 text-sm">
+      <p className="flex flex-wrap items-center gap-x-2 font-medium">
+        <FileTextIcon className="size-4 shrink-0" />
+        Transformando em venda o{" "}
+        <Link href={`/loja/${storeId}/orcamentos/${quote.id}`} className="text-primary underline">
+          orçamento nº {quote.number}
+        </Link>
+      </p>
+      {quote.expired ? (
+        <p className="text-amber-700 dark:text-amber-400">
+          O orçamento venceu em {formatDate(quote.validUntil)}: a venda sai com os preços de hoje.
+          {changes.length > 0 &&
+            " Mudaram: " +
+              changes
+                .map((c) => `${c.name} (${formatMoney(c.promised)} → ${formatMoney(c.current)})`)
+                .join(", ") +
+              "."}
+        </p>
+      ) : (
+        <p className="text-muted-foreground">
+          Os produtos do orçamento saem com o preço dele (vale até {formatDate(quote.validUntil)}).
+          Dá para tirar, pôr ou mudar a quantidade antes de finalizar.
+        </p>
+      )}
+      {missing.length > 0 && (
+        <p className="text-destructive">
+          Fora do carrinho, porque não estão mais à venda: {missing.join(", ")}.
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** O orçamento do endereço não pode virar venda (não achou, já virou venda ou foi recusado). */
+function QuoteProblem({
+  quoteId,
+  quote,
+  error,
+}: {
+  quoteId: string;
+  quote: Quote | undefined;
+  error: boolean;
+}) {
+  const { storeId } = useStore();
+  if (!quote && !error)
+    return <p className="mb-4 text-sm text-muted-foreground">Carregando o orçamento...</p>;
+  return (
+    <p className="mb-4 rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">
+      {quote ? (
+        <>
+          {`O orçamento nº ${quote.number} está como "${QUOTE_STATUS_LABEL[quote.displayStatus]}" e não pode virar venda. `}
+          <Link href={`/loja/${storeId}/orcamentos/${quoteId}`} className="underline">
+            Ver o orçamento
+          </Link>
+        </>
+      ) : (
+        "Orçamento não encontrado nesta loja."
+      )}
     </p>
   );
 }
@@ -133,8 +204,9 @@ function SaleDoneDialog({
  * hora em que aconteceu (ex.: a internet caiu e a venda foi anotada no papel). O estoque baixa
  * agora e o dinheiro entra no caixa aberto agora.
  */
-export function PosView({ late = false }: { late?: boolean }) {
+export function PosView({ late = false, quoteId }: { late?: boolean; quoteId?: string }) {
   const { storeId, companyId } = useStore();
+  const router = useRouter();
   const { readOnly } = useAccess();
   const cash = useCurrentCash(storeId);
   const createNow = useCreateSale(storeId);
@@ -148,6 +220,20 @@ export function PosView({ late = false }: { late?: boolean }) {
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
   const [done, setDone] = useState<DoneSale | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
+
+  // Orçamento que vira venda (`?orcamento=`): o carrinho já vem com os produtos, o cliente e o
+  // desconto dele. Carrega uma vez só por orçamento (`handledQuoteId`): depois da venda, os dados
+  // ainda em cache não enchem o carrinho de novo.
+  const quote = useQuote(storeId, quoteId ?? null);
+  const [loadedQuote, setLoadedQuote] = useState<{ quote: Quote; missing: string[] } | null>(null);
+  const [handledQuoteId, setHandledQuoteId] = useState<string | null>(null);
+  if (quote.data && quote.data.status === "OPEN" && quote.data.id !== handledQuoteId) {
+    const { lines, missing } = quoteCart(quote.data, { promisedPrices: !quote.data.expired });
+    setHandledQuoteId(quote.data.id);
+    dispatch({ type: "load", lines });
+    setLoadedQuote({ quote: quote.data, missing });
+  }
+  const activeQuote = loadedQuote?.quote ?? null;
 
   const subtotal = cartSubtotal(cart);
   const bottles = useMemo(() => cartBottles(cart), [cart]);
@@ -209,12 +295,18 @@ export function PosView({ late = false }: { late?: boolean }) {
       bottlePurchases: payload.bottlePurchases.length > 0 ? payload.bottlePurchases : undefined,
       allowOverCreditLimit: payload.allowOverCreditLimit,
       managerApproval: payload.managerApproval,
+      quoteId: activeQuote?.id,
     };
     const handlers = {
       onSuccess: (sale: Sale) => {
         setCheckout(false);
         dispatch({ type: "clear" });
         setDone({ sale, received: payload.received });
+        // A próxima venda é normal: tira o orçamento do endereço.
+        if (activeQuote) {
+          setLoadedQuote(null);
+          router.replace(`/loja/${storeId}/pdv`);
+        }
       },
       // Estoque insuficiente, caixa fechado... a mensagem do backend aparece e o carrinho fica.
       onError: (error: Error) => setCheckoutError(errorMessage(error)),
@@ -260,6 +352,11 @@ export function PosView({ late = false }: { late?: boolean }) {
         </div>
       )}
 
+      {quoteId && !activeQuote && !done && (
+        <QuoteProblem quoteId={quoteId} quote={quote.data} error={quote.isError} />
+      )}
+      {activeQuote && <QuoteNote quote={activeQuote} missing={loadedQuote?.missing ?? []} />}
+
       {cash.isPending ? (
         <Skeleton className="h-64 w-full" />
       ) : (
@@ -294,76 +391,7 @@ export function PosView({ late = false }: { late?: boolean }) {
                   Nenhum item ainda. Passe o leitor ou toque num produto.
                 </p>
               ) : (
-                <ul className="divide-y">
-                  {cart.map((line) => (
-                    <li key={line.item.id} className="py-2.5">
-                      <div className="flex items-start gap-2">
-                        <div className="min-w-0 flex-1">
-                          <p className="text-sm font-medium">{line.item.product.name}</p>
-                          <p className="text-xs text-muted-foreground tabular-nums">
-                            <Money value={line.item.price} /> cada
-                            {line.item.packPrice !== null && packSizeOf(line.item) > 1 && (
-                              <>
-                                {" · "}
-                                {packLabel(line.item.product.packName)}{" "}
-                                <Money value={line.item.packPrice} />
-                              </>
-                            )}
-                            {line.item.product.bottleType &&
-                              ` · ${line.item.product.bottleType.name}`}
-                          </p>
-                        </div>
-                        <Button
-                          variant="ghost"
-                          size="icon-sm"
-                          aria-label={`Remover ${line.item.product.name}`}
-                          onClick={() => dispatch({ type: "remove", id: line.item.id })}
-                        >
-                          <Trash2Icon />
-                        </Button>
-                      </div>
-                      <div className="mt-1.5 flex items-end justify-between gap-2">
-                        <div className="space-y-1">
-                          {packSizeOf(line.item) > 1 && (
-                            <Stepper
-                              label={`${capitalize(packPlural(line.item.product.packName))} de ${packSizeOf(line.item)}`}
-                              name={`${capitalize(packPlural(line.item.product.packName))} de ${line.item.product.name}`}
-                              value={line.packs ?? 0}
-                              min={0}
-                              max={Math.floor(
-                                (line.item.stock - line.quantity) / packSizeOf(line.item),
-                              )}
-                              onChange={(packs) =>
-                                dispatch({ type: "setPacks", id: line.item.id, packs })
-                              }
-                            />
-                          )}
-                          <Stepper
-                            label={packSizeOf(line.item) > 1 ? "Unidades" : undefined}
-                            name={`Quantidade de ${line.item.product.name}`}
-                            value={line.quantity}
-                            min={(line.packs ?? 0) > 0 ? 0 : 1}
-                            max={line.item.stock - (line.packs ?? 0) * packSizeOf(line.item)}
-                            onChange={(quantity) =>
-                              dispatch({ type: "set", id: line.item.id, quantity })
-                            }
-                          />
-                        </div>
-                        <div className="text-right">
-                          {(line.packs ?? 0) > 0 && (
-                            <p className="text-xs text-muted-foreground tabular-nums">
-                              {formatInt(lineUnits(line))} un.
-                            </p>
-                          )}
-                          <Money
-                            value={lineTotal(line)}
-                            className="font-semibold"
-                          />
-                        </div>
-                      </div>
-                    </li>
-                  ))}
-                </ul>
+                <CartLines cart={cart} dispatch={dispatch} />
               )}
 
               <div className="mt-3 border-t pt-3">
@@ -399,6 +427,8 @@ export function PosView({ late = false }: { late?: boolean }) {
           title={late ? "Lançar venda antiga" : "Finalizar venda"}
           subtotal={subtotal}
           bottleLines={bottles}
+          initialCustomer={activeQuote?.customer ?? null}
+          initialDiscount={activeQuote?.discount || undefined}
           pending={createSale.isPending}
           error={checkoutError}
           onSubmit={submit}

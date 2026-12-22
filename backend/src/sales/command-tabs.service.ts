@@ -19,6 +19,7 @@ import {
 import { itemTotalCents, toUnits } from './packs';
 import { resolveCounterChannel } from './sale-channels.service';
 import { SalesService } from './sales.service';
+import { LowStockService } from '../stock/low-stock.service';
 
 const ITEM_SELECT = {
   id: true,
@@ -65,6 +66,7 @@ export class CommandTabsService {
     private readonly prisma: PrismaService,
     private readonly audit: AuditContext,
     private readonly sales: SalesService,
+    private readonly lowStock: LowStockService,
   ) {}
 
   async create(storeId: string, companyId: string, dto: CreateCommandTabDto) {
@@ -195,10 +197,12 @@ export class CommandTabsService {
       });
       return item.id;
     });
-    return this.prisma.commandItem.findUniqueOrThrow({
+    const saved = await this.prisma.commandItem.findUniqueOrThrow({
       where: { id: itemId },
       select: ITEM_SELECT,
     });
+    await this.lowStock.afterStockDecrease(storeId, [saved.storeProductId]);
+    return saved;
   }
 
   /**
@@ -274,10 +278,12 @@ export class CommandTabsService {
         },
       });
     });
-    return this.prisma.commandItem.findUniqueOrThrow({
+    const saved = await this.prisma.commandItem.findUniqueOrThrow({
       where: { id: itemId },
       select: ITEM_SELECT,
     });
+    await this.lowStock.afterStockDecrease(storeId, [saved.storeProductId]);
+    return saved;
   }
 
   /** Remove o item (soft delete) e devolve o estoque. */

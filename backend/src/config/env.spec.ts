@@ -12,7 +12,6 @@ describe('validateEnv', () => {
       REFRESH_TOKEN_DAYS: 30,
       TRIAL_DAYS: 14,
       SUBSCRIPTION_GRACE_DAYS: 5,
-      LOW_STOCK_THRESHOLD: 20,
       BCRYPT_ROUNDS: 12,
       APP_TIMEZONE: 'America/Sao_Paulo',
       CORS_ORIGINS: ['http://localhost:3000'],
