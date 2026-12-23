@@ -48,6 +48,28 @@ Em desenvolvimento, os links de e-mail (redefinir senha, convite) aparecem no lo
   diferente numa loja faz o seletor mostrar "Papéis diferentes".
 - [x] Editar os dados da empresa; o CNPJ deve estar bloqueado.
 - [x] Ver o painel da empresa e o gráfico de 7 dias.
+- [ ] Painel da empresa por lojas (2026-12-22): em Lojas, no topo, desmarcar uma loja. O topo passa a
+  dizer o nome da loja que ficou, a tabela Por loja, o fiado em aberto e o estoque baixo só mostram
+  ela, e o quadro Lucro bruto e lucro líquido mostra "Total das lojas escolhidas", sem a linha Custos da
+  empresa. "Todas as lojas" volta ao normal. Como gerente geral, o filtro também aparece (sem o quadro
+  do lucro).
+- [ ] Painel da empresa por período: no quadro de filtros, clicar em Mês passado (o botão fica marcado)
+  e depois digitar De e Até à mão (o atalho desmarca). Os cartões ganham o nome do período, o gráfico
+  mostra um dia por barra (em Este ano, com mais de 62 dias, um mês por barra), os mais vendidos, as
+  categorias e as origens mudam junto, e o cartão Hoje continua sendo hoje. Conferir com o Histórico de
+  vendas filtrado pelas mesmas datas e loja: o faturamento bate. Apagar uma data mostra "Escolha as
+  duas datas.".
+- [ ] Lucro bruto e líquido de vários meses: com De e Até em meses diferentes (ex.: 05/01 a 20/02), o
+  quadro avisa que usa os meses inteiros (janeiro e fevereiro), "Despesas do período" soma as despesas
+  de cada mês (uma conta de R$ 100 que repete dá R$ 200 em dois meses) e o Lucro líquido é o bruto menos
+  as despesas. Mais de 24 meses mostra o aviso. Na loja (Despesas e Início), os cartões agora se chamam
+  Lucro bruto e Lucro líquido.
+- [ ] Imprimir relatório: com algumas lojas e um período escolhidos, clicar em Imprimir relatório. Sai uma
+  página A4 com a empresa, o período (com as datas), as lojas, as vendas, o lucro bruto e o líquido, a
+  tabela por loja, as origens, as categorias, os mais vendidos e "NÃO É DOCUMENTO FISCAL". Salvar como
+  PDF também funciona. Como gerente geral, o relatório sai sem o lucro bruto e líquido. Desmarcar
+  "Imprimir com o lucro bruto e o lucro líquido" e imprimir de novo: sai "Sem os valores de lucro" e
+  nenhum lucro (nem o recebido e o vendido das tabelas), com o faturamento e o resto iguais.
 - [x] Excluir uma loja e, em Lojas, marcar "Mostrar as lojas excluídas": ela aparece com o endereço
   e a data. Reativar traz a loja de volta com as vendas e o estoque (se o plano estiver no limite
   de lojas, aparece o aviso do plano).
@@ -508,6 +530,12 @@ administrador de e-mail inventado, o código aparece no log do backend (só em d
 - [ ] Filtro do Painel: Um mês (as setas trocam; o mês que vem fica apagado), Intervalo de datas (só uma das
   datas também vale; invertidas mostra o aviso) e os atalhos. Com filtro curto o gráfico é por dia. Em Todo
   o período, volta tudo.
+- [ ] Imprimir o relatório do Painel da plataforma (2026-12-22): com Todo o período, clicar em Imprimir
+  relatório. A página A4 traz "Relatório da plataforma", o período, os números, a tabela por dia ou mês
+  com o total, situação, planos, estados e cidades, como conheceram, origem, representantes e quem está
+  usando, sem nenhum valor de venda das distribuidoras. Escolher um intervalo e imprimir de novo: sai o
+  período escolhido e "Cadastradas no período". Como Suporte, o papel sai com "Sem valores em dinheiro" e
+  sem nenhum R$.
 - [ ] Como conheceram o sistema: depois de criar contas com respostas diferentes, conferir as quantidades, o
   texto de Outro e a resposta no detalhe da organização (seção Indicação). Conta antiga: Não informado.
 

@@ -336,7 +336,7 @@ describe('DashboardService', () => {
         at,
         channelId: ifood.id,
       });
-      const company = await dashboard.forCompany(w.company.id, NOW);
+      const company = await dashboard.forCompany(w.company.id, {}, NOW);
       expect(company.byChannel[0]).toMatchObject({ name: 'iFood', count: 2 });
     });
 
@@ -388,7 +388,7 @@ describe('DashboardService', () => {
         fiadoReceived: 7.5,
         bottles: 0,
       });
-      const company = await dashboard.forCompany(w.company.id, NOW);
+      const company = await dashboard.forCompany(w.company.id, {}, NOW);
       expect(company.today.fiadoReceived).toBe(57.5);
       expect(company.byStore?.[1].today.fiadoReceived).toBe(50);
     });
@@ -446,7 +446,7 @@ describe('DashboardService', () => {
       // falta 5 da venda de hoje: metade do lucro dela
       expect(d.pendingFiadoProfit).toBe(2);
       // o lucro é da loja da venda, não da loja onde o dinheiro entrou
-      const company = await dashboard.forCompany(w.company.id, NOW);
+      const company = await dashboard.forCompany(w.company.id, {}, NOW);
       const [a, b] = [w.storeA.id, w.storeB.id].map((id) =>
         company.byStore?.find((s) => s.storeId === id),
       );
@@ -485,7 +485,7 @@ describe('DashboardService', () => {
       expect(d.byCategory).toEqual([
         { categoryId: null, name: 'Sem categoria', revenue: 30, profit: 12 },
       ]);
-      const company = await dashboard.forCompany(w.company.id, NOW);
+      const company = await dashboard.forCompany(w.company.id, {}, NOW);
       expect(company.byStore?.[0].today.bottles).toBe(24);
     });
 
@@ -667,7 +667,7 @@ describe('DashboardService', () => {
       await ctx.factory.debt(customer.id, w.storeA.id, 15);
       await ctx.factory.debt(customer.id, w.storeB.id, 25);
 
-      const d = await dashboard.forCompany(w.company.id, NOW);
+      const d = await dashboard.forCompany(w.company.id, {}, NOW);
       expect(d.today).toMatchObject({
         revenue: 50,
         profit: 12 + 15,
@@ -726,7 +726,8 @@ describe('DashboardService', () => {
         quantity: 3,
       });
 
-      const top = (await dashboard.forCompany(w.company.id, NOW)).topProducts;
+      const top = (await dashboard.forCompany(w.company.id, {}, NOW))
+        .topProducts;
       expect(top).toHaveLength(1);
       expect(top[0]).toMatchObject({ name: 'Compartilhado', quantity: 7 });
     });
@@ -758,7 +759,7 @@ describe('DashboardService', () => {
         }),
       );
 
-      const d = await dashboard.forCompany(w.company.id, NOW);
+      const d = await dashboard.forCompany(w.company.id, {}, NOW);
       expect(d.today.revenue).toBe(0);
       expect(d.byStore!.map((s) => s.storeId)).toEqual([w.storeA.id]);
     });
@@ -775,13 +776,132 @@ describe('DashboardService', () => {
           data: { deletedAt: new Date() },
         });
       });
-      const d = await dashboard.forCompany(lonely.company.id, NOW);
+      const d = await dashboard.forCompany(lonely.company.id, {}, NOW);
       expect(d).toMatchObject({
         today: { revenue: 0 },
         topProducts: [],
         chart: [],
         debt: 0,
         byStore: [],
+      });
+    });
+
+    describe('período e lojas (decidido pelo usuário, 2026-12-22)', () => {
+      it('sem filtro: do dia 1º do mês até hoje, por dia', async () => {
+        const d = await dashboard.forCompany(w.company.id, {}, NOW);
+        expect(d.range).toEqual({
+          from: '2026-10-01',
+          to: '2026-10-14',
+          granularity: 'DAY',
+        });
+        expect(d.chart).toHaveLength(14);
+        expect(d.chart[0].date).toBe('2026-10-01');
+        expect(d.period).toMatchObject({ revenue: 0, count: 0 });
+      });
+
+      it('intervalo de dias e só as lojas escolhidas: cards, gráfico, ranking, categorias e lojas', async () => {
+        const a = await ctx.factory.storeProduct(w.storeA.id, w.company.id, {
+          name: 'Cerveja',
+          code: 'P1',
+        });
+        const b = await ctx.factory.storeProduct(w.storeB.id, w.company.id, {
+          name: 'Refri',
+          code: 'P2',
+        });
+        // Loja A: antes, dentro (duas) e depois do período; loja B: dentro.
+        for (const [at, quantity] of [
+          ['2026-09-09T15:00:00Z', 1],
+          ['2026-09-10T15:00:00Z', 2], // 10/09 em São Paulo
+          ['2026-09-21T02:00:00Z', 3], // 20/09 às 23h em São Paulo: ainda no período
+          ['2026-09-21T15:00:00Z', 4],
+        ] as const)
+          await sale({
+            storeId: w.storeA.id,
+            storeProductId: a.id,
+            at,
+            quantity,
+          });
+        await sale({
+          storeId: w.storeB.id,
+          storeProductId: b.id,
+          at: '2026-09-15T15:00:00Z',
+          quantity: 9,
+        });
+
+        const query = {
+          from: '2026-09-10',
+          to: '2026-09-20',
+          storeIds: [w.storeA.id],
+        };
+        const d = await dashboard.forCompany(w.company.id, query, NOW);
+        expect(d.range).toEqual({
+          from: '2026-09-10',
+          to: '2026-09-20',
+          granularity: 'DAY',
+        });
+        expect(d.period).toMatchObject({ revenue: 50, profit: 20, count: 2 });
+        expect(d.chart).toHaveLength(11);
+        expect(d.chart.find((c) => c.date === '2026-09-10')).toMatchObject({
+          revenue: 20,
+          count: 1,
+        });
+        expect(d.chart.find((c) => c.date === '2026-09-20')).toMatchObject({
+          revenue: 30,
+          count: 1,
+        });
+        expect(d.topProducts).toEqual([
+          expect.objectContaining({ name: 'Cerveja', quantity: 5 }),
+        ]);
+        expect(d.byCategory.reduce((sum, c) => sum + c.revenue, 0)).toBe(50);
+        expect(d.byStore).toHaveLength(1);
+        expect(d.byStore![0]).toMatchObject({
+          storeId: w.storeA.id,
+          period: { revenue: 50, count: 2 },
+        });
+        // "Hoje" continua sendo hoje, só das lojas escolhidas.
+        expect(d.today.count).toBe(0);
+      });
+
+      it('período longo vira gráfico por mês', async () => {
+        const sp = await ctx.factory.storeProduct(w.storeA.id, w.company.id);
+        await sale({
+          storeId: w.storeA.id,
+          storeProductId: sp.id,
+          at: '2026-08-10T15:00:00Z',
+          quantity: 2,
+        });
+        const d = await dashboard.forCompany(
+          w.company.id,
+          { from: '2026-06-01', to: '2026-10-14' },
+          NOW,
+        );
+        expect(d.range!.granularity).toBe('MONTH');
+        expect(d.chart.map((c) => c.date)).toEqual([
+          '2026-06',
+          '2026-07',
+          '2026-08',
+          '2026-09',
+          '2026-10',
+        ]);
+        expect(d.chart[2]).toMatchObject({ revenue: 20, count: 1 });
+      });
+
+      it('loja de outra empresa → 404; início depois do fim → 400', async () => {
+        const other = await ctx.factory.world();
+        await expect(
+          dashboard.forCompany(
+            w.company.id,
+            { storeIds: [w.storeA.id, other.storeA.id] },
+            NOW,
+          ),
+        ).rejects.toThrow(NotFoundException);
+        await expect(
+          dashboard.forCompany(
+            w.company.id,
+            { from: '2026-10-10', to: '2026-10-01' },
+            NOW,
+          ),
+        ).rejects.toThrow('O começo do período não pode ser depois do fim.');
       });
     });
   });

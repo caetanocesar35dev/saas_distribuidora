@@ -142,7 +142,7 @@ describe('Funcionários, despesas e resultado do mês', () => {
   const storeResult = (storeId = w.storeA.id, month = NOW) =>
     results.forStore(w.company.id, storeId, month);
   const companyResult = (month = NOW) =>
-    results.forCompany(w.company.id, month);
+    results.forCompany(w.company.id, { month });
 
   describe('contas da loja', () => {
     it('lucro depois das despesas = lucro das vendas − contas do mês inteiro', async () => {
@@ -555,6 +555,86 @@ describe('Funcionários, despesas e resultado do mês', () => {
           ),
         ),
       ).rejects.toThrow(/já tem acesso/);
+    });
+  });
+
+  describe('resultado da empresa por intervalo de meses e lojas (decidido pelo usuário, 2026-12-22)', () => {
+    it('soma as vendas e as despesas de cada mês do intervalo', async () => {
+      await sale(w.storeA.id, 5000, 2000);
+      await bill('Aluguel', 100, { month: LAST });
+      const { id } = await cleaner();
+      await salary(id, 1000, LAST);
+
+      const range = await results.forCompany(w.company.id, {
+        from: LAST,
+        to: NOW,
+      });
+      expect(range).toMatchObject({
+        from: LAST,
+        to: NOW,
+        storesFiltered: false,
+      });
+      expect(range.sales.profit).toBe(3000);
+      expect(range.expenses).toEqual({
+        bills: 200,
+        employees: 2000,
+        daily: 0,
+        total: 2200,
+      });
+      expect(range.netProfit).toBe(800);
+      expect(range.byStore[0]).toMatchObject({ netProfit: 800 });
+
+      // um mês só continua igual
+      const month = await companyResult();
+      expect(month).toMatchObject({ from: NOW, to: NOW });
+      expect(month.expenses.total).toBe(1100);
+    });
+
+    it('só as lojas escolhidas: os custos da empresa ficam de fora', async () => {
+      await sale(w.storeB.id, 1000, 400);
+      await memberWithSalary([w.storeA.id, w.storeB.id], 500);
+
+      const all = await results.forCompany(w.company.id, {
+        from: LAST,
+        to: NOW,
+      });
+      expect(all.companyCosts.total).toBe(1000);
+      expect(all.companyCosts.employeeCosts).toEqual([
+        expect.objectContaining({ total: 1000, removed: false }),
+      ]);
+
+      const onlyB = await results.forCompany(w.company.id, {
+        from: LAST,
+        to: NOW,
+        storeIds: [w.storeB.id],
+      });
+      expect(onlyB.storesFiltered).toBe(true);
+      expect(onlyB.byStore.map((s) => s.storeId)).toEqual([w.storeB.id]);
+      expect(onlyB.companyCosts).toEqual({ total: 0, employeeCosts: [] });
+      expect(onlyB.sales.profit).toBe(600);
+      expect(onlyB.netProfit).toBe(600);
+
+      // as duas lojas marcadas = todas
+      const both = await results.forCompany(w.company.id, {
+        storeIds: [w.storeA.id, w.storeB.id],
+      });
+      expect(both.storesFiltered).toBe(false);
+    });
+
+    it('recusa intervalo invertido, mais de 24 meses e loja de outra empresa', async () => {
+      await expect(
+        results.forCompany(w.company.id, { from: NOW, to: LAST }),
+      ).rejects.toThrow('O mês inicial não pode ser depois do mês final.');
+      await expect(
+        results.forCompany(w.company.id, {
+          from: addMonths(NOW, -24),
+          to: NOW,
+        }),
+      ).rejects.toThrow('Escolha no máximo 24 meses.');
+      const other = await ctx.factory.world();
+      await expect(
+        results.forCompany(w.company.id, { storeIds: [other.storeA.id] }),
+      ).rejects.toThrow(NotFoundException);
     });
   });
 

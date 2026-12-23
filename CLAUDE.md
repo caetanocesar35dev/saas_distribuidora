@@ -296,6 +296,9 @@ os campos é a extensão do Prisma).
   situação, lugar, plano, origem, como conheceram e uso são das distribuidoras **cadastradas no período**;
   primeiros pagamentos, compras, cancelamentos e vendas dos representantes contam pela **data em que
   aconteceram**. Até 62 dias, gráfico por dia (`analytics-period.ts`).
+  **Imprimir relatório** (pedido do usuário, 2026-12-22): botão ao lado do período, página A4 com os mesmos
+  números e o período escolhido (`platformReportHtml` em `lib/platform-report.ts`, peças comuns com o relatório
+  da empresa em `lib/report-html.ts`). Só o que a API mandou: no suporte, sem dinheiro. Só frontend.
 
 **Comprovante não fiscal (pedido do usuário, 2026-12-02)**
 - Da venda, do pagamento de fiado e do fechamento de caixa, impresso ou por WhatsApp. É **só frontend**
@@ -348,6 +351,31 @@ os campos é a extensão do Prisma).
   do cliente na loja (`src/dashboard/fiado-profit.ts`). O lucro do fiado ainda não pago aparece à
   parte (`pendingFiadoProfit`). Vale para os cards, a tabela por loja e o gráfico; a tabela por
   categoria segue com o lucro **vendido** ("Lucro vendido").
+
+**Relatórios do Painel da empresa: período e lojas (decidido pelo usuário, 2026-12-22)**
+- `GET /companies/:companyId/dashboard` aceita `from`/`to` (dias, inclusive; sem eles, do dia 1º do mês
+  até hoje) e `storeIds` (lista separada por vírgula; sem ela, todas; loja de outra empresa ou excluída
+  → 404). A resposta traz `range` e `period` (e `byStore[].period`): o gráfico, os mais vendidos, as
+  categorias e as origens seguem o período; até 62 dias, o gráfico é por dia, acima disso por mês
+  (`analyticsPeriod`). Hoje, 7 dias e mês continuam vindo; o painel da loja não mudou. Fiado em aberto e
+  estoque baixo seguem só as lojas.
+- **Lucro bruto e lucro líquido:** bruto = lucro das vendas dos produtos (o recebido, sem os cascos e sem
+  despesas); líquido = bruto − contas, funcionários e diárias. O `GET .../result` da empresa aceita
+  `from`/`to` em **meses** (as despesas são por mês; até 24, `MAX_RESULT_MONTHS`) e `storeIds`, e
+  devolve `from`, `to` e `storesFiltered`. Com só algumas lojas, os **custos da empresa** (quem trabalha
+  em mais de uma loja) **ficam de fora**. Só o dono vê; o filtro de lojas e o período das vendas valem
+  também para o gerente geral.
+- **Um filtro só no topo** (pedido do usuário, 2026-12-22): Lojas (`StoreFilter`), datas **De/Até sempre
+  à vista** e atalhos de um clique (Hoje, 7 dias, 30 dias, Este mês, Mês passado, Este ano). Vale para a
+  tela inteira: as vendas seguem os dias; o lucro bruto e líquido usa os **meses inteiros** desses dias
+  (a tela avisa quando os dias não cobrem os meses). Tela em `company-home.tsx`, regras em
+  `lib/report-period.ts`.
+- **Imprimir relatório** (pedido do usuário, 2026-12-22): página A4 com o mesmo filtro (`companyReportHtml`
+  em `lib/company-report.ts`, todo texto por `escapeHtml`; `printHtml` em `lib/print.ts`), com vendas,
+  lucro bruto e líquido (só para o dono), por loja, origens, categorias e mais vendidos, e "NÃO É
+  DOCUMENTO FISCAL". Só frontend (a API não mudou). A caixa "Imprimir com o lucro bruto e o lucro líquido"
+  (marcada por padrão; pedido do usuário, 2026-12-22) desmarcada tira **todo** valor de lucro do papel
+  (quadro bruto/líquido, lucro recebido e lucro vendido): `showProfit: false`.
 
 **Venda antiga lançada depois (decidido pelo usuário)**
 - `POST /stores/:storeId/sales/late` (só MANAGER ou mais): venda que aconteceu sem o sistema

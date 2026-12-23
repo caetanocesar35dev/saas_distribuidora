@@ -1,5 +1,6 @@
 "use client";
 
+import { PrinterIcon } from "lucide-react";
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import { EmptyState, PageHeader, QueryBoundary, StatCard } from "@/components/app/common";
@@ -33,6 +34,7 @@ import {
   PERIOD_OPTIONS,
   periodError,
   periodRange,
+  periodTitle,
   type PeriodFilter,
   type PeriodPreset,
 } from "@/lib/analytics-period";
@@ -40,6 +42,8 @@ import { usePlatformAnalytics } from "@/lib/api/hooks/platform-admin";
 import type { PlatformAnalytics } from "@/lib/api/types";
 import { discoveryLabel } from "@/lib/discovery";
 import { capitalize, formatCents, formatDate, formatInt, todayString } from "@/lib/format";
+import { platformReportHtml } from "@/lib/platform-report";
+import { printHtml } from "@/lib/print";
 import { cn } from "@/lib/utils";
 import { MonthBars, SERIES_COLOR, ShareBar } from "./charts";
 
@@ -77,6 +81,7 @@ export function AnalyticsView() {
   const error = periodError(filter);
   const analytics = usePlatformAnalytics(periodRange(filter, today), error === null);
   const change = (patch: Partial<PeriodFilter>) => setFilter((prev) => ({ ...prev, ...patch }));
+  const ready = error === null && !!analytics.data && !analytics.isPlaceholderData;
 
   return (
     <div>
@@ -129,6 +134,20 @@ export function AnalyticsView() {
             </FormField>
           </>
         )}
+        <Button
+          type="button"
+          variant="outline"
+          className="sm:mt-6 sm:ml-auto"
+          disabled={!ready}
+          onClick={() =>
+            analytics.data &&
+            printHtml(
+              platformReportHtml({ periodTitle: periodTitle(filter, today), data: analytics.data }),
+            )
+          }
+        >
+          <PrinterIcon /> Imprimir relatório
+        </Button>
       </div>
       <p className="mb-4 text-sm text-muted-foreground">
         {error ??

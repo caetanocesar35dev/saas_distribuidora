@@ -1066,7 +1066,14 @@ export interface Dashboard {
     revenue: number;
     profit?: number;
   }[];
+  /** Por dia (`date` "AAAA-MM-DD") ou, no período longo da empresa, por mês ("AAAA-MM"). */
   chart: { date: string; revenue: number; profit: number; count: number }[];
+  /**
+   * Só no painel da empresa: o período escolhido (padrão: do dia 1º do mês até hoje). Nele valem
+   * `period`, o gráfico, os mais vendidos, as categorias, as origens e `byStore[].period`.
+   */
+  range?: { from: string; to: string; granularity: "DAY" | "MONTH" };
+  period?: PeriodStats;
   lowStock: {
     storeProductId: string;
     storeId: string;
@@ -1086,9 +1093,17 @@ export interface Dashboard {
     today: PeriodStats;
     week: PeriodStats;
     month: PeriodStats;
+    period?: PeriodStats;
     debt: number;
     pendingFiadoProfit?: number;
   }[];
+}
+
+/** Filtro do painel da empresa: dias (inclusive) e lojas (sem lojas = todas). */
+export interface CompanyDashboardQuery {
+  from: string;
+  to: string;
+  storeIds?: string[];
 }
 
 // ---- Funcionários, despesas e resultado do mês -----------------------------------------------
@@ -1243,13 +1258,34 @@ export interface StoreResult extends MonthSummary {
   dailyTotals: DailyTotal[];
 }
 
-/** Resultado do mês da empresa (só o dono). */
+/** Custo mensal de quem trabalha em mais de uma loja, somado nos meses do resultado. */
+export interface CompanyEmployeeCost {
+  employeeId: string;
+  membershipId: string | null;
+  name: string;
+  jobTitle: string | null;
+  removed: boolean;
+  total: number;
+}
+
+/** Lucro bruto e líquido da empresa num mês ou intervalo de meses (só o dono). */
 export interface CompanyResult extends MonthSummary {
-  month: string;
+  /** Primeiro e último mês somados (iguais quando é um mês só). */
+  from: string;
+  to: string;
   currentMonth: string;
+  /** Só algumas lojas: os custos da empresa ficam de fora. */
+  storesFiltered: boolean;
   /** Funcionários de mais de uma loja: não pesam em nenhuma loja. */
-  companyCosts: { total: number; employeeCosts: EmployeeCosts[] };
+  companyCosts: { total: number; employeeCosts: CompanyEmployeeCost[] };
   byStore: (MonthSummary & { storeId: string; storeName: string })[];
+}
+
+/** Filtro do lucro bruto e líquido da empresa: meses (inclusive) e lojas (sem lojas = todas). */
+export interface CompanyResultQuery {
+  from: string;
+  to: string;
+  storeIds?: string[];
 }
 
 /** Salário e custos de um funcionário num mês (só o dono). */

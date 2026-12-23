@@ -189,6 +189,7 @@ export const plataforma: Article[] = [
       "De onde vieram os cadastros é outra conta: olha o código usado no cadastro (representante, cliente ou nenhum), não a resposta. Quem ouviu falar por um representante e não usou o código aparece como Direto.",
       "Representantes mostra o ranking do período. Venda é o indicado que pagou pela primeira vez. A receita mensal é a dos indicados dele que estão ativos agora.",
       "Quem está usando mostra há quanto tempo cada distribuidora não vende. As paradas há mais tempo aparecem na lista, para você chamar antes que cancelem. O sistema não mostra valores de venda, lucro nem clientes delas: são dados da distribuidora.",
+      "Para ter no papel, clique em Imprimir relatório, no topo, ao lado do período. Sai uma página A4 com o período escolhido e os mesmos números da tela, com as tabelas por dia ou mês, estados e cidades (as 30 com mais distribuidoras), representantes e as paradas há mais tempo. No suporte, sai sem os valores em dinheiro. Para salvar em PDF, escolha Salvar como PDF na janela de impressão.",
     ],
     problems: [
       {
@@ -221,6 +222,9 @@ export const plataforma: Article[] = [
       "período",
       "mês",
       "intervalo",
+      "imprimir",
+      "relatório",
+      "pdf",
       "como conheceu",
       "propaganda",
       "representante",

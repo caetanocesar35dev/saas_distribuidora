@@ -78,12 +78,17 @@ export interface ResultMessage {
   text: string;
 }
 
-/** Frase que explica o resultado do mês para o dono. */
+/**
+ * Frase que explica o resultado para o dono. Num intervalo de meses (`from` antes de `month`, que é
+ * o último), fala do período inteiro.
+ */
 export function resultMessage(
   result: MonthSummary,
   month: string,
   currentMonth: string,
+  from: string = month,
 ): ResultMessage {
+  if (from !== month) return rangeMessage(result, month, currentMonth);
   if (result.expenses.total === 0) {
     return {
       tone: "neutral",
@@ -100,8 +105,22 @@ export function resultMessage(
       : { tone: "success", text: `As despesas do mês inteiro já estão cobertas. Até agora, sobraram ${gap}.` };
   }
   return result.netProfit < 0
-    ? { tone: "danger", text: `Neste mês, as despesas passaram do lucro das vendas em ${gap}.` }
+    ? { tone: "danger", text: `Neste mês, as despesas passaram do lucro bruto em ${gap}.` }
     : { tone: "success", text: `Neste mês, sobraram ${gap} depois das despesas.` };
+}
+
+function rangeMessage(result: MonthSummary, to: string, currentMonth: string): ResultMessage {
+  if (result.expenses.total === 0) {
+    return {
+      tone: "neutral",
+      text: "Nenhuma despesa lançada no período: o lucro líquido só é verdadeiro com elas.",
+    };
+  }
+  const gap = formatMoney(Math.abs(result.netProfit));
+  const note = to >= currentMonth ? " O mês atual entra com as despesas do mês inteiro." : "";
+  return result.netProfit < 0
+    ? { tone: "danger", text: `No período, as despesas passaram do lucro bruto em ${gap}.${note}` }
+    : { tone: "success", text: `No período, sobraram ${gap} depois das despesas.${note}` };
 }
 
 /** Quanto das despesas o lucro das vendas já cobre (0 a 100). */

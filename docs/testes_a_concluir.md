@@ -9,7 +9,7 @@ Logins do seed, todos com a senha `Senha123!`: `dono@exemplo.com`, `gerente@exem
 | Seção | Faltam |
 |---|---|
 | 1. Cadastro e acesso | 1 |
-| 2. Dono | 4 |
+| 2. Dono | 8 |
 | 5. Comandas | 1 |
 | 6. Vendas | 3 |
 | 7. Clientes e fiado | 1 |
@@ -19,10 +19,35 @@ Logins do seed, todos com a senha `Senha123!`: `dono@exemplo.com`, `gerente@exem
 | 10a. Indicação e descontos | 19 |
 | 10b. Página de apresentação e contato | 4 (2 só com o site no ar) |
 | 10c. Funcionários, despesas e diárias | 16 |
-| 10d. Painel e administradores da plataforma | 10 |
+| 10d. Painel e administradores da plataforma | 11 |
 | 10e. Comprovante e impressora | 9 (2 só com a impressora) |
 | 11. Geral | 4 |
 
+
+## 2. Dono
+
+- [ ] Painel da empresa por lojas (2026-12-22): em Lojas, no topo, desmarcar uma loja. O topo passa a
+  dizer o nome da loja que ficou, a tabela Por loja, o fiado em aberto e o estoque baixo só mostram
+  ela, e o quadro Lucro bruto e lucro líquido mostra "Total das lojas escolhidas", sem a linha Custos da
+  empresa. "Todas as lojas" volta ao normal. Como gerente geral, o filtro também aparece (sem o quadro
+  do lucro).
+- [ ] Painel da empresa por período: no quadro de filtros, clicar em Mês passado (o botão fica marcado)
+  e depois digitar De e Até à mão (o atalho desmarca). Os cartões ganham o nome do período, o gráfico
+  mostra um dia por barra (em Este ano, com mais de 62 dias, um mês por barra), os mais vendidos, as
+  categorias e as origens mudam junto, e o cartão Hoje continua sendo hoje. Conferir com o Histórico de
+  vendas filtrado pelas mesmas datas e loja: o faturamento bate. Apagar uma data mostra "Escolha as
+  duas datas.".
+- [ ] Lucro bruto e líquido de vários meses: com De e Até em meses diferentes (ex.: 05/01 a 20/02), o
+  quadro avisa que usa os meses inteiros (janeiro e fevereiro), "Despesas do período" soma as despesas
+  de cada mês (uma conta de R$ 100 que repete dá R$ 200 em dois meses) e o Lucro líquido é o bruto menos
+  as despesas. Mais de 24 meses mostra o aviso. Na loja (Despesas e Início), os cartões agora se chamam
+  Lucro bruto e Lucro líquido.
+- [ ] Imprimir relatório: com algumas lojas e um período escolhidos, clicar em Imprimir relatório. Sai uma
+  página A4 com a empresa, o período (com as datas), as lojas, as vendas, o lucro bruto e o líquido, a
+  tabela por loja, as origens, as categorias, os mais vendidos e "NÃO É DOCUMENTO FISCAL". Salvar como
+  PDF também funciona. Como gerente geral, o relatório sai sem o lucro bruto e líquido. Desmarcar
+  "Imprimir com o lucro bruto e o lucro líquido" e imprimir de novo: sai "Sem os valores de lucro" e
+  nenhum lucro (nem o recebido e o vendido das tabelas), com o faturamento e o resto iguais.
 
 ## 6. Vendas
 
@@ -127,6 +152,15 @@ Logins do seed, todos com a senha `Senha123!`: `dono@exemplo.com`, `gerente@exem
   (search.google.com/test/rich-results) e ver a organização, o sistema e as perguntas frequentes
   reconhecidos, sem erro.
 
+
+## 10d. Painel e administradores da plataforma
+
+- [ ] Imprimir o relatório do Painel da plataforma (2026-12-22): com Todo o período, clicar em Imprimir
+  relatório. A página A4 traz "Relatório da plataforma", o período, os números, a tabela por dia ou mês
+  com o total, situação, planos, estados e cidades, como conheceram, origem, representantes e quem está
+  usando, sem nenhum valor de venda das distribuidoras. Escolher um intervalo e imprimir de novo: sai o
+  período escolhido e "Cadastradas no período". Como Suporte, o papel sai com "Sem valores em dinheiro" e
+  sem nenhum R$.
 
 ## 11. Geral
 

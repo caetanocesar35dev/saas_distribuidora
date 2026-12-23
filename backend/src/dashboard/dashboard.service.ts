@@ -9,9 +9,22 @@ import {
   startOfMonthInTz,
 } from '../common/utils/time';
 import { Env } from '../config/env';
+import { analyticsPeriod } from '../platform/analytics-period';
 import { PrismaService } from '../prisma/prisma.service';
 import { lowStockRows } from '../stock/low-stock.service';
+import { CompanyDashboardQuery } from './dashboard.dto';
 import { RealizedProfit, realizeFiadoProfit } from './fiado-profit';
+
+/** Período escolhido no painel da empresa (instantes no fuso da aplicação; fim exclusivo). */
+interface DashboardRange {
+  from: string;
+  to: string;
+  start: Date;
+  end: Date;
+  granularity: 'DAY' | 'MONTH';
+  /** "AAAA-MM-DD" (por dia) ou "AAAA-MM" (por mês), em ordem. */
+  buckets: string[];
+}
 
 export interface PeriodStats {
   /** Tudo o que foi vendido em produtos (inclusive no fiado), sem os cascos comprados. */
@@ -80,7 +93,14 @@ export interface Dashboard {
     revenue: number;
     profit: number;
   }[];
+  /** Por dia (`date` "AAAA-MM-DD") ou, no período longo da empresa, por mês ("AAAA-MM"). */
   chart: { date: string; revenue: number; profit: number; count: number }[];
+  /**
+   * Só no painel da empresa: o período escolhido (padrão: do dia 1º do mês até hoje). Nele valem
+   * `period`, o gráfico, os mais vendidos, as categorias, as origens e `byStore[].period`.
+   */
+  range?: { from: string; to: string; granularity: 'DAY' | 'MONTH' };
+  period?: PeriodStats;
   lowStock: {
     storeProductId: string;
     storeId: string;
@@ -102,10 +122,15 @@ export interface Dashboard {
     today: PeriodStats;
     week: PeriodStats;
     month: PeriodStats;
+    period?: PeriodStats;
     debt: number;
     pendingFiadoProfit: number;
   }[];
 }
+
+/** `AND s."createdAt" < until` (nada sem `until`). */
+const before = (until?: Date) =>
+  until ? Prisma.sql`AND s."createdAt" < ${until}` : Prisma.empty;
 
 export const EMPTY: PeriodStats = {
   revenue: 0,
@@ -159,14 +184,55 @@ export class DashboardService {
     return this.build([store], false, now);
   }
 
-  /** Painel consolidado da empresa, com a quebra por loja. */
-  async forCompany(companyId: string, now = new Date()): Promise<Dashboard> {
+  /**
+   * Painel consolidado da empresa, com a quebra por loja. Aceita o período (dias, padrão: o mês até
+   * hoje) e as lojas (padrão: todas).
+   */
+  async forCompany(
+    companyId: string,
+    query: CompanyDashboardQuery = {},
+    now = new Date(),
+  ): Promise<Dashboard> {
+    const stores = await this.companyStores(companyId, query.storeIds);
+    return this.build(stores, true, now, this.range(query, now));
+  }
+
+  /**
+   * Lojas ativas da empresa, em ordem de nome; com `storeIds`, só essas. Loja de outra empresa ou
+   * excluída → 404 (como todo id de outro tenant).
+   */
+  async companyStores(
+    companyId: string,
+    storeIds?: string[],
+  ): Promise<DashboardStore[]> {
     const stores = await this.prisma.store.findMany({
-      where: { companyId },
+      where: {
+        companyId,
+        ...(storeIds?.length ? { id: { in: storeIds } } : {}),
+      },
       select: { id: true, name: true },
       orderBy: { name: 'asc' },
     });
-    return this.build(stores, true, now);
+    if (storeIds?.length && stores.length !== new Set(storeIds).size)
+      throw new NotFoundException('Loja não encontrada.');
+    return stores;
+  }
+
+  /** Período do painel da empresa: o que veio na consulta ou do dia 1º do mês até hoje. */
+  private range(query: CompanyDashboardQuery, now: Date): DashboardRange {
+    const tz = this.config.get('APP_TIMEZONE', { infer: true });
+    const today = formatDayInTz(now, tz);
+    const from = query.from ?? `${today.slice(0, 7)}-01`;
+    const to = query.to ?? (query.from && query.from > today ? from : today);
+    const period = analyticsPeriod({ from, to }, null, now, tz);
+    return {
+      from,
+      to,
+      start: period.start!,
+      end: period.end!,
+      granularity: period.granularity,
+      buckets: period.buckets,
+    };
   }
 
   /**
@@ -180,10 +246,15 @@ export class DashboardService {
     return this.periodStats(storeIds, start, realized, end);
   }
 
+  /**
+   * Monta o painel. Sem `range` (painel da loja): mais vendidos e gráfico dos últimos 7 dias,
+   * categorias e origens do mês. Com `range` (empresa): esses quatro e `period` seguem o período.
+   */
   private async build(
     stores: DashboardStore[],
     breakdown: boolean,
     now: Date,
+    range?: DashboardRange,
   ): Promise<Dashboard> {
     const tz = this.config.get('APP_TIMEZONE', { infer: true });
     const storeIds = stores.map((s) => s.id);
@@ -191,6 +262,9 @@ export class DashboardService {
     const todayStart = startOfDayInTz(now, tz);
     const weekStart = startOfDayInTz(addDays(todayStart, -6), tz);
     const monthStart = startOfMonthInTz(now, tz);
+    const rangeInfo = range
+      ? { from: range.from, to: range.to, granularity: range.granularity }
+      : undefined;
 
     if (storeIds.length === 0) {
       return {
@@ -201,6 +275,7 @@ export class DashboardService {
         byCategory: [],
         byChannel: [],
         chart: [],
+        ...(range ? { range: rangeInfo, period: EMPTY } : {}),
         lowStock: [],
         debt: 0,
         pendingFiadoProfit: 0,
@@ -209,15 +284,27 @@ export class DashboardService {
     }
 
     // O lucro do fiado entra quando o cliente paga: calculado uma vez e repartido nos períodos.
-    const fiadoProfit = await this.fiadoProfit(
-      storeIds,
-      weekStart < monthStart ? weekStart : monthStart,
-    );
+    const earliest = [weekStart, monthStart, ...(range ? [range.start] : [])]
+      .sort((a, b) => a.getTime() - b.getTime())
+      .at(0)!;
+    const fiadoProfit = await this.fiadoProfit(storeIds, earliest);
+
+    // Fim exclusivo dos blocos que seguem o período (sem período: até agora).
+    const until = range?.end;
+    const chartSpec = range
+      ? { start: range.start, end: range.end, buckets: range.buckets }
+      : {
+          start: weekStart,
+          buckets: [6, 5, 4, 3, 2, 1, 0].map((i) =>
+            formatDayInTz(addDays(now, -i), tz),
+          ),
+        };
 
     const [
       today,
       week,
       month,
+      period,
       topProducts,
       byCategory,
       byChannel,
@@ -228,10 +315,18 @@ export class DashboardService {
       this.periodStats(storeIds, todayStart, fiadoProfit.realized),
       this.periodStats(storeIds, weekStart, fiadoProfit.realized),
       this.periodStats(storeIds, monthStart, fiadoProfit.realized),
-      this.topProducts(storeIds, weekStart),
-      this.byCategory(storeIds, monthStart),
-      this.byChannel(storeIds, monthStart),
-      this.chart(storeIds, weekStart, now, tz, fiadoProfit.realized),
+      range
+        ? this.periodStats(
+            storeIds,
+            range.start,
+            fiadoProfit.realized,
+            range.end,
+          )
+        : null,
+      this.topProducts(storeIds, range?.start ?? weekStart, until),
+      this.byCategory(storeIds, range?.start ?? monthStart, until),
+      this.byChannel(storeIds, range?.start ?? monthStart, until),
+      this.chart(storeIds, chartSpec, tz, fiadoProfit.realized),
       this.lowStock(storeIds),
       this.debts(storeIds),
     ]);
@@ -245,6 +340,7 @@ export class DashboardService {
       byCategory,
       byChannel,
       chart,
+      ...(period ? { range: rangeInfo, period: period.total } : {}),
       lowStock,
       debt: fromCents(
         [...debts.values()].reduce((sum, v) => sum + toCents(v), 0),
@@ -261,6 +357,7 @@ export class DashboardService {
         today: today.byStore.get(s.id) ?? EMPTY,
         week: week.byStore.get(s.id) ?? EMPTY,
         month: month.byStore.get(s.id) ?? EMPTY,
+        ...(period ? { period: period.byStore.get(s.id) ?? EMPTY } : {}),
         debt: roundMoney(debts.get(s.id) ?? 0),
         pendingFiadoProfit: fromCents(pending.get(s.id) ?? 0),
       }));
@@ -451,7 +548,7 @@ export class DashboardService {
   }
 
   /** Top 5 produtos mais vendidos (por quantidade) desde `since`. Soma as lojas pelo produto do catálogo. */
-  private async topProducts(storeIds: string[], since: Date) {
+  private async topProducts(storeIds: string[], since: Date, until?: Date) {
     const rows = await this.prisma.$queryRaw<
       { productId: string; code: string; name: string; quantity: number }[]
     >`
@@ -463,6 +560,7 @@ export class DashboardService {
       WHERE s."storeId" IN (${Prisma.join(storeIds)})
         AND s.status = 'COMPLETED'
         AND s."createdAt" >= ${since}
+        ${before(until)}
         AND s."deletedAt" IS NULL
         AND si."deletedAt" IS NULL
       GROUP BY p.id, p.code, p.name
@@ -476,7 +574,7 @@ export class DashboardService {
    * repartido entre os itens na proporção do valor de cada um; a soma pode diferir do faturamento
    * total em centavos, por causa do arredondamento de cada categoria.
    */
-  private async byCategory(storeIds: string[], since: Date) {
+  private async byCategory(storeIds: string[], since: Date, until?: Date) {
     const rows = await this.prisma.$queryRaw<
       {
         categoryId: string | null;
@@ -500,6 +598,7 @@ export class DashboardService {
       WHERE s."storeId" IN (${Prisma.join(storeIds)})
         AND s.status = 'COMPLETED'
         AND s."createdAt" >= ${since}
+        ${before(until)}
         AND s."deletedAt" IS NULL
         AND si."deletedAt" IS NULL
       GROUP BY c.id, c.name
@@ -520,7 +619,7 @@ export class DashboardService {
    * Vendas, faturamento (sem os cascos) e lucro vendido por origem desde `since`. A origem
    * excluída depois continua aparecendo com o nome (as vendas dela existem).
    */
-  private async byChannel(storeIds: string[], since: Date) {
+  private async byChannel(storeIds: string[], since: Date, until?: Date) {
     const rows = await this.prisma.$queryRaw<
       {
         channelId: string | null;
@@ -537,6 +636,7 @@ export class DashboardService {
       WHERE s."storeId" IN (${Prisma.join(storeIds)})
         AND s.status = 'COMPLETED'
         AND s."createdAt" >= ${since}
+        ${before(until)}
         AND s."deletedAt" IS NULL
       GROUP BY ch.id, ch.name
       ORDER BY revenue DESC NULLS LAST, ch.name ASC`;
@@ -554,20 +654,25 @@ export class DashboardService {
   }
 
   /**
-   * Receita e lucro por dia (no fuso da aplicação) dos últimos 7 dias, com os dias sem venda
-   * zerados. Como nos cards, o lucro é o recebido: o fiado entra no dia em que o cliente paga.
+   * Receita e lucro por dia (ou por mês, quando `buckets` são "AAAA-MM") no fuso da aplicação, de
+   * `start` até antes de `end`, com os dias sem venda zerados. Como nos cards, o lucro é o
+   * recebido: o fiado entra no dia em que o cliente paga.
    */
   private async chart(
     storeIds: string[],
-    since: Date,
-    now: Date,
+    spec: { start: Date; end?: Date; buckets: string[] },
     tz: string,
     realized: RealizedProfit[],
   ) {
+    const monthly = spec.buckets[0]?.length === 7;
+    const format = monthly ? 'YYYY-MM' : 'YYYY-MM-DD';
+    const until = spec.end
+      ? Prisma.sql`AND "createdAt" < ${spec.end}`
+      : Prisma.empty;
     const rows = await this.prisma.$queryRaw<
       { day: string; revenue: number; cashProfit: number; count: number }[]
     >`
-      SELECT to_char(("createdAt" AT TIME ZONE 'UTC') AT TIME ZONE ${tz}::text, 'YYYY-MM-DD') AS day,
+      SELECT to_char(("createdAt" AT TIME ZONE 'UTC') AT TIME ZONE ${tz}::text, ${format}::text) AS day,
              SUM(total - "bottlesTotal") AS revenue,
              COALESCE(SUM(total - "bottlesTotal" - "totalCost")
                FILTER (WHERE "paymentMethod" <> 'CREDIT_STORE'), 0) AS "cashProfit",
@@ -576,19 +681,18 @@ export class DashboardService {
       WHERE "storeId" IN (${Prisma.join(storeIds)})
         AND status = 'COMPLETED'
         AND "deletedAt" IS NULL
-        AND "createdAt" >= ${since}
+        AND "createdAt" >= ${spec.start}
+        ${until}
       GROUP BY 1`;
     const byDay = new Map(rows.map((r) => [r.day, r]));
     const fiadoByDay = new Map<string, number>();
     for (const event of realized) {
-      if (event.at < since) continue;
-      const day = formatDayInTz(event.at, tz);
+      if (event.at < spec.start || (spec.end && event.at >= spec.end)) continue;
+      const day = formatDayInTz(event.at, tz).slice(0, monthly ? 7 : 10);
       fiadoByDay.set(day, (fiadoByDay.get(day) ?? 0) + event.profitCents);
     }
 
-    const days: string[] = [];
-    for (let i = 6; i >= 0; i--) days.push(formatDayInTz(addDays(now, -i), tz));
-    return days.map((date) => {
+    return spec.buckets.map((date) => {
       const row = byDay.get(date);
       const revenue = toCents(Number(row?.revenue ?? 0));
       const profit =

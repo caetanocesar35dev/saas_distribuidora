@@ -1,8 +1,8 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { companyApi, storeApi } from "@/lib/api/client";
-import type { Dashboard, Onboarding } from "@/lib/api/types";
+import type { CompanyDashboardQuery, Dashboard, Onboarding } from "@/lib/api/types";
 
 /** Os períodos (hoje, 7 dias, mês) são fixos e calculados no backend. */
 export function useStoreDashboard(storeId: string, enabled = true) {
@@ -14,12 +14,24 @@ export function useStoreDashboard(storeId: string, enabled = true) {
   });
 }
 
-export function useCompanyDashboard(companyId: string, enabled = true) {
+/** Painel da empresa com o período (dias) e as lojas escolhidas. */
+export function useCompanyDashboard(
+  companyId: string,
+  filter: CompanyDashboardQuery,
+  enabled = true,
+) {
+  const storeIds = filter.storeIds?.join(",");
   return useQuery({
-    queryKey: ["dashboard", "company", companyId],
-    queryFn: () => companyApi(companyId).get<Dashboard>("/dashboard"),
+    queryKey: ["dashboard", "company", companyId, filter.from, filter.to, storeIds ?? "all"],
+    queryFn: () =>
+      companyApi(companyId).get<Dashboard>("/dashboard", {
+        from: filter.from,
+        to: filter.to,
+        storeIds,
+      }),
     enabled,
     refetchInterval: 60_000,
+    placeholderData: keepPreviousData,
   });
 }
 

@@ -1,4 +1,4 @@
-import { formatDayString } from "@/lib/format";
+import { capitalize, formatDayString } from "@/lib/format";
 import { addMonths, formatMonth, formatMonthShort } from "@/lib/months";
 
 /** Escolhas do filtro do painel da plataforma. */
@@ -79,6 +79,18 @@ export function describePeriod(filter: PeriodFilter, today: string): string {
   if (from) return `desde ${formatDayString(from)}`;
   if (to) return `até ${formatDayString(to)}`;
   return "desde o começo";
+}
+
+/**
+ * Nome do período no relatório impresso: "Todo o período", "Dezembro de 2026",
+ * "De 10/11/2026 a 20/11/2026" ou "Últimos 3 meses (de 01/10/2026 a 31/12/2026)".
+ */
+export function periodTitle(filter: PeriodFilter, today: string): string {
+  if (filter.preset === "all") return "Todo o período";
+  if (filter.preset === "month") return capitalize(formatMonth(filter.month));
+  if (filter.preset === "range") return capitalize(describePeriod(filter, today));
+  const label = PERIOD_OPTIONS.find((o) => o.value === filter.preset)!.label;
+  return `${label} (${describePeriod(filter, today)})`;
 }
 
 /** Rótulo do eixo: "05/12" no gráfico por dia, "dez/2026" no por mês. */

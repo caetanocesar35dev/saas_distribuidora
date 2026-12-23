@@ -1,4 +1,4 @@
-import { Controller, Get } from '@nestjs/common';
+import { Controller, Get, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Role } from '@prisma/client';
 import {
@@ -10,6 +10,7 @@ import type {
   CompanyTenant,
   StoreTenant,
 } from '../common/decorators/access.decorators';
+import { CompanyDashboardQuery } from './dashboard.dto';
 import { DashboardService } from './dashboard.service';
 
 @ApiTags('dashboard')
@@ -31,9 +32,13 @@ export class DashboardController {
     return this.dashboard.onboarding(tenant.storeId, tenant.companyId);
   }
 
+  /** Período (`from`/`to`, dias) e lojas (`storeIds`) opcionais: decidido pelo usuário, 2026-12-22. */
   @CompanyAdmin()
   @Get('companies/:companyId/dashboard')
-  company(@Tenant() tenant: CompanyTenant) {
-    return this.dashboard.forCompany(tenant.companyId);
+  company(
+    @Tenant() tenant: CompanyTenant,
+    @Query() query: CompanyDashboardQuery,
+  ) {
+    return this.dashboard.forCompany(tenant.companyId, query);
   }
 }

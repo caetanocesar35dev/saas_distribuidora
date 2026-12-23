@@ -66,6 +66,35 @@ export function pageHeightMm(contentPx: number, widthMm: number): number {
   return Math.max(widthMm + 10, Math.ceil(contentPx / PX_PER_MM) + 4);
 }
 
+/**
+ * Imprime uma página pronta (relatório em A4, com o próprio `@page`) num quadro escondido. O
+ * navegador abre a janela de impressão, que também deixa salvar em PDF.
+ */
+export function printHtml(html: string) {
+  const frame = document.createElement("iframe");
+  frame.setAttribute("aria-hidden", "true");
+  frame.dataset.report = "true";
+  Object.assign(frame.style, {
+    position: "fixed",
+    left: "-10000px",
+    top: "0",
+    width: "210mm",
+    height: "10px",
+    border: "0",
+  });
+  frame.srcdoc = html;
+  frame.onload = () => {
+    const win = frame.contentWindow;
+    if (!win) return frame.remove();
+    const cleanUp = () => frame.remove();
+    win.addEventListener("afterprint", () => setTimeout(cleanUp, 500));
+    setTimeout(cleanUp, 120_000);
+    win.focus();
+    win.print();
+  };
+  document.body.appendChild(frame);
+}
+
 /** Abre a impressão só do cupom, num quadro escondido (a tela do sistema não sai no papel). */
 export function printReceipt(receipt: Receipt, settings: PrintSettings = loadPrintSettings()) {
   const frame = document.createElement("iframe");

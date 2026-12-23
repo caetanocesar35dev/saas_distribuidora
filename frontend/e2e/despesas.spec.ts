@@ -39,7 +39,7 @@ test.describe("despesas, funcionários e diárias", () => {
     try {
       await page.getByRole("link", { name: "Despesas", exact: true }).click();
       await expect(page.getByRole("heading", { name: "Despesas", level: 1 })).toBeVisible();
-      await expect(page.getByText("Lucro depois das despesas")).toBeVisible();
+      await expect(page.getByText("Lucro líquido", { exact: true })).toBeVisible();
 
       await page.getByRole("button", { name: "Lançar despesa" }).click();
       let dialog = page.getByRole("dialog");
@@ -149,7 +149,9 @@ test.describe("despesas, funcionários e diárias", () => {
 
       // aparece no painel da empresa e na loja
       await page.goto(`/empresa/${companyId}`);
-      await expect(page.getByRole("heading", { name: "Lucro depois das despesas" })).toBeVisible();
+      await expect(
+        page.getByRole("heading", { name: "Lucro bruto e lucro líquido" }),
+      ).toBeVisible();
       await expect(page.getByRole("row", { name: /Total da empresa/ })).toBeVisible();
     } finally {
       const list = await backend<Row[]>("GET", `/companies/${companyId}/employees`, { token });
@@ -187,7 +189,7 @@ test.describe("despesas, funcionários e diárias", () => {
       await page.getByRole("link", { name: "Diárias e vales", exact: true }).click();
       await expect(page.getByRole("heading", { name: "Diárias e vales", level: 1 })).toBeVisible();
       await expect(page.getByText("Contas da loja")).toHaveCount(0);
-      await expect(page.getByText("Lucro depois das despesas")).toHaveCount(0);
+      await expect(page.getByText("Lucro líquido", { exact: true })).toHaveCount(0);
 
       await page.getByRole("button", { name: "Diaristas" }).click();
       let dialog = page.getByRole("dialog");

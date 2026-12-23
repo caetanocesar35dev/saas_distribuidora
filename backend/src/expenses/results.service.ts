@@ -1,4 +1,8 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { EmployeePayType } from '@prisma/client';
 import { AuditContext } from '../audit/audit-context';
@@ -10,6 +14,7 @@ import {
   monthToDate,
 } from '../common/utils/month';
 import { Env } from '../config/env';
+import { CompanyResultQuery } from '../dashboard/dashboard.dto';
 import {
   DashboardService,
   EMPTY,
@@ -75,11 +80,35 @@ export interface StoreResult extends MonthSummary {
   dailyTotals: DailyTotal[];
 }
 
+/** No máximo quantos meses o resultado da empresa soma de uma vez. */
+export const MAX_RESULT_MONTHS = 24;
+
+/** Custo mensal de quem trabalha em mais de uma loja, somado nos meses do resultado. */
+export interface CompanyEmployeeCost {
+  employeeId: string;
+  membershipId: string | null;
+  name: string;
+  jobTitle: string | null;
+  removed: boolean;
+  total: number;
+}
+
+/**
+ * Lucro bruto (das vendas) e líquido (depois das despesas) da empresa, de um mês ou de um intervalo
+ * de meses (decidido pelo usuário, 2026-12-22), de todas as lojas ou só das escolhidas.
+ */
 export interface CompanyResult extends MonthSummary {
-  month: string;
+  /** Primeiro e último mês somados ("AAAA-MM"; iguais quando é um mês só). */
+  from: string;
+  to: string;
   currentMonth: string;
+  /**
+   * true = só algumas lojas: os custos da empresa (quem trabalha em mais de uma loja) ficam de
+   * fora, porque não pesam em nenhuma loja.
+   */
+  storesFiltered: boolean;
   /** Funcionários de mais de uma loja: não pesam em nenhuma loja, só aqui. */
-  companyCosts: { total: number; employeeCosts: EmployeeCosts[] };
+  companyCosts: { total: number; employeeCosts: CompanyEmployeeCost[] };
   byStore: (MonthSummary & { storeId: string; storeName: string })[];
 }
 
@@ -113,7 +142,7 @@ export class ResultsService {
     });
     if (!store) throw new NotFoundException('Loja não encontrada.');
     const currentMonth = this.monthOf(now);
-    const data = await this.load(companyId, [store], month ?? currentMonth);
+    const data = await this.load(companyId, [store], [month ?? currentMonth]);
     return {
       month: month ?? currentMonth,
       currentMonth,
@@ -126,30 +155,44 @@ export class ResultsService {
     };
   }
 
+  /**
+   * Resultado da empresa: um mês (`month`) ou de `from` a `to` (meses, inclusive, até
+   * `MAX_RESULT_MONTHS`), de todas as lojas ou só de `storeIds`. Com lojas escolhidas (não todas),
+   * os custos da empresa ficam de fora.
+   */
   async forCompany(
     companyId: string,
-    month?: string,
+    query: CompanyResultQuery = {},
     now = new Date(),
   ): Promise<CompanyResult> {
-    const stores = await this.prisma.store.findMany({
-      where: { companyId },
-      select: { id: true, name: true },
-      orderBy: { name: 'asc' },
-    });
     const currentMonth = this.monthOf(now);
-    const data = await this.load(companyId, stores, month ?? currentMonth);
+    const ranged = !!(query.from || query.to);
+    const from = ranged
+      ? (query.from ?? query.to)!
+      : (query.month ?? currentMonth);
+    const to = ranged ? (query.to ?? query.from)! : from;
+    const months = monthsBetween(from, to);
+
+    const [stores, activeStores] = await Promise.all([
+      this.dashboard.companyStores(companyId, query.storeIds),
+      this.prisma.store.count({ where: { companyId } }),
+    ]);
+    const storesFiltered = stores.length < activeStores;
+    const data = await this.load(companyId, stores, months);
     const byStore = stores.map((s) => ({
       storeId: s.id,
       storeName: s.name,
       ...data.summaryOf(s.id),
     }));
-    const company = data.employeesOf(null);
+    const company = storesFiltered ? [] : data.employeeTotalsOf(null);
     const companyTotal = sumMoney(company.map((e) => e.total));
     const sum = (pick: (s: MonthSummary) => number) =>
       sumMoney(byStore.map(pick));
     return {
-      month: month ?? currentMonth,
+      from,
+      to,
       currentMonth,
+      storesFiltered,
       ...summary(data.totalSales, {
         bills: sum((s) => s.expenses.bills),
         employees: sumMoney([sum((s) => s.expenses.employees), companyTotal]),
@@ -190,10 +233,14 @@ export class ResultsService {
 
   // ---- Montagem --------------------------------------------------------------------------------
 
-  private async load(companyId: string, stores: StoreRef[], month: string) {
+  /** Vendas e despesas das lojas nos meses (em ordem). As funções de lista são do último mês. */
+  private async load(companyId: string, stores: StoreRef[], months: string[]) {
     const tz = this.config.get('APP_TIMEZONE', { infer: true });
     const storeIds = stores.map((s) => s.id);
-    const { start, end } = monthRangeInTz(month, tz);
+    const first = months[0];
+    const last = months[months.length - 1];
+    const { start } = monthRangeInTz(first, tz);
+    const { end } = monthRangeInTz(last, tz);
     const [sales, employees, bills, payments] = await Promise.all([
       this.dashboard.monthSales(storeIds, start, end),
       this.employees(companyId),
@@ -211,28 +258,62 @@ export class ResultsService {
         where: {
           storeId: { in: storeIds },
           day: {
-            gte: monthToDate(month),
-            lt: monthToDate(addMonths(month, 1)),
+            gte: monthToDate(first),
+            lt: monthToDate(addMonths(last, 1)),
           },
         },
         select: { storeId: true, employeeId: true, day: true, amount: true },
       }),
     ]);
 
-    const costs = employees
-      .map((e) => employeeCosts(e.row, month))
-      .filter((c) => c !== null)
-      .sort((a, b) => a.name.localeCompare(b.name));
     const byId = new Map(employees.map((e) => [e.row.id, e.row]));
+    const byName = <T extends { name: string }>(a: T, b: T) =>
+      a.name.localeCompare(b.name);
 
-    const billsOf = (storeId: string) =>
-      bills
-        .filter((b) => b.storeId === storeId)
-        .map((b) => lineOf({ ...b, values: b.values.map(toValueRow) }, month))
-        .filter((line) => line !== null)
-        .sort((a, b) => a.name.localeCompare(b.name));
-    const employeesOf = (storeId: string | null) =>
-      costs.filter((c) => c.storeId === storeId);
+    const perMonth = months.map((month) => {
+      const costs = employees
+        .map((e) => employeeCosts(e.row, month))
+        .filter((c) => c !== null)
+        .sort(byName);
+      return {
+        billsOf: (storeId: string) =>
+          bills
+            .filter((b) => b.storeId === storeId)
+            .map((b) =>
+              lineOf({ ...b, values: b.values.map(toValueRow) }, month),
+            )
+            .filter((line) => line !== null)
+            .sort(byName),
+        employeesOf: (storeId: string | null) =>
+          costs.filter((c) => c.storeId === storeId),
+      };
+    });
+    const { billsOf, employeesOf } = perMonth[perMonth.length - 1];
+
+    /** Custo mensal somado nos meses, por funcionário (a loja de cada mês é a daquele mês). */
+    const employeeTotalsOf = (
+      storeId: string | null,
+    ): CompanyEmployeeCost[] => {
+      const acc = new Map<string, { cost: EmployeeCosts; cents: number }>();
+      for (const m of perMonth)
+        for (const cost of m.employeesOf(storeId)) {
+          const prev = acc.get(cost.employeeId);
+          acc.set(cost.employeeId, {
+            cost,
+            cents: (prev?.cents ?? 0) + toCents(cost.total),
+          });
+        }
+      return [...acc.values()]
+        .map(({ cost, cents }) => ({
+          employeeId: cost.employeeId,
+          membershipId: cost.membershipId,
+          name: cost.name,
+          jobTitle: cost.jobTitle,
+          removed: cost.removed,
+          total: fromCents(cents),
+        }))
+        .sort(byName);
+    };
     const dailyOf = (storeId: string): DailyTotal[] => {
       const groups = new Map<string, { cents: number; days: Set<number> }>();
       for (const p of payments) {
@@ -258,8 +339,12 @@ export class ResultsService {
     };
     const summaryOf = (storeId: string) =>
       summary(sales.byStore.get(storeId) ?? EMPTY, {
-        bills: sumMoney(billsOf(storeId).map((l) => l.amount)),
-        employees: sumMoney(employeesOf(storeId).map((e) => e.total)),
+        bills: sumMoney(
+          perMonth.flatMap((m) => m.billsOf(storeId).map((l) => l.amount)),
+        ),
+        employees: sumMoney(
+          perMonth.flatMap((m) => m.employeesOf(storeId).map((e) => e.total)),
+        ),
         daily: sumMoney(dailyOf(storeId).map((d) => d.total)),
       });
 
@@ -267,6 +352,7 @@ export class ResultsService {
       totalSales: sales.total,
       billsOf,
       employeesOf,
+      employeeTotalsOf,
       dailyOf,
       summaryOf,
     };
@@ -350,6 +436,23 @@ export class ResultsService {
   private monthOf(date: Date) {
     return monthInTz(date, this.config.get('APP_TIMEZONE', { infer: true }));
   }
+}
+
+/** Meses de `from` a `to` (inclusive), no máximo `MAX_RESULT_MONTHS`. */
+export function monthsBetween(from: string, to: string): string[] {
+  if (from > to)
+    throw new BadRequestException(
+      'O mês inicial não pode ser depois do mês final.',
+    );
+  const months: string[] = [];
+  for (let m = from; m <= to; m = addMonths(m, 1)) {
+    months.push(m);
+    if (months.length > MAX_RESULT_MONTHS)
+      throw new BadRequestException(
+        `Escolha no máximo ${MAX_RESULT_MONTHS} meses.`,
+      );
+  }
+  return months;
 }
 
 function summary(

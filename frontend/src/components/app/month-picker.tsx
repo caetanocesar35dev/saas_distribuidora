@@ -9,14 +9,17 @@ export function MonthPicker({
   month,
   onChange,
   max = addMonths(currentMonth(), 1),
+  label = "Mês",
 }: {
   month: string;
   onChange: (month: string) => void;
   /** Último mês que dá para escolher. */
   max?: string;
+  /** Nome do grupo (para quem usa leitor de tela, quando há mais de um na tela). */
+  label?: string;
 }) {
   return (
-    <div className="flex items-center gap-1" role="group" aria-label="Mês">
+    <div className="flex items-center gap-1" role="group" aria-label={label}>
       <Button
         type="button"
         variant="outline"

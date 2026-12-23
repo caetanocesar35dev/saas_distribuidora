@@ -22,13 +22,8 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import type { Dashboard, PeriodStats } from "@/lib/api/types";
-import {
-  formatDayString,
-  formatInt,
-  formatMoney,
-  profitHint,
-  revenueHint,
-} from "@/lib/format";
+import { formatInt, formatMoney, profitHint, revenueHint } from "@/lib/format";
+import { chartLabel } from "@/lib/report-period";
 import { averageTicket, channelShare } from "@/lib/sale-channels";
 
 function PeriodCards({ title, stats }: { title: string; stats: PeriodStats }) {
@@ -62,7 +57,7 @@ function PeriodCards({ title, stats }: { title: string; stats: PeriodStats }) {
  * De onde vieram as vendas do mês (balcão, iFood...): quantas, quanto faturaram, a parte de cada
  * uma no faturamento (barra), o valor médio por venda e o lucro vendido. Uma medida só, numa cor só.
  */
-function ChannelsSection({ data }: { data: Dashboard }) {
+function ChannelsSection({ data, scope }: { data: Dashboard; scope: string }) {
   const rows = data.byChannel;
   const totalRevenue = rows.reduce((sum, c) => sum + c.revenue, 0);
   // O atendente não recebe lucro do backend.
@@ -70,7 +65,7 @@ function ChannelsSection({ data }: { data: Dashboard }) {
 
   return (
     <section className="rounded-xl border bg-card p-4">
-      <h2 className="font-medium">Por origem (este mês)</h2>
+      <h2 className="font-medium">Por origem ({scope})</h2>
       <p className="mb-3 text-sm text-muted-foreground">
         De onde vieram as vendas. Faturamento sem os cascos de vasilhame; vendas canceladas ficam de
         fora.
@@ -112,8 +107,8 @@ function ChannelsSection({ data }: { data: Dashboard }) {
                       <div
                         className="mt-1.5 h-2 overflow-hidden rounded-full bg-muted"
                         role="img"
-                        aria-label={`${c.name}: ${share}% do faturamento do mês`}
-                        title={`${c.name}: ${share}% do faturamento do mês`}
+                        aria-label={`${c.name}: ${share}% do faturamento (${scope})`}
+                        title={`${c.name}: ${share}% do faturamento (${scope})`}
                       >
                         <div
                           className="h-full rounded-full bg-primary"
@@ -145,32 +140,47 @@ function ChannelsSection({ data }: { data: Dashboard }) {
 }
 
 /**
- * Painel de loja ou de empresa. Os períodos são fixos e calculados no backend: o painel não
- * aceita filtro (para períodos livres, use o histórico de vendas).
+ * Painel de loja ou de empresa. No da loja, os períodos são fixos (hoje, 7 dias e mês). No da
+ * empresa, o backend devolve também o período escolhido (`period`), que vale para o gráfico, os
+ * mais vendidos, as categorias, as origens e a tabela por loja; `periodTitle` é o nome dele.
  */
 export function DashboardView({
   data,
   storeHref,
+  periodTitle,
 }: {
   data: Dashboard;
   /** Monta o link da loja (no painel da empresa, a quebra por loja leva ao painel dela). */
   storeHref?: (storeId: string) => string;
+  /** Nome do período escolhido ("Este mês", "De 05/03/2026 a 20/03/2026"). */
+  periodTitle?: string;
 }) {
-  const chartData = data.chart.map((d) => ({
-    ...d,
-    label: formatDayString(d.date).slice(0, 5),
-  }));
+  const period = data.period && data.range ? data.period : null;
+  const title = periodTitle ?? "Período escolhido";
+  const scope = period ? title.toLowerCase() : "este mês";
+  const monthly = data.range?.granularity === "MONTH";
+  const chartData = data.chart.map((d) => ({ ...d, label: chartLabel(d.date) }));
   // O atendente não recebe lucro do backend.
   const showCategoryProfit = data.byCategory.some((c) => c.profit !== undefined);
 
   return (
     <div className="space-y-6">
       <PeriodCards title="Hoje" stats={data.today} />
-      <PeriodCards title="Últimos 7 dias" stats={data.week} />
-      <PeriodCards title="Este mês" stats={data.month} />
+      {period ? (
+        <PeriodCards title={title} stats={period} />
+      ) : (
+        <>
+          <PeriodCards title="Últimos 7 dias" stats={data.week} />
+          <PeriodCards title="Este mês" stats={data.month} />
+        </>
+      )}
 
       <section className="rounded-xl border bg-card p-4">
-        <h2 className="mb-3 font-medium">Faturamento e lucro recebido dos últimos 7 dias</h2>
+        <h2 className="mb-3 font-medium">
+          {period
+            ? `Faturamento e lucro recebido ${monthly ? "por mês" : "por dia"} (${scope})`
+            : "Faturamento e lucro recebido dos últimos 7 dias"}
+        </h2>
         <div className="h-64 w-full">
           <ResponsiveContainer width="100%" height="100%">
             <ComposedChart data={chartData} margin={{ left: 0, right: 8, top: 4, bottom: 0 }}>
@@ -185,7 +195,7 @@ export function DashboardView({
               />
               <ChartTooltip
                 formatter={(value, name) => [formatMoney(Number(value)), String(name)]}
-                labelFormatter={(label) => `Dia ${String(label)}`}
+                labelFormatter={(label) => (monthly ? String(label) : `Dia ${String(label)}`)}
               />
               <Legend />
               <Bar dataKey="revenue" name="Faturamento" fill="var(--primary)" radius={[4, 4, 0, 0]} />
@@ -202,10 +212,10 @@ export function DashboardView({
         </div>
       </section>
 
-      <ChannelsSection data={data} />
+      <ChannelsSection data={data} scope={scope} />
 
       <section className="rounded-xl border bg-card p-4">
-        <h2 className="mb-3 font-medium">Por categoria (este mês)</h2>
+        <h2 className="mb-3 font-medium">Por categoria ({scope})</h2>
         {data.byCategory.length === 0 ? (
           <p className="text-sm text-muted-foreground">Nenhuma venda no período.</p>
         ) : (
@@ -244,7 +254,9 @@ export function DashboardView({
 
       <div className="grid gap-4 lg:grid-cols-2">
         <section className="rounded-xl border bg-card p-4">
-          <h2 className="mb-3 font-medium">Produtos mais vendidos (7 dias)</h2>
+          <h2 className="mb-3 font-medium">
+            Produtos mais vendidos ({period ? scope : "7 dias"})
+          </h2>
           {data.topProducts.length === 0 ? (
             <p className="text-sm text-muted-foreground">Nenhuma venda no período.</p>
           ) : (
@@ -319,9 +331,18 @@ export function DashboardView({
                   <TableRow>
                     <TableHead>Loja</TableHead>
                     <TableHead className="text-right">Hoje</TableHead>
-                    <TableHead className="text-right">7 dias</TableHead>
-                    <TableHead className="text-right">Mês</TableHead>
-                    <TableHead className="text-right">Lucro recebido (mês)</TableHead>
+                    {period ? (
+                      <>
+                        <TableHead className="text-right">Faturamento ({scope})</TableHead>
+                        <TableHead className="text-right">Lucro recebido ({scope})</TableHead>
+                      </>
+                    ) : (
+                      <>
+                        <TableHead className="text-right">7 dias</TableHead>
+                        <TableHead className="text-right">Mês</TableHead>
+                        <TableHead className="text-right">Lucro recebido (mês)</TableHead>
+                      </>
+                    )}
                     <TableHead className="text-right">Fiado</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -340,15 +361,28 @@ export function DashboardView({
                       <TableCell className="text-right">
                         <Money value={s.today.revenue} />
                       </TableCell>
-                      <TableCell className="text-right">
-                        <Money value={s.week.revenue} />
-                      </TableCell>
-                      <TableCell className="text-right">
-                        <Money value={s.month.revenue} />
-                      </TableCell>
-                      <TableCell className="text-right">
-                        <Money value={s.month.profit} />
-                      </TableCell>
+                      {period ? (
+                        <>
+                          <TableCell className="text-right">
+                            <Money value={(s.period ?? s.month).revenue} />
+                          </TableCell>
+                          <TableCell className="text-right">
+                            <Money value={(s.period ?? s.month).profit} />
+                          </TableCell>
+                        </>
+                      ) : (
+                        <>
+                          <TableCell className="text-right">
+                            <Money value={s.week.revenue} />
+                          </TableCell>
+                          <TableCell className="text-right">
+                            <Money value={s.month.revenue} />
+                          </TableCell>
+                          <TableCell className="text-right">
+                            <Money value={s.month.profit} />
+                          </TableCell>
+                        </>
+                      )}
                       <TableCell className="text-right">
                         <Money value={s.debt} />
                       </TableCell>

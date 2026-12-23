@@ -55,6 +55,55 @@ describe('Dashboard e auditoria pela API (e2e)', () => {
       ).toEqual(['Loja A', 'Loja B']);
     });
 
+    it('painel da empresa aceita período e lojas na URL; resultado aceita intervalo de meses', async () => {
+      const s = await scenario();
+      const url = `/api/companies/${s.w.company.id}/dashboard`;
+      const res = await t.http
+        .get(url)
+        .query({
+          from: '2026-01-01',
+          to: '2026-01-31',
+          storeIds: `${s.w.storeB.id},${s.w.storeA.id}`,
+        })
+        .set(s.owner)
+        .expect(200);
+      expect(res.body.range).toEqual({
+        from: '2026-01-01',
+        to: '2026-01-31',
+        granularity: 'DAY',
+      });
+      expect(res.body.chart).toHaveLength(31);
+      const one = await t.http
+        .get(url)
+        .query({ storeIds: s.w.storeB.id })
+        .set(s.owner)
+        .expect(200);
+      expect(
+        one.body.byStore.map((b: { storeName: string }) => b.storeName),
+      ).toEqual(['Loja B']);
+      await t.http
+        .get(url)
+        .query({ storeIds: 'nao-e-uuid' })
+        .set(s.owner)
+        .expect(400);
+      await t.http
+        .get(url)
+        .query({ from: '2026-13-01' })
+        .set(s.owner)
+        .expect(400);
+
+      const result = await t.http
+        .get(`/api/companies/${s.w.company.id}/result`)
+        .query({ from: '2026-01', to: '2026-03', storeIds: s.w.storeA.id })
+        .set(s.owner)
+        .expect(200);
+      expect(result.body).toMatchObject({
+        from: '2026-01',
+        to: '2026-03',
+        storesFiltered: true,
+      });
+    });
+
     it('de outra empresa: 404', async () => {
       const s = await scenario();
       await t.http

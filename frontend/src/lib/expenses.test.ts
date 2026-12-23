@@ -60,12 +60,26 @@ describe("despesas", () => {
 
     it("mês fechado, mês que não começou e mês sem despesa", () => {
       expect(resultMessage(summary(300, 1000), "2026-11", "2026-12").text).toMatch(
-        /passaram do lucro das vendas em R\$\s700,00/,
+        /passaram do lucro bruto em R\$\s700,00/,
       );
       expect(resultMessage(summary(0, 1000), "2027-01", "2026-12").text).toMatch(
         /ainda não começou/,
       );
       expect(resultMessage(summary(300, 0), "2026-12", "2026-12").tone).toBe("neutral");
+    });
+
+    it("intervalo de meses fala do período inteiro", () => {
+      const lost = resultMessage(summary(300, 1000), "2026-11", "2026-12", "2026-09");
+      expect(lost.tone).toBe("danger");
+      expect(lost.text).toMatch(
+        /No período, as despesas passaram do lucro bruto em R\$\s700,00\.$/,
+      );
+      const now = resultMessage(summary(1500, 1000), "2026-12", "2026-12", "2026-10");
+      expect(now.tone).toBe("success");
+      expect(now.text).toMatch(/sobraram R\$\s500,00 depois das despesas\. O mês atual entra/);
+      expect(resultMessage(summary(300, 0), "2026-12", "2026-12", "2026-10").text).toMatch(
+        /Nenhuma despesa lançada no período/,
+      );
     });
   });
 

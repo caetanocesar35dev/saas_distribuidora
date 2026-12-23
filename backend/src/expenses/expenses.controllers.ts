@@ -43,6 +43,7 @@ import {
 import { EmployeeAdvancesService } from './employee-advances.service';
 import { EmployeesService } from './employees.service';
 import { ExpensesService } from './expenses.service';
+import { CompanyResultQuery } from '../dashboard/dashboard.dto';
 import { ResultsService } from './results.service';
 
 /** Funcionários sem acesso ao sistema: dono e gerente geral. Custos e salários: só o dono. */
@@ -155,9 +156,13 @@ export class ExpensesController {
     private readonly results: ResultsService,
   ) {}
 
+  /** Um mês ou um intervalo de meses, e as lojas (decidido pelo usuário, 2026-12-22). */
   @Get('result')
-  companyResult(@Tenant() tenant: CompanyTenant, @Query() query: MonthQuery) {
-    return this.results.forCompany(tenant.companyId, query.month);
+  companyResult(
+    @Tenant() tenant: CompanyTenant,
+    @Query() query: CompanyResultQuery,
+  ) {
+    return this.results.forCompany(tenant.companyId, query);
   }
 
   @Get('stores/:targetStoreId/result')

@@ -112,6 +112,46 @@ test.describe("painel e administradores da plataforma", () => {
   });
 });
 
+test("painel: imprime o relatório com o período escolhido", async ({ browser }) => {
+  const context = await browser.newContext({ storageState: STATE.admin });
+  await context.addInitScript(() => {
+    window.print = () => {
+      const top = window.top as unknown as { __prints?: string[] };
+      top.__prints = [...(top.__prints ?? []), document.body.innerText];
+    };
+  });
+  const page = await context.newPage();
+  const errors = trackPageErrors(page);
+  const prints = () =>
+    page.evaluate(() => (window as unknown as { __prints?: string[] }).__prints ?? []);
+  await page.goto("/plataforma/painel");
+  const print = page.getByRole("button", { name: "Imprimir relatório" });
+  await expect(print).toBeEnabled();
+  await print.click();
+  await expect.poll(async () => (await prints()).length).toBe(1);
+  let printed = (await prints())[0];
+  expect(printed).toContain("Relatório da plataforma");
+  expect(printed).toContain("Todo o período");
+  expect(printed).toContain("Receita mensal estimada");
+  expect(printed).toContain("Representantes");
+
+  await page.getByLabel("Período").click();
+  await page.getByRole("option", { name: "Intervalo de datas", exact: true }).click();
+  // sem datas, não dá para imprimir
+  await expect(print).toBeDisabled();
+  await page.getByLabel("De", { exact: true }).fill("2026-11-10");
+  await page.getByLabel("Até", { exact: true }).fill("2026-11-20");
+  await expect(page.getByText("de 10/11/2026 a 20/11/2026")).toBeVisible();
+  await expect(print).toBeEnabled();
+  await print.click();
+  await expect.poll(async () => (await prints()).length).toBe(2);
+  printed = (await prints())[1];
+  expect(printed).toContain("De 10/11/2026 a 20/11/2026");
+  expect(printed).toContain("Cadastradas no período");
+  expect(errors).toEqual([]);
+  await context.close();
+});
+
 test("quem não é da plataforma não abre o painel", async ({ browser }) => {
   const context = await browser.newContext({ storageState: STATE.dono });
   const page = await context.newPage();

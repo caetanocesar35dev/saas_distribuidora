@@ -19,42 +19,49 @@ function expensesHint({ bills, employees, daily }: MonthSummary["expenses"]): st
     employees > 0 && `funcionários ${formatMoney(employees)}`,
     daily > 0 && `diárias ${formatMoney(daily)}`,
   ].filter(Boolean);
-  return parts.length > 0 ? parts.join(" · ") : "Nada lançado neste mês.";
+  return parts.length > 0 ? parts.join(" · ") : "Nada lançado.";
 }
 
 /**
- * Lucro das vendas, despesas e lucro depois das despesas de um mês (só o dono). As despesas são as
- * do mês inteiro, inclusive no mês em andamento.
+ * Lucro bruto (das vendas), despesas e lucro líquido (depois das despesas) de um mês ou de um
+ * intervalo de meses (`from` até `month`), só o dono. As despesas são as do mês inteiro,
+ * inclusive no mês em andamento.
  */
 export function MonthResult({
   result,
   month,
   currentMonth,
+  from = month,
 }: {
   result: MonthSummary;
+  /** O mês (ou o último mês do intervalo). */
   month: string;
   currentMonth: string;
+  /** Primeiro mês do intervalo; sem ele, um mês só. */
+  from?: string;
 }) {
-  const message = resultMessage(result, month, currentMonth);
+  const single = from === month;
+  const message = resultMessage(result, month, currentMonth, from);
   const covered = coveredShare(result);
   const showProgress =
-    month === currentMonth && result.expenses.total > 0 && result.netProfit < 0;
+    single && month === currentMonth && result.expenses.total > 0 && result.netProfit < 0;
 
   return (
     <div className="space-y-3">
       <div className="grid gap-3 sm:grid-cols-3">
         <StatCard
-          label="Lucro das vendas"
+          label="Lucro bruto"
           value={<Money value={result.sales.profit} />}
-          hint="O que já foi recebido: o fiado entra quando o cliente paga."
+          hint="Só das vendas, sem descontar as despesas. O fiado entra quando o cliente paga."
         />
         <StatCard
-          label="Despesas do mês"
+          label={single ? "Despesas do mês" : "Despesas do período"}
           value={<Money value={result.expenses.total} />}
           hint={expensesHint(result.expenses)}
         />
         <StatCard
-          label="Lucro depois das despesas"
+          label="Lucro líquido"
+          hint="O lucro bruto menos todas as despesas."
           value={<Money value={result.netProfit} />}
           tone={
             result.netProfit < 0 ? "danger" : result.expenses.total > 0 ? "success" : "default"

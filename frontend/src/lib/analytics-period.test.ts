@@ -4,6 +4,7 @@ import {
   describePeriod,
   periodError,
   periodRange,
+  periodTitle,
   type PeriodFilter,
 } from "./analytics-period";
 
@@ -66,5 +67,21 @@ describe("filtro do painel da plataforma", () => {
     expect(describePeriod(filter({}), TODAY)).toBe("desde o começo");
     expect(bucketLabel("2026-12-05")).toBe("05/12");
     expect(bucketLabel("2026-12")).toBe("dez/2026");
+  });
+
+  it("nome do período no relatório impresso", () => {
+    expect(periodTitle(filter({}), TODAY)).toBe("Todo o período");
+    expect(periodTitle(filter({ preset: "month", month: "2026-11" }), TODAY)).toBe(
+      "Novembro de 2026",
+    );
+    expect(
+      periodTitle(filter({ preset: "range", from: "2026-11-10", to: "2026-11-20" }), TODAY),
+    ).toBe("De 10/11/2026 a 20/11/2026");
+    expect(periodTitle(filter({ preset: "range", from: "2026-11-10" }), TODAY)).toBe(
+      "Desde 10/11/2026",
+    );
+    expect(periodTitle(filter({ preset: "last3" }), TODAY)).toBe(
+      "Últimos 3 meses (de 01/10/2026 a 31/12/2026)",
+    );
   });
 });

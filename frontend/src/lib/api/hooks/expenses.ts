@@ -1,6 +1,6 @@
 "use client";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { companyApi, storeApi } from "@/lib/api/client";
 import type {
   AdvancePerson,
@@ -8,6 +8,7 @@ import type {
   EmployeeAdvanceBody,
   EmployeeAdvancesView,
   CompanyResult,
+  CompanyResultQuery,
   CreateBillBody,
   CreateEmployeeCostBody,
   DailyPayment,
@@ -30,8 +31,8 @@ import { cashKeys } from "./cash";
 /** Tudo o que depende das despesas fica embaixo destas chaves: uma mudança recarrega o resto. */
 export const expenseKeys = {
   all: ["expenses"] as const,
-  companyResult: (companyId: string, month: string) =>
-    ["expenses", "company", companyId, month] as const,
+  companyResult: (companyId: string, from: string, to: string, storeIds = "all") =>
+    ["expenses", "company", companyId, from, to, storeIds] as const,
   storeResult: (storeId: string, month: string) => ["expenses", "store", storeId, month] as const,
   employees: (companyId: string) => ["expenses", "employees", companyId] as const,
   costs: (employeeId: string) => ["expenses", "costs", employeeId] as const,
@@ -65,11 +66,19 @@ export function useStoreResult(companyId: string, storeId: string, month: string
   });
 }
 
-export function useCompanyResult(companyId: string, month: string, enabled = true) {
+/** Lucro bruto e líquido da empresa num intervalo de meses (um mês: `from` = `to`) e lojas. */
+export function useCompanyResult(companyId: string, filter: CompanyResultQuery, enabled = true) {
+  const storeIds = filter.storeIds?.join(",");
   return useQuery({
-    queryKey: expenseKeys.companyResult(companyId, month),
-    queryFn: () => companyApi(companyId).get<CompanyResult>("/result", { month }),
+    queryKey: expenseKeys.companyResult(companyId, filter.from, filter.to, storeIds),
+    queryFn: () =>
+      companyApi(companyId).get<CompanyResult>("/result", {
+        from: filter.from,
+        to: filter.to,
+        storeIds,
+      }),
     enabled,
+    placeholderData: keepPreviousData,
   });
 }
 
